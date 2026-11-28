@@ -1939,23 +1939,23 @@ Versions: Node v24.22.3, vectra 0.15.0, warm-memory 0.7.5. Embedding: ibm-granit
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| Vectra 0.15.0 exact cosine | 0.3919 | 31 | 32,343 | 33,452 | 14.42 | 447.6 | 1,311 | 2.22 |
-| WARM vector records, exact | 0.3919 | 71 | 14,084 | 15,054 | 5.56 | 318.3 | 683 | 1.88 |
-| **WARM against Vectra** | +0.0000 nDCG TIE | 2.29x WIN | 2.30x WIN | 2.22x WIN | 2.59x WIN | 1.41x WIN | 1.92x WIN | 1.18x WIN |
+| Vectra 0.15.0 exact cosine | 0.3919 | 31 | 32,727 | 33,684 | 14.34 | 447.6 | 1,312 | 2.26 |
+| WARM vector records, exact | 0.3919 | 69 | 14,582 | 15,520 | 5.62 | 318.3 | 683 | 1.94 |
+| **WARM against Vectra** | +0.0000 nDCG TIE | 2.25x WIN | 2.24x WIN | 2.17x WIN | 2.55x WIN | 1.41x WIN | 1.92x WIN | 1.16x WIN |
 
 **Hybrid: WARM fused BM25 + cosine against Vectra's `isBm25` option**
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| Vectra isBm25 (appended BM25 list) | 0.3058 | 0.02 | 44,984,968 | 45,326,925 | see dense | see dense | 2,279 | 45.18 |
-| WARM hybrid (BM25 + cosine, blend) | 0.3021 | 308 | 3,183 | 4,728 | 6.97 | 97.9 | 322 | 1.51 |
-| **WARM against Vectra** | -0.0037 nDCG n/v | 13875.29x WIN | 14132.46x WIN | 9586.41x WIN | - | - | 7.08x WIN | 30.01x WIN |
+| Vectra isBm25 (appended BM25 list) | 0.3058 | 0.02 | 46,349,876 | 46,732,819 | see dense | see dense | 2,207 | 46.60 |
+| WARM hybrid (BM25 + cosine, blend) | 0.3021 | 265 | 3,711 | 5,345 | 7.19 | 97.9 | 322 | 1.56 |
+| **WARM against Vectra** | -0.0037 nDCG n/v | 12300.59x WIN | 12489.43x WIN | 8743.19x WIN | - | - | 6.86x WIN | 29.84x WIN |
 
 **Keyword only**
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| WARM lexical only | 0.2654 | 782 | 1,231 | 2,673 | 6.97 | 97.9 | 321 | 1.50 |
+| WARM lexical only | 0.2654 | 764 | 1,258 | 2,728 | 7.19 | 97.9 | 321 | 1.57 |
 | Vectra 0.15.0 | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
 
 Vectra, keyword: Vectra 0.15.0 has no keyword-only query: `queryItems(vector, query, topK, filter, isBm25)` always runs the vector scan first and `isBm25` only appends BM25 hits (from `wink-bm25-text-search`) after the semantic list; there is no fusion.
@@ -1970,23 +1970,23 @@ Versions: Node v24.22.3, vectra 0.15.0, warm-memory 0.7.5. Embedding: ibm-granit
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| Vectra 0.15.0 exact cosine | 0.2847 | 435 | 2,244 | 2,534 | 0.98 | 35.5 | 288 | 0.56 |
-| WARM vector records, exact | 0.2848 | 1,257 | 776 | 1,184 | 0.56 | 25.3 | 137 | 0.19 |
-| **WARM against Vectra** | +0.0001 nDCG TIE | 2.89x WIN | 2.89x WIN | 2.14x WIN | 1.75x WIN | 1.40x WIN | 2.10x WIN | 2.86x WIN |
+| Vectra 0.15.0 exact cosine | 0.2847 | 409 | 2,360 | 3,200 | 1.01 | 35.5 | 288 | 0.57 |
+| WARM vector records, exact | 0.2848 | 1,057 | 874 | 1,276 | 0.57 | 25.3 | 137 | 0.20 |
+| **WARM against Vectra** | +0.0001 nDCG TIE | 2.59x WIN | 2.70x WIN | 2.51x WIN | 1.78x WIN | 1.40x WIN | 2.10x WIN | 2.81x WIN |
 
 **Hybrid: WARM fused BM25 + cosine against Vectra's `isBm25` option**
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| Vectra isBm25 (appended BM25 list) | 0.2965 | 0.02 | 44,530,738 | 44,723,914 | see dense | see dense | 1,299 | 43.17 |
-| WARM hybrid (BM25 + cosine, blend) | 0.4875 | 1,546 | 620 | 999 | 2.64 | 11.2 | 122 | 0.30 |
-| **WARM against Vectra** | +0.1910 nDCG n/v | 68935.93x WIN | 71815.20x WIN | 44760.55x WIN | - | - | 10.62x WIN | 146.28x WIN |
+| Vectra isBm25 (appended BM25 list) | 0.2965 | 0.02 | 46,280,381 | 46,625,923 | see dense | see dense | 1,295 | 45.06 |
+| WARM hybrid (BM25 + cosine, blend) | 0.4875 | 1,429 | 669 | 1,041 | 3.06 | 11.2 | 122 | 0.32 |
+| **WARM against Vectra** | +0.1910 nDCG n/v | 66267.24x WIN | 69132.46x WIN | 44777.34x WIN | - | - | 10.63x WIN | 140.62x WIN |
 
 **Keyword only**
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| WARM lexical only | 0.4561 | 3,001 | 309 | 642 | 2.64 | 11.2 | 121 | 0.30 |
+| WARM lexical only | 0.4561 | 2,829 | 336 | 683 | 3.06 | 11.2 | 121 | 0.32 |
 | Vectra 0.15.0 | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
 
 Vectra, keyword: Vectra 0.15.0 has no keyword-only query: `queryItems(vector, query, topK, filter, isBm25)` always runs the vector scan first and `isBm25` only appends BM25 hits (from `wink-bm25-text-search`) after the semantic list; there is no fusion.
@@ -2001,23 +2001,23 @@ Versions: Node v24.22.3, vectra 0.15.0, warm-memory 0.7.5. Embedding: ibm-granit
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| Vectra 0.15.0 exact cosine | 0.3106 | 559 | 1,774 | 1,854 | 0.78 | 28.2 | 275 | 0.53 |
-| WARM vector records, exact | 0.3109 | 1,439 | 659 | 1,025 | 0.43 | 20.1 | 168 | 0.16 |
-| **WARM against Vectra** | +0.0003 nDCG TIE | 2.57x WIN | 2.69x WIN | 1.81x WIN | 1.79x WIN | 1.40x WIN | 1.63x WIN | 3.22x WIN |
+| Vectra 0.15.0 exact cosine | 0.3106 | 535 | 1,846 | 2,057 | 0.80 | 28.2 | 275 | 0.55 |
+| WARM vector records, exact | 0.3109 | 1,396 | 675 | 1,113 | 0.43 | 20.1 | 168 | 0.17 |
+| **WARM against Vectra** | +0.0003 nDCG TIE | 2.61x WIN | 2.74x WIN | 1.85x WIN | 1.88x WIN | 1.40x WIN | 1.63x WIN | 3.24x WIN |
 
 **Hybrid: WARM fused BM25 + cosine against Vectra's `isBm25` option**
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| Vectra isBm25 (appended BM25 list) | 0.3365 | 0.17 | 5,988,267 | 6,065,305 | see dense | see dense | 664 | 6.46 |
-| WARM hybrid (BM25 + cosine, blend) | 0.3840 | 2,637 | 373 | 509 | 0.66 | 6.6 | 91 | 0.14 |
-| **WARM against Vectra** | +0.0475 nDCG n/v | 15845.34x WIN | 16051.39x WIN | 11925.75x WIN | - | - | 7.27x WIN | 45.88x WIN |
+| Vectra isBm25 (appended BM25 list) | 0.3365 | 0.16 | 6,280,445 | 6,454,760 | see dense | see dense | 662 | 6.71 |
+| WARM hybrid (BM25 + cosine, blend) | 0.3840 | 2,486 | 398 | 531 | 0.66 | 6.6 | 91 | 0.15 |
+| **WARM against Vectra** | +0.0475 nDCG n/v | 15716.32x WIN | 15778.05x WIN | 12159.19x WIN | - | - | 7.24x WIN | 45.52x WIN |
 
 **Keyword only**
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| WARM lexical only | 0.2916 | 9,904 | 90 | 195 | 0.66 | 6.6 | 90 | 0.14 |
+| WARM lexical only | 0.2916 | 9,469 | 91 | 206 | 0.66 | 6.6 | 91 | 0.15 |
 | Vectra 0.15.0 | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
 
 Vectra, keyword: Vectra 0.15.0 has no keyword-only query: `queryItems(vector, query, topK, filter, isBm25)` always runs the vector scan first and `isBm25` only appends BM25 hits (from `wink-bm25-text-search`) after the semantic list; there is no fusion.
@@ -2032,23 +2032,23 @@ Versions: Node v24.22.3, vectra 0.15.0, warm-memory 0.7.5. Embedding: ibm-granit
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| Vectra 0.15.0 exact cosine | 0.7461 | 388 | 2,563 | 2,786 | 1.09 | 40.3 | 372 | 0.59 |
-| WARM vector records, exact | 0.7461 | 1,033 | 929 | 1,356 | 0.63 | 28.7 | 249 | 0.23 |
-| **WARM against Vectra** | +0.0000 nDCG TIE | 2.67x WIN | 2.76x WIN | 2.05x WIN | 1.73x WIN | 1.40x WIN | 1.49x WIN | 2.62x WIN |
+| Vectra 0.15.0 exact cosine | 0.7461 | 381 | 2,583 | 3,041 | 1.02 | 40.3 | 373 | 0.59 |
+| WARM vector records, exact | 0.7461 | 1,131 | 838 | 1,296 | 0.59 | 28.7 | 249 | 0.22 |
+| **WARM against Vectra** | +0.0000 nDCG TIE | 2.97x WIN | 3.08x WIN | 2.35x WIN | 1.72x WIN | 1.40x WIN | 1.50x WIN | 2.68x WIN |
 
 **Hybrid: WARM fused BM25 + cosine against Vectra's `isBm25` option**
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| Vectra isBm25 (appended BM25 list) | 0.4500 | 0.12 | 8,288,049 | 8,458,915 | see dense | see dense | 648 | 8.82 |
-| WARM hybrid (BM25 + cosine, blend) | 0.5507 | 1,669 | 596 | 761 | 0.98 | 9.4 | 109 | 0.19 |
-| **WARM against Vectra** | +0.1007 nDCG n/v | 13885.02x WIN | 13906.45x WIN | 11114.12x WIN | - | - | 5.95x WIN | 45.28x WIN |
+| Vectra isBm25 (appended BM25 list) | 0.4500 | 0.12 | 8,266,251 | 8,347,562 | see dense | see dense | 655 | 8.74 |
+| WARM hybrid (BM25 + cosine, blend) | 0.5507 | 1,721 | 578 | 749 | 0.92 | 9.4 | 109 | 0.20 |
+| **WARM against Vectra** | +0.1007 nDCG n/v | 14244.93x WIN | 14309.17x WIN | 11142.05x WIN | - | - | 6.02x WIN | 44.53x WIN |
 
 **Keyword only**
 
 | System | nDCG@10 | QPS | p50 (us) | p99 (us) | Build (s) | Index (MiB) | Serve RSS (MiB) | Cold start (s) |
 |---|---|---|---|---|---|---|---|---|
-| WARM lexical only | 0.7027 | 3,848 | 256 | 421 | 0.98 | 9.4 | 105 | 0.20 |
+| WARM lexical only | 0.7027 | 4,209 | 234 | 390 | 0.92 | 9.4 | 105 | 0.19 |
 | Vectra 0.15.0 | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported | unsupported |
 
 Vectra, keyword: Vectra 0.15.0 has no keyword-only query: `queryItems(vector, query, topK, filter, isBm25)` always runs the vector scan first and `isBm25` only appends BM25 hits (from `wink-bm25-text-search`) after the semantic list; there is no fusion.
