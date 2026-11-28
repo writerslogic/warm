@@ -72968,10 +72968,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "vectra",
-  "value": 30.857907393022955,
+  "value": 30.526951044168726,
   "ci": [
-   30.580135011801936,
-   30.99373230225808
+   30.451164226970405,
+   30.567745497001056
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.vectra",
@@ -72986,17 +72986,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "vectra",
-  "value": 32343.441,
+  "value": 32727.267,
   "ci": [
-   32215.714,
-   32653.341
+   32672.427499999998,
+   32802.945999999996
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "32,343"
+  "text": "32,727"
  },
  {
   "section": "js fiqa dense",
@@ -73004,17 +73004,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "vectra",
-  "value": 33452.4345,
+  "value": 33683.522,
   "ci": [
-   33034.05,
-   33763.612
+   33539.759,
+   33745.741500000004
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "33,452"
+  "text": "33,684"
  },
  {
   "section": "js fiqa dense",
@@ -73022,17 +73022,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "vectra",
-  "value": 14.424191363,
+  "value": 14.33781958,
   "ci": [
-   14.132204153,
-   14.471320579
+   14.162132848,
+   14.485925613
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "14.42"
+  "text": "14.34"
  },
  {
   "section": "js fiqa dense",
@@ -73058,17 +73058,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "vectra",
-  "value": 1311.439453125,
+  "value": 1311.689453125,
   "ci": [
-   1311.140625,
-   1311.546875
+   1311.52734375,
+   1311.8828125
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,311"
+  "text": "1,312"
  },
  {
   "section": "js fiqa dense",
@@ -73076,17 +73076,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "vectra",
-  "value": 2.2205838890000003,
+  "value": 2.2551211645,
   "ci": [
-   2.209285603,
-   2.2459520775
+   2.23856185,
+   2.259937072
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "2.22"
+  "text": "2.26"
  },
  {
   "section": "js fiqa dense",
@@ -73109,17 +73109,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-vector",
-  "value": 70.79204651969926,
+  "value": 68.53918189926861,
   "ci": [
-   68.16878471609459,
-   72.61833035949942
+   68.12889078829156,
+   69.85205918944523
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "71"
+  "text": "69"
  },
  {
   "section": "js fiqa dense",
@@ -73127,17 +73127,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-vector",
-  "value": 14083.926,
+  "value": 14581.7415,
   "ci": [
-   13709.295,
-   14637.425
+   14308.557,
+   14670.415
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "14,084"
+  "text": "14,582"
  },
  {
   "section": "js fiqa dense",
@@ -73145,17 +73145,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-vector",
-  "value": 15053.6695,
+  "value": 15520.313,
   "ci": [
-   14700.935,
-   15575.454
+   15243.679,
+   15575.046999999999
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "15,054"
+  "text": "15,520"
  },
  {
   "section": "js fiqa dense",
@@ -73163,17 +73163,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-vector",
-  "value": 5.5598001365,
+  "value": 5.6234503085,
   "ci": [
-   5.549981327,
-   5.630128938
+   5.594483354,
+   5.659959143
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "5.56"
+  "text": "5.62"
  },
  {
   "section": "js fiqa dense",
@@ -73181,10 +73181,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "size",
   "system": "warm-vector",
-  "value": 318.26070499420166,
+  "value": 318.25875186920166,
   "ci": [
    318.25875186920166,
-   318.26265811920166
+   318.26070499420166
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
@@ -73199,10 +73199,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-vector",
-  "value": 683.177734375,
+  "value": 683.17578125,
   "ci": [
-   683.0546875,
-   683.30078125
+   683.04296875,
+   683.36328125
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
@@ -73217,17 +73217,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-vector",
-  "value": 1.8774874525,
+  "value": 1.9385841250000002,
   "ci": [
-   1.865453359,
-   1.916746114
+   1.9281224275,
+   1.946029154
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1.88"
+  "text": "1.94"
  },
  {
   "section": "js fiqa hybrid",
@@ -73250,10 +73250,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "vectra-bm25",
-  "value": 0.022199403842587652,
+  "value": 0.02154372142895851,
   "ci": [
-   0.022019630293686532,
-   0.02246825817918375
+   0.021423974368329813,
+   0.02163574224985039
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
@@ -73268,17 +73268,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "vectra-bm25",
-  "value": 44984968.132,
+  "value": 46349875.724,
   "ci": [
-   44427683.306,
-   45372075.435
+   46132354.710999995,
+   46595783.539
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "44,984,968"
+  "text": "46,349,876"
  },
  {
   "section": "js fiqa hybrid",
@@ -73286,17 +73286,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "vectra-bm25",
-  "value": 45326924.86399999,
+  "value": 46732818.6695,
   "ci": [
-   44764808.972,
-   45710967.694
+   46512526.673,
+   46964985.988000005
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "45,326,925"
+  "text": "46,732,819"
  },
  {
   "section": "js fiqa hybrid",
@@ -73304,17 +73304,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "vectra-bm25",
-  "value": 2278.53515625,
+  "value": 2207.23828125,
   "ci": [
-   2076.17578125,
-   2434.82421875
+   2120.0234375,
+   2365.8828125
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "2,279"
+  "text": "2,207"
  },
  {
   "section": "js fiqa hybrid",
@@ -73322,17 +73322,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "vectra-bm25",
-  "value": 45.18123085,
+  "value": 46.602530891,
   "ci": [
-   44.7962278285,
-   45.691333147
+   46.236694662,
+   46.754472975
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "45.18"
+  "text": "46.60"
  },
  {
   "section": "js fiqa hybrid",
@@ -73355,17 +73355,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-hybrid",
-  "value": 308.0230786491905,
+  "value": 265.00049789833037,
   "ci": [
-   291.3348097567112,
-   334.90582827892007
+   256.5195897951734,
+   266.89917973820747
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "308"
+  "text": "265"
  },
  {
   "section": "js fiqa hybrid",
@@ -73373,17 +73373,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-hybrid",
-  "value": 3183.0955000000004,
+  "value": 3711.1285,
   "ci": [
-   2930.667,
-   3365.9415
+   3689.1620000000003,
+   3841.507
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "3,183"
+  "text": "3,711"
  },
  {
   "section": "js fiqa hybrid",
@@ -73391,17 +73391,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-hybrid",
-  "value": 4728.246,
+  "value": 5345.052,
   "ci": [
-   4390.409,
-   4993.9755000000005
+   5237.725,
+   5388.305
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "4,728"
+  "text": "5,345"
  },
  {
   "section": "js fiqa hybrid",
@@ -73409,17 +73409,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-hybrid",
-  "value": 6.9676494545,
+  "value": 7.189889398,
   "ci": [
-   6.958408158,
-   6.988252295
+   7.174561437,
+   7.209921828
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "6.97"
+  "text": "7.19"
  },
  {
   "section": "js fiqa hybrid",
@@ -73430,7 +73430,7 @@
   "value": 97.91091346740723,
   "ci": [
    97.91091346740723,
-   97.91091346740723
+   97.91481971740723
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
@@ -73445,10 +73445,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-hybrid",
-  "value": 321.841796875,
+  "value": 321.90625,
   "ci": [
-   321.689453125,
-   321.990234375
+   321.7890625,
+   321.984375
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
@@ -73463,17 +73463,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-hybrid",
-  "value": 1.505726786,
+  "value": 1.5619811449999998,
   "ci": [
-   1.4757114365000001,
-   1.5304400955
+   1.5572127249999999,
+   1.574396785
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1.51"
+  "text": "1.56"
  },
  {
   "section": "js fiqa keyword",
@@ -73496,17 +73496,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-lexical",
-  "value": 781.8385620617887,
+  "value": 764.3304977977714,
   "ci": [
-   769.7610658903785,
-   789.0448555878044
+   755.7381253611691,
+   781.1322235684723
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "782"
+  "text": "764"
  },
  {
   "section": "js fiqa keyword",
@@ -73514,17 +73514,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-lexical",
-  "value": 1231.0410000000002,
+  "value": 1257.5955,
   "ci": [
-   1221.2404999999999,
-   1246.8445000000002
+   1223.372,
+   1268.423
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,231"
+  "text": "1,258"
  },
  {
   "section": "js fiqa keyword",
@@ -73532,17 +73532,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-lexical",
-  "value": 2672.5365,
+  "value": 2728.118,
   "ci": [
-   2663.776,
-   2717.638
+   2696.209,
+   2764.724
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "2,673"
+  "text": "2,728"
  },
  {
   "section": "js fiqa keyword",
@@ -73550,17 +73550,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-lexical",
-  "value": 6.9676494545,
+  "value": 7.189889398,
   "ci": [
-   6.958408158,
-   6.988252295
+   7.174561437,
+   7.209921828
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "6.97"
+  "text": "7.19"
  },
  {
   "section": "js fiqa keyword",
@@ -73571,7 +73571,7 @@
   "value": 97.91091346740723,
   "ci": [
    97.91091346740723,
-   97.91091346740723
+   97.91481971740723
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
@@ -73586,10 +73586,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-lexical",
-  "value": 321.158203125,
+  "value": 321.314453125,
   "ci": [
-   321.033203125,
-   321.30078125
+   321.158203125,
+   321.4140625
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
@@ -73604,17 +73604,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-lexical",
-  "value": 1.504006041,
+  "value": 1.5682346295,
   "ci": [
-   1.472369421,
-   1.533843295
+   1.552169731,
+   1.575762536
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-fiqa-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1.50"
+  "text": "1.57"
  },
  {
   "section": "js memory dense",
@@ -73637,17 +73637,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "vectra",
-  "value": 435.0997908122037,
+  "value": 408.5735173245663,
   "ci": [
-   433.58051893517046,
-   438.5834292622646
+   380.41387960917604,
+   411.9718050781111
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "435"
+  "text": "409"
  },
  {
   "section": "js memory dense",
@@ -73655,17 +73655,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "vectra",
-  "value": 2244.085,
+  "value": 2359.9939999999997,
   "ci": [
-   2225.226,
-   2259.601
+   2328.077,
+   2561.434
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "2,244"
+  "text": "2,360"
  },
  {
   "section": "js memory dense",
@@ -73673,17 +73673,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "vectra",
-  "value": 2533.944,
+  "value": 3200.224,
   "ci": [
-   2484.902,
-   2620.63
+   2863.6724999999997,
+   3330.312
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "2,534"
+  "text": "3,200"
  },
  {
   "section": "js memory dense",
@@ -73691,17 +73691,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "vectra",
-  "value": 0.982332712,
+  "value": 1.009625209,
   "ci": [
-   0.970228544,
-   0.992753332
+   1.002090471,
+   1.045231979
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.98"
+  "text": "1.01"
  },
  {
   "section": "js memory dense",
@@ -73727,10 +73727,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "vectra",
-  "value": 287.658203125,
+  "value": 288.013671875,
   "ci": [
-   286.79296875,
-   289.61328125
+   287.181640625,
+   289.25
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.vectra",
@@ -73745,17 +73745,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "vectra",
-  "value": 0.5566186725,
+  "value": 0.5735819735000001,
   "ci": [
-   0.550459742,
-   0.563324227
+   0.569699066,
+   0.5991449360000001
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.56"
+  "text": "0.57"
  },
  {
   "section": "js memory dense",
@@ -73778,17 +73778,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-vector",
-  "value": 1256.6500274820214,
+  "value": 1056.60235589156,
   "ci": [
-   1132.6526659259544,
-   1277.5973157373771
+   984.3709663707383,
+   1123.2485354074672
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,257"
+  "text": "1,057"
  },
  {
   "section": "js memory dense",
@@ -73796,17 +73796,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-vector",
-  "value": 776.1425,
+  "value": 874.269,
   "ci": [
-   764.721,
-   843.583
+   844.376,
+   974.0185
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "776"
+  "text": "874"
  },
  {
   "section": "js memory dense",
@@ -73814,17 +73814,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-vector",
-  "value": 1183.8519999999999,
+  "value": 1276.034,
   "ci": [
-   1152.905,
-   1249.632
+   1244.313,
+   1392.2685000000001
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,184"
+  "text": "1,276"
  },
  {
   "section": "js memory dense",
@@ -73832,17 +73832,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-vector",
-  "value": 0.5624638385,
+  "value": 0.5673070145000001,
   "ci": [
-   0.560539334,
-   0.568187241
+   0.558386327,
+   0.583566851
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.56"
+  "text": "0.57"
  },
  {
   "section": "js memory dense",
@@ -73868,10 +73868,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-vector",
-  "value": 136.85546875,
+  "value": 136.947265625,
   "ci": [
-   136.61328125,
-   137.046875
+   136.8671875,
+   137.0625
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
@@ -73886,17 +73886,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-vector",
-  "value": 0.1945493715,
+  "value": 0.2044269045,
   "ci": [
-   0.193054955,
-   0.1957933945
+   0.20323924599999998,
+   0.2102170405
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.19"
+  "text": "0.20"
  },
  {
   "section": "js memory hybrid",
@@ -73919,10 +73919,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "vectra-bm25",
-  "value": 0.022424997403954414,
+  "value": 0.021562864394931627,
   "ci": [
-   0.022355483849982594,
-   0.022492702172937987
+   0.02101880133158574,
+   0.021720262790317555
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
@@ -73937,17 +73937,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "vectra-bm25",
-  "value": 44530737.8845,
+  "value": 46280381.075,
   "ci": [
-   44403352.317,
-   44606743.577
+   45967978.3655,
+   47323222.234
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "44,530,738"
+  "text": "46,280,381"
  },
  {
   "section": "js memory hybrid",
@@ -73955,17 +73955,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "vectra-bm25",
-  "value": 44723914.1715,
+  "value": 46625923.455,
   "ci": [
-   44666755.4735,
-   44908256.46
+   46325955.205,
+   47885139.9815
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "44,723,914"
+  "text": "46,625,923"
  },
  {
   "section": "js memory hybrid",
@@ -73973,17 +73973,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "vectra-bm25",
-  "value": 1298.615234375,
+  "value": 1295.478515625,
   "ci": [
-   1287.91015625,
-   1307.580078125
+   1284.8203125,
+   1305.513671875
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,299"
+  "text": "1,295"
  },
  {
   "section": "js memory hybrid",
@@ -73991,17 +73991,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "vectra-bm25",
-  "value": 43.1723417365,
+  "value": 45.055128543500004,
   "ci": [
-   42.973028516,
-   43.345112932
+   44.805599914,
+   46.397664485
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "43.17"
+  "text": "45.06"
  },
  {
   "section": "js memory hybrid",
@@ -74024,17 +74024,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-hybrid",
-  "value": 1545.88797758661,
+  "value": 1428.9116061861776,
   "ci": [
-   1435.5800087909029,
-   1564.4006000665245
+   1336.2308313711349,
+   1491.4175259903739
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,546"
+  "text": "1,429"
  },
  {
   "section": "js memory hybrid",
@@ -74042,17 +74042,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-hybrid",
-  "value": 620.0740000000001,
+  "value": 669.4449999999999,
   "ci": [
-   617.562,
-   670.2149999999999
+   649.417,
+   714.754
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "620"
+  "text": "669"
  },
  {
   "section": "js memory hybrid",
@@ -74060,17 +74060,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-hybrid",
-  "value": 999.1815,
+  "value": 1041.284,
   "ci": [
-   984.185,
-   1131.809
+   1007.292,
+   1131.2775000000001
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "999"
+  "text": "1,041"
  },
  {
   "section": "js memory hybrid",
@@ -74078,17 +74078,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-hybrid",
-  "value": 2.644017282,
+  "value": 3.063146696,
   "ci": [
-   2.63335187,
-   2.65965397
+   2.812867694,
+   3.161283911
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "2.64"
+  "text": "3.06"
  },
  {
   "section": "js memory hybrid",
@@ -74114,10 +74114,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-hybrid",
-  "value": 122.224609375,
+  "value": 121.892578125,
   "ci": [
-   121.064453125,
-   122.748046875
+   121.412109375,
+   122.7421875
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
@@ -74132,17 +74132,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-hybrid",
-  "value": 0.2951333175,
+  "value": 0.3204081775,
   "ci": [
-   0.293748573,
-   0.297500219
+   0.312270849,
+   0.32760288049999997
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.30"
+  "text": "0.32"
  },
  {
   "section": "js memory keyword",
@@ -74165,17 +74165,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-lexical",
-  "value": 3001.489027885822,
+  "value": 2828.8267111714763,
   "ci": [
-   2923.998405635791,
-   3125.970516158689
+   2687.9792007772176,
+   2926.8578515581407
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "3,001"
+  "text": "2,829"
  },
  {
   "section": "js memory keyword",
@@ -74183,17 +74183,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-lexical",
-  "value": 309.0715,
+  "value": 336.4635,
   "ci": [
-   298.332,
-   320.32550000000003
+   322.109,
+   348.878
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "309"
+  "text": "336"
  },
  {
   "section": "js memory keyword",
@@ -74201,17 +74201,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-lexical",
-  "value": 642.3499999999999,
+  "value": 683.409,
   "ci": [
-   635.181,
-   676.742
+   651.955,
+   733.874
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "642"
+  "text": "683"
  },
  {
   "section": "js memory keyword",
@@ -74219,17 +74219,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-lexical",
-  "value": 2.644017282,
+  "value": 3.063146696,
   "ci": [
-   2.63335187,
-   2.65965397
+   2.812867694,
+   3.161283911
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "2.64"
+  "text": "3.06"
  },
  {
   "section": "js memory keyword",
@@ -74255,10 +74255,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-lexical",
-  "value": 120.76953125,
+  "value": 120.888671875,
   "ci": [
-   120.27734375,
-   121.99609375
+   120.19140625,
+   121.80859375
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
@@ -74273,17 +74273,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-lexical",
-  "value": 0.296108679,
+  "value": 0.32146195200000005,
   "ci": [
-   0.294109732,
-   0.2990301785
+   0.315075659,
+   0.333638745
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-memory-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.30"
+  "text": "0.32"
  },
  {
   "section": "js nfcorpus dense",
@@ -74306,17 +74306,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "vectra",
-  "value": 559.2905885271292,
+  "value": 535.4052139435571,
   "ci": [
-   553.4339696880552,
-   560.1957970068908
+   471.5094606852523,
+   545.6756984449364
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "559"
+  "text": "535"
  },
  {
   "section": "js nfcorpus dense",
@@ -74324,17 +74324,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "vectra",
-  "value": 1774.2635,
+  "value": 1846.3690000000001,
   "ci": [
-   1771.0785,
-   1792.087
+   1810.947,
+   2116.964
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,774"
+  "text": "1,846"
  },
  {
   "section": "js nfcorpus dense",
@@ -74342,17 +74342,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "vectra",
-  "value": 1853.6770000000001,
+  "value": 2057.3725,
   "ci": [
-   1841.91,
-   1883.3229999999999
+   1972.107,
+   2309.892
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,854"
+  "text": "2,057"
  },
  {
   "section": "js nfcorpus dense",
@@ -74360,17 +74360,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "vectra",
-  "value": 0.7776331665,
+  "value": 0.7995101775,
   "ci": [
-   0.772217734,
-   0.788917085
+   0.780021526,
+   0.815443062
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.78"
+  "text": "0.80"
  },
  {
   "section": "js nfcorpus dense",
@@ -74396,10 +74396,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "vectra",
-  "value": 274.900390625,
+  "value": 274.818359375,
   "ci": [
-   274.76171875,
-   275.18359375
+   273.591796875,
+   275.119140625
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.vectra",
@@ -74414,17 +74414,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "vectra",
-  "value": 0.529357678,
+  "value": 0.5533940660000001,
   "ci": [
-   0.524262968,
-   0.533342512
+   0.5417819159999999,
+   0.582199245
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.53"
+  "text": "0.55"
  },
  {
   "section": "js nfcorpus dense",
@@ -74447,17 +74447,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-vector",
-  "value": 1439.353850047977,
+  "value": 1395.719915559632,
   "ci": [
-   1354.015664399822,
-   1489.600382514666
+   1167.4093467908729,
+   1436.4288078096092
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,439"
+  "text": "1,396"
  },
  {
   "section": "js nfcorpus dense",
@@ -74465,17 +74465,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-vector",
-  "value": 659.254,
+  "value": 674.683,
   "ci": [
-   638.2275,
-   701.318
+   661.172,
+   820.986
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "659"
+  "text": "675"
  },
  {
   "section": "js nfcorpus dense",
@@ -74483,17 +74483,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-vector",
-  "value": 1025.1570000000002,
+  "value": 1113.2130000000002,
   "ci": [
-   983.319,
-   1059.2645
+   1079.272,
+   1308.609
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,025"
+  "text": "1,113"
  },
  {
   "section": "js nfcorpus dense",
@@ -74501,10 +74501,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-vector",
-  "value": 0.4347629665,
+  "value": 0.42590661500000004,
   "ci": [
-   0.43380854,
-   0.439257924
+   0.420234396,
+   0.433758949
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
@@ -74537,10 +74537,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-vector",
-  "value": 168.447265625,
+  "value": 168.32421875,
   "ci": [
-   168.275390625,
-   168.74609375
+   168.23828125,
+   168.3984375
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
@@ -74555,17 +74555,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-vector",
-  "value": 0.164520414,
+  "value": 0.1710180765,
   "ci": [
-   0.162006598,
-   0.165110323
+   0.1679102165,
+   0.180873972
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.16"
+  "text": "0.17"
  },
  {
   "section": "js nfcorpus hybrid",
@@ -74588,17 +74588,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "vectra-bm25",
-  "value": 0.1663904948664251,
+  "value": 0.15815290946710203,
   "ci": [
-   0.16450319124184365,
-   0.1681554035703447
+   0.15573486896781472,
+   0.163045378982334
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.17"
+  "text": "0.16"
  },
  {
   "section": "js nfcorpus hybrid",
@@ -74606,17 +74606,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "vectra-bm25",
-  "value": 5988267.057,
+  "value": 6280445.101500001,
   "ci": [
-   5939731.368,
-   6071335.528
+   6144907.9585,
+   6397925.893
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "5,988,267"
+  "text": "6,280,445"
  },
  {
   "section": "js nfcorpus hybrid",
@@ -74624,17 +74624,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "vectra-bm25",
-  "value": 6065305.216,
+  "value": 6454759.6425,
   "ci": [
-   5995789.5835,
-   6207329.679
+   6202569.1850000005,
+   6663909.953
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "6,065,305"
+  "text": "6,454,760"
  },
  {
   "section": "js nfcorpus hybrid",
@@ -74642,17 +74642,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "vectra-bm25",
-  "value": 664.203125,
+  "value": 661.58984375,
   "ci": [
-   656.22265625,
-   708.263671875
+   653.85546875,
+   667.60546875
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "664"
+  "text": "662"
  },
  {
   "section": "js nfcorpus hybrid",
@@ -74660,17 +74660,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "vectra-bm25",
-  "value": 6.45733672,
+  "value": 6.7136145755,
   "ci": [
-   6.421751705,
-   6.5062137765
+   6.6481932665,
+   6.916529598
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "6.46"
+  "text": "6.71"
  },
  {
   "section": "js nfcorpus hybrid",
@@ -74693,17 +74693,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-hybrid",
-  "value": 2636.5146305786175,
+  "value": 2485.582331104716,
   "ci": [
-   2423.2535805748694,
-   2667.6507751301056
+   2322.956002382513,
+   2578.328056267206
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "2,637"
+  "text": "2,486"
  },
  {
   "section": "js nfcorpus hybrid",
@@ -74711,17 +74711,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-hybrid",
-  "value": 373.0685,
+  "value": 398.04949999999997,
   "ci": [
-   366.561,
-   404.0635
+   381.193,
+   424.7435
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "373"
+  "text": "398"
  },
  {
   "section": "js nfcorpus hybrid",
@@ -74729,17 +74729,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-hybrid",
-  "value": 508.589,
+  "value": 530.8544999999999,
   "ci": [
-   493.706,
-   528.388
+   512.0740000000001,
+   554.9335000000001
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "509"
+  "text": "531"
  },
  {
   "section": "js nfcorpus hybrid",
@@ -74747,10 +74747,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-hybrid",
-  "value": 0.6583285065,
+  "value": 0.658700532,
   "ci": [
-   0.650878602,
-   0.660682733
+   0.650923551,
+   0.668165277
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
@@ -74783,10 +74783,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-hybrid",
-  "value": 91.416015625,
+  "value": 91.42578125,
   "ci": [
-   90.9296875,
-   91.619140625
+   90.984375,
+   91.6171875
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
@@ -74801,17 +74801,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-hybrid",
-  "value": 0.140738248,
+  "value": 0.14749937400000002,
   "ci": [
-   0.138521681,
-   0.143254857
+   0.1456191275,
+   0.154776147
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.14"
+  "text": "0.15"
  },
  {
   "section": "js nfcorpus keyword",
@@ -74834,17 +74834,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-lexical",
-  "value": 9903.90955124156,
+  "value": 9468.58671021544,
   "ci": [
-   9183.589113868542,
-   10876.199380581622
+   8535.430506171313,
+   10556.531497434215
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "9,904"
+  "text": "9,469"
  },
  {
   "section": "js nfcorpus keyword",
@@ -74852,17 +74852,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-lexical",
-  "value": 89.93100000000001,
+  "value": 91.072,
   "ci": [
-   80.05,
-   95.8665
+   80.8665,
+   103.619
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "90"
+  "text": "91"
  },
  {
   "section": "js nfcorpus keyword",
@@ -74870,17 +74870,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-lexical",
-  "value": 195.002,
+  "value": 206.15,
   "ci": [
-   185.02100000000002,
-   213.995
+   196.184,
+   238.802
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "195"
+  "text": "206"
  },
  {
   "section": "js nfcorpus keyword",
@@ -74888,10 +74888,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-lexical",
-  "value": 0.6583285065,
+  "value": 0.658700532,
   "ci": [
-   0.650878602,
-   0.660682733
+   0.650923551,
+   0.668165277
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
@@ -74924,17 +74924,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-lexical",
-  "value": 90.439453125,
+  "value": 90.5625,
   "ci": [
-   90.29296875,
-   90.58203125
+   90.353515625,
+   90.7578125
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "90"
+  "text": "91"
  },
  {
   "section": "js nfcorpus keyword",
@@ -74942,17 +74942,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-lexical",
-  "value": 0.14115031849999998,
+  "value": 0.1480910205,
   "ci": [
-   0.13957141,
-   0.142347575
+   0.146383099,
+   0.15264391
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-nfcorpus-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.14"
+  "text": "0.15"
  },
  {
   "section": "js scifact dense",
@@ -74975,17 +74975,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "vectra",
-  "value": 387.5772482499975,
+  "value": 380.6545934455901,
   "ci": [
-   326.6668413987777,
-   396.9044373992566
+   368.18765808946637,
+   385.4511144293883
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "388"
+  "text": "381"
  },
  {
   "section": "js scifact dense",
@@ -74993,17 +74993,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "vectra",
-  "value": 2562.5344999999998,
+  "value": 2582.643,
   "ci": [
-   2500.9665,
-   3049.6555
+   2549.708,
+   2666.5835
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "2,563"
+  "text": "2,583"
  },
  {
   "section": "js scifact dense",
@@ -75011,17 +75011,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "vectra",
-  "value": 2786.365,
+  "value": 3040.672,
   "ci": [
-   2662.582,
-   3405.458
+   2993.9555,
+   3153.1925
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "2,786"
+  "text": "3,041"
  },
  {
   "section": "js scifact dense",
@@ -75029,17 +75029,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "vectra",
-  "value": 1.089046348,
+  "value": 1.0241004935,
   "ci": [
-   1.047144128,
-   1.118204492
+   1.004717509,
+   1.083918098
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1.09"
+  "text": "1.02"
  },
  {
   "section": "js scifact dense",
@@ -75065,17 +75065,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "vectra",
-  "value": 372.0703125,
+  "value": 372.517578125,
   "ci": [
-   318.453125,
-   373.796875
+   371.78125,
+   375.953125
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.vectra",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "372"
+  "text": "373"
  },
  {
   "section": "js scifact dense",
@@ -75083,10 +75083,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "vectra",
-  "value": 0.593041095,
+  "value": 0.5948127395,
   "ci": [
-   0.5860849969999999,
-   0.6056008045
+   0.589299977,
+   0.6074714045
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.vectra",
@@ -75116,17 +75116,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-vector",
-  "value": 1033.0091217232275,
+  "value": 1130.5644072348919,
   "ci": [
-   957.8583807277498,
-   1075.359736177915
+   1100.5813290986628,
+   1170.5580582960063
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,033"
+  "text": "1,131"
  },
  {
   "section": "js scifact dense",
@@ -75134,17 +75134,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-vector",
-  "value": 928.6685,
+  "value": 838.3775,
   "ci": [
-   871.44,
-   1002.597
+   811.072,
+   865.9285
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "929"
+  "text": "838"
  },
  {
   "section": "js scifact dense",
@@ -75152,17 +75152,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-vector",
-  "value": 1356.171,
+  "value": 1296.07,
   "ci": [
-   1330.514,
-   1488.317
+   1272.1,
+   1313.1815000000001
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,356"
+  "text": "1,296"
  },
  {
   "section": "js scifact dense",
@@ -75170,17 +75170,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-vector",
-  "value": 0.6309041735,
+  "value": 0.5941572705,
   "ci": [
-   0.626463074,
-   0.639943785
+   0.591896403,
+   0.600176165
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.63"
+  "text": "0.59"
  },
  {
   "section": "js scifact dense",
@@ -75191,7 +75191,7 @@
   "value": 28.657187461853027,
   "ci": [
    28.657187461853027,
-   28.657187461853027
+   28.661093711853027
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
@@ -75206,10 +75206,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-vector",
-  "value": 248.982421875,
+  "value": 249.046875,
   "ci": [
-   248.79296875,
-   249.158203125
+   248.822265625,
+   249.21484375
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
@@ -75224,17 +75224,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-vector",
-  "value": 0.2260213305,
+  "value": 0.221715624,
   "ci": [
-   0.222576661,
-   0.232324203
+   0.218849627,
+   0.224248504
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-vector",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.23"
+  "text": "0.22"
  },
  {
   "section": "js scifact hybrid",
@@ -75257,10 +75257,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "vectra-bm25",
-  "value": 0.12017946428508725,
+  "value": 0.12083397335845447,
   "ci": [
-   0.11875770801801012,
-   0.12166099386713143
+   0.12018102339602824,
+   0.12124322250151306
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
@@ -75275,17 +75275,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "vectra-bm25",
-  "value": 8288049.0315000005,
+  "value": 8266251.154,
   "ci": [
-   8192482.933,
-   8389221.159500001
+   8238453.6,
+   8305944.106
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "8,288,049"
+  "text": "8,266,251"
  },
  {
   "section": "js scifact hybrid",
@@ -75293,17 +75293,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "vectra-bm25",
-  "value": 8458915.3495,
+  "value": 8347562.390000001,
   "ci": [
-   8341726.275,
-   8495872.820999999
+   8313109.1875,
+   8390765.4195
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "8,458,915"
+  "text": "8,347,562"
  },
  {
   "section": "js scifact hybrid",
@@ -75311,17 +75311,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "vectra-bm25",
-  "value": 648.302734375,
+  "value": 655.212890625,
   "ci": [
-   639.021484375,
-   700.55078125
+   646.015625,
+   723.45703125
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "648"
+  "text": "655"
  },
  {
   "section": "js scifact hybrid",
@@ -75329,17 +75329,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "vectra-bm25",
-  "value": 8.824879948,
+  "value": 8.7351526925,
   "ci": [
-   8.673270128999999,
-   8.952732937
+   8.694886335,
+   8.804968958
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.vectra-bm25",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "8.82"
+  "text": "8.74"
  },
  {
   "section": "js scifact hybrid",
@@ -75362,17 +75362,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-hybrid",
-  "value": 1668.6947500948736,
+  "value": 1721.2710160618926,
   "ci": [
-   1545.9064164422703,
-   1713.1883635903919
+   1550.0696284486116,
+   1747.5855819877765
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "1,669"
+  "text": "1,721"
  },
  {
   "section": "js scifact hybrid",
@@ -75380,17 +75380,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-hybrid",
-  "value": 595.986,
+  "value": 577.689,
   "ci": [
-   578.5935,
-   633.4935
+   568.344,
+   626.1075000000001
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "596"
+  "text": "578"
  },
  {
   "section": "js scifact hybrid",
@@ -75398,17 +75398,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-hybrid",
-  "value": 761.0965,
+  "value": 749.1945000000001,
   "ci": [
-   747.643,
-   930.0
+   719.063,
+   948.8175
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "761"
+  "text": "749"
  },
  {
   "section": "js scifact hybrid",
@@ -75416,17 +75416,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-hybrid",
-  "value": 0.9771716225,
+  "value": 0.916069938,
   "ci": [
-   0.965709883,
-   0.98078749
+   0.901314112,
+   0.91899672
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.98"
+  "text": "0.92"
  },
  {
   "section": "js scifact hybrid",
@@ -75437,7 +75437,7 @@
   "value": 9.356223106384277,
   "ci": [
    9.356223106384277,
-   9.356223106384277
+   9.360129356384277
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
@@ -75452,10 +75452,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-hybrid",
-  "value": 108.986328125,
+  "value": 108.873046875,
   "ci": [
-   108.7734375,
-   109.3828125
+   108.708984375,
+   109.064453125
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
@@ -75470,17 +75470,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-hybrid",
-  "value": 0.194905421,
+  "value": 0.1961512285,
   "ci": [
-   0.189835133,
-   0.20361045049999998
+   0.194590626,
+   0.198573563
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-hybrid",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.19"
+  "text": "0.20"
  },
  {
   "section": "js scifact keyword",
@@ -75503,17 +75503,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "qps",
   "system": "warm-lexical",
-  "value": 3848.0714272166406,
+  "value": 4209.322061218136,
   "ci": [
-   3635.69199548119,
-   4239.475309958704
+   3696.489076959308,
+   4322.668122414319
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "3,848"
+  "text": "4,209"
  },
  {
   "section": "js scifact keyword",
@@ -75521,17 +75521,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p50",
   "system": "warm-lexical",
-  "value": 256.1895,
+  "value": 233.9865,
   "ci": [
-   229.959,
-   268.75149999999996
+   226.076,
+   265.391
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "256"
+  "text": "234"
  },
  {
   "section": "js scifact keyword",
@@ -75539,17 +75539,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "p99",
   "system": "warm-lexical",
-  "value": 420.501,
+  "value": 389.6365,
   "ci": [
-   389.88,
-   438.135
+   383.172,
+   432.471
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "421"
+  "text": "390"
  },
  {
   "section": "js scifact keyword",
@@ -75557,17 +75557,17 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "build",
   "system": "warm-lexical",
-  "value": 0.9771716225,
+  "value": 0.916069938,
   "ci": [
-   0.965709883,
-   0.98078749
+   0.901314112,
+   0.91899672
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.98"
+  "text": "0.92"
  },
  {
   "section": "js scifact keyword",
@@ -75578,7 +75578,7 @@
   "value": 9.356223106384277,
   "ci": [
    9.356223106384277,
-   9.356223106384277
+   9.360129356384277
   ],
   "n": 8,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
@@ -75593,10 +75593,10 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "rss",
   "system": "warm-lexical",
-  "value": 105.287109375,
+  "value": 104.923828125,
   "ci": [
-   105.046875,
-   105.56640625
+   104.70703125,
+   105.2890625
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
@@ -75611,16 +75611,16 @@
   "hardware_class": "gcp-n2-icelake-8c-16g",
   "metric": "cold",
   "system": "warm-lexical",
-  "value": 0.1969199485,
+  "value": 0.193231091,
   "ci": [
-   0.19082558300000002,
-   0.203312901
+   0.192683389,
+   0.200224468
   ],
   "n": 10,
   "source": "benchmarks/results/competitive/standard-js-scifact-gcp-n2-icelake-8c-16g.json#systems.warm-lexical",
   "validity": "valid",
   "uncertainty": "sampled",
   "interval_kind": "bootstrap",
-  "text": "0.20"
+  "text": "0.19"
  }
 ]
