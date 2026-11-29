@@ -176,7 +176,7 @@ if __name__ == '__main__':
     try:
         threading.Event().wait()
     except KeyboardInterrupt:
-        pass
+        pass  # Ctrl-C is the normal way to stop the stub; the finally block shuts it down
     finally:
         if args.stats:
             with open(args.stats, 'w') as f:

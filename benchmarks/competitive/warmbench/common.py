@@ -215,7 +215,7 @@ def paired_bootstrap(first, second, rounds=2000, seed=24731, level=0.95):
     tail = (1 - level) / 2
     lo, hi = int(tail * rounds), min(rounds - 1, int((1 - tail) * rounds))
     differences.sort()
-    ratio_interval = None if any(r != r for r in ratios) else [sorted(ratios)[lo], sorted(ratios)[hi]]
+    ratio_interval = None if any(math.isnan(r) for r in ratios) else [sorted(ratios)[lo], sorted(ratios)[hi]]
     mean_first, mean_second = sum(first) / n, sum(second) / n
     return {"means": [mean_first, mean_second], "difference": mean_first - mean_second, "difference_ci": [differences[lo], differences[hi]],
             "ratio": mean_first / mean_second if mean_second > 0 else None, "ratio_ci": ratio_interval, "queries": n}

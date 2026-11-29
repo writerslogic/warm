@@ -1,9 +1,10 @@
-import json, collections
-from common import *
-qs = load_questions(); base = json.load(open('base200.json'))
+import pathlib
+import json
+from common import load_questions, np, turn_table
+qs = load_questions(); base = json.loads(pathlib.Path('base200.json').read_text())
 tt = {ci: turn_table(ci) for ci in range(10)}
 by_dia = {ci: {t['dia']: t for t in tt[ci]} for ci in tt}; f2t = {ci: {t['fid']: t for t in tt[ci]} for ci in tt}
-rows0 = json.load(open('phase0_rows.json'))
+rows0 = json.loads(pathlib.Path('phase0_rows.json').read_text())
 def gold_pos(q): return [by_dia[q['ci']][d]['pos'] for d in rows0[q['id']]['ev2'] if d in by_dia[q['ci']]]
 def positions(q, hits): return [f2t[q['ci']][i]['pos'] for i in hits]
 def metrics(q, pos):
@@ -14,7 +15,7 @@ def neighbour_expand(ci, pos, S, K=200):
     def add(p):
         if p not in seen: seen.add(p); out.append(p)
     # seeds keep their order; neighbours go directly after their seed; later (non-seed) hits follow
-    seeds = pos[:S]; sset = set(seeds)
+    seeds = pos[:S]
     for p in seeds:
         add(p)
         for n in (p - 1, p + 1):

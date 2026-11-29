@@ -50,7 +50,7 @@ def qps_at(points, t):
 
 def rounds(path):
     """Per-round QPS at each target: {target: [qps per round]} (None when unreachable)."""
-    rows = json.load(open(path))["sweep"]
+    rows = json.loads(Path(path).read_text())["sweep"]
     n = min(len(r["qps_runs"]) for r in rows)
     out = {t: [] for t in TARGETS}
     for k in range(n):
@@ -106,7 +106,7 @@ def main(directory, out_json, out_md):
         for p in PROFILES:
             sj = d / f"w_{ds}_{p}.serve.json"
             if p in wb and sj.exists():
-                srv = json.load(open(sj))
+                srv = json.loads(Path(sj).read_text())
                 entry["warm"][p] = {
                     "build_s": stats(wb[p], "build_s"), "build_peak_kb": stats(wb[p], "peak_kb"),
                     "index_bytes": wb[p][0]["index_bytes"], "graph_hashes": sorted({r["hash"] for r in wb[p]}),
@@ -117,7 +117,7 @@ def main(directory, out_json, out_md):
         for n in HNSW:
             sj = d / f"h_{ds}_{n}.serve.json"
             if n in hb and sj.exists():
-                srv = json.load(open(sj))
+                srv = json.loads(Path(sj).read_text())
                 entry["hnswlib"][n] = {
                     "build_s": stats(hb[n], "build_s"), "build_peak_kb": stats(hb[n], "peak_kb"),
                     "index_bytes": hb[n][0]["index_bytes"], "serve_peak_kb": srv.get("serve_peak_kb"),
