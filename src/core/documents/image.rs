@@ -186,12 +186,23 @@ pub(crate) fn representable(store: &DocumentStore) -> bool {
 
 /// Encodes `store` as the checkpoint of the generation whose name has CRC32 `generation`;
 /// `None` when a chunk is not lexical-only or an offset would not fit the `u32` fields.
+#[cfg(test)]
 pub(crate) fn encode(
     store: &DocumentStore,
     generation: u32,
     dimensions: usize,
 ) -> Result<Option<Vec<u8>>> {
-    encode_as(store, generation, dimensions, 4, false, true)
+    encode_with_bm25(store, generation, dimensions, super::Bm25::DEFAULT)
+}
+
+/// [`encode`] with derived tables built for the store constants `bm25`.
+pub(crate) fn encode_with_bm25(
+    store: &DocumentStore,
+    generation: u32,
+    dimensions: usize,
+    bm25: super::Bm25,
+) -> Result<Option<Vec<u8>>> {
+    encode_as(store, generation, dimensions, 4, false, Some(bm25))
 }
 
 /// [`encode`] with the chunk text in compressed blocks (feature bit 0).
@@ -200,7 +211,7 @@ pub(crate) fn encode_compressed(
     generation: u32,
     dimensions: usize,
 ) -> Result<Option<Vec<u8>>> {
-    encode_as(store, generation, dimensions, 3, true, false)
+    encode_as(store, generation, dimensions, 3, true, None)
 }
 
 /// [`encode`] in version 1, for tests of reading it.
@@ -210,7 +221,7 @@ pub(crate) fn encode_v1(
     generation: u32,
     dimensions: usize,
 ) -> Result<Option<Vec<u8>>> {
-    encode_as(store, generation, dimensions, 1, false, false)
+    encode_as(store, generation, dimensions, 1, false, None)
 }
 
 /// [`encode`] in version 2, for tests of reading it.
@@ -220,7 +231,7 @@ pub(crate) fn encode_v2(
     generation: u32,
     dimensions: usize,
 ) -> Result<Option<Vec<u8>>> {
-    encode_as(store, generation, dimensions, 2, false, false)
+    encode_as(store, generation, dimensions, 2, false, None)
 }
 
 /// [`encode`] in version 3, for tests of reading it.
@@ -230,7 +241,7 @@ pub(crate) fn encode_v3(
     generation: u32,
     dimensions: usize,
 ) -> Result<Option<Vec<u8>>> {
-    encode_as(store, generation, dimensions, 3, false, false)
+    encode_as(store, generation, dimensions, 3, false, None)
 }
 
 /// Appends one block of postings' position bytes to `out`, recording where it starts (from
@@ -468,7 +479,7 @@ pub(crate) fn encode_v4_plain(
     generation: u32,
     dimensions: usize,
 ) -> Result<Option<Vec<u8>>> {
-    encode_as(store, generation, dimensions, 4, false, false)
+    encode_as(store, generation, dimensions, 4, false, None)
 }
 
 /// Version 4 with the derived section as 0.7.5 wrote it (format 1).
@@ -506,7 +517,7 @@ fn encode_as(
     dimensions: usize,
     version: u8,
     text_blocks: bool,
-    derived: bool,
+    derived: Option<super::Bm25>,
 ) -> Result<Option<Vec<u8>>> {
     let (blocked, impacts, extended) = (version >= 2, version >= 3, version >= 4);
     if !representable(store) {
@@ -715,8 +726,8 @@ fn encode_as(
     }
     let crc = crc32fast::hash(&out[CRC_START..]);
     out[8..16].copy_from_slice(&u64::from(crc).to_le_bytes());
-    if extended && derived {
-        return derived::attach(out).map(Some);
+    if let Some(bm25) = derived.filter(|_| extended) {
+        return derived::attach(out, bm25).map(Some);
     }
     Ok(Some(out))
 }
@@ -920,6 +931,9 @@ pub(crate) struct ServingImage {
     weighable: Vec<ListSpan>,
     /// Whether the checkpoint stores its derived tables.
     derived: bool,
+    /// The BM25 constants the derived tables are built for: the store's. Set before the tables
+    /// are installed ([`Self::with_bm25`]); the defaults otherwise.
+    table_bm25: super::Bm25,
     /// Length normalization by word count under the default BM25 constants, set at open.
     norms: Vec<f64>,
     /// Length normalization of every slot under the default constants, for a checkpoint the
@@ -1128,6 +1142,7 @@ impl ServingImage {
             tabled: Vec::new(),
             weighable: Vec::new(),
             derived,
+            table_bm25: super::Bm25::DEFAULT,
             norms: Vec::new(),
             slot_norms: Vec::new(),
             weighted: Default::default(),
@@ -2284,7 +2299,7 @@ impl ServingImage {
         bm25: super::Bm25,
         average: f64,
     ) -> Option<&RankTable> {
-        if self.ranked.is_empty() || bm25 != super::Bm25::DEFAULT {
+        if self.ranked.is_empty() || !self.tables_for(bm25) {
             return None;
         }
         let ranks = self.ranks();
@@ -2362,7 +2377,11 @@ impl ServingImage {
     fn compute_ranks(&self) -> Ranks {
         {
             let average = (self.words as f64 / (self.chunks as f64).max(1.0)).max(1.0);
-            let unit = super::lexical::wand::Bound::new(1.0, average, super::Bm25::DEFAULT);
+            let unit = self
+                .table_bm25
+                .simple()
+                .then(|| super::lexical::wand::Bound::new(1.0, average, self.table_bm25))
+                .flatten();
             let tables = unit
                 .map(|unit| {
                     self.ranked
@@ -2475,7 +2494,7 @@ impl LexicalSource for ServingImage {
     }
 
     fn stored_norms(&self, bm25: super::Bm25, average: f64) -> Option<&[f64]> {
-        (bm25 == super::Bm25::DEFAULT
+        (self.tables_for(bm25)
             && self.slot_norms.len() == self.slots
             && average.to_bits() == self.norm_average().to_bits())
         .then_some(&self.slot_norms[..])

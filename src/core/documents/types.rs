@@ -185,15 +185,17 @@ impl Bm25 {
     };
 
     pub(crate) fn from_options(options: &SearchOptions) -> Result<Self> {
-        let (Some(k1), Some(b)) = (
-            options.bm25_k1.or(Some(Self::DEFAULT.k1)),
-            options.bm25_b.or(Some(Self::DEFAULT.b)),
-        ) else {
-            unreachable!("defaults fill both parameters");
-        };
         if options.bm25_k1.is_none() && options.bm25_b.is_none() {
             return Ok(Self::DEFAULT);
         }
+        Self::new(
+            options.bm25_k1.unwrap_or(Self::DEFAULT.k1),
+            options.bm25_b.unwrap_or(Self::DEFAULT.b),
+        )
+    }
+
+    /// The constants for `k1` and `b`, validated as a query's options are.
+    pub(crate) fn new(k1: f64, b: f64) -> Result<Self> {
         ensure!(
             k1.is_finite() && k1 >= 0.0 && (0.0..=1.0).contains(&b),
             "bm25K1 must be finite and nonnegative and bm25B in [0, 1]"
@@ -204,6 +206,13 @@ impl Bm25 {
             one_minus_b: 1.0 - b,
             b,
         })
+    }
+
+    /// Whether [`Self::weight`] is the plain saturation form `idf * tf * (k1 + 1) / (tf + k1 *
+    /// norm)`, the one the pre-weighted lists and bound tables are computed with.
+    #[inline]
+    pub(crate) fn simple(self) -> bool {
+        self.k1 <= 1.0 || self == Self::DEFAULT
     }
 
     /// The BM25 length factor of a chunk of `word_count` words against `average`.
@@ -225,7 +234,7 @@ impl Bm25 {
         if tf == 0.0 {
             return 0.0;
         }
-        if self.k1 <= 1.0 || self == Self::DEFAULT {
+        if self.simple() {
             return idf * tf * self.k1_plus_one / (tf + self.k1 * norm);
         }
         let saturation = tf * (1.0 + self.k1.recip()) / (tf / self.k1 + norm);

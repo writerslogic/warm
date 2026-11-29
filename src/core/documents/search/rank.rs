@@ -378,14 +378,14 @@ pub(super) fn accumulate(
     }
 }
 
-/// The slots and BM25 weights of `list` under the default constants, as [`accumulate`] weighs
+/// The slots and BM25 weights of `list` under the store constants `bm25`, as [`accumulate`] weighs
 /// them (the same block expression), for a checkpoint to store.
 pub(in super::super) fn weigh_list(
     list: &impl PostingSet,
+    bm25: Bm25,
     idf: f64,
     norms: &[f64],
 ) -> (Vec<u32>, Vec<f64>) {
-    let bm25 = Bm25::DEFAULT;
     let mut out_slots = Vec::with_capacity(list.len());
     let mut out_weights = Vec::with_capacity(list.len());
     let mut slots = [0u32; WEIGH_BLOCK];

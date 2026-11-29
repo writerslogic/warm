@@ -149,7 +149,7 @@ impl ServingImage {
             })
             .collect();
         let norms = (0..NORM_CACHE)
-            .map(|words| super::super::Bm25::DEFAULT.norm(words as f64, ranks.average))
+            .map(|words| self.table_bm25.norm(words as f64, ranks.average))
             .collect();
         let (slot_norms, weighted) = self.compute_small();
         Parts {
@@ -167,10 +167,10 @@ impl ServingImage {
 
     /// The per-slot norms and pre-weighted lists, none for a checkpoint the pruned ranker serves.
     fn compute_small(&self) -> Small {
-        if !serves_unpruned(self.slots) {
+        if !serves_unpruned(self.slots) || !self.table_bm25.simple() {
             return (Vec::new(), Vec::new());
         }
-        let bm25 = super::super::Bm25::DEFAULT;
+        let bm25 = self.table_bm25;
         let average = self.norm_average();
         let norms: Vec<f64> = (0..self.slots)
             .map(|slot| bm25.norm(f64::from(self.slot(slot).0), average))
@@ -187,7 +187,7 @@ impl ServingImage {
             .map(|offset| {
                 let span = by_offset[&offset];
                 let idf = super::super::Bm25::idf(self.chunks as f64, span.entry.count as f64);
-                let (slots, weights) = weigh_list(&self.span_postings(span), idf, &norms);
+                let (slots, weights) = weigh_list(&self.span_postings(span), bm25, idf, &norms);
                 (offset, Weighted::computed(&slots, &weights))
             })
             .collect();
@@ -263,13 +263,13 @@ impl ServingImage {
         }
         let norm_count = usize::try_from(reader.u64()?)?;
         let weighted_count = usize::try_from(reader.u64()?)?;
-        let expected = serves_unpruned(self.slots);
+        let expected = serves_unpruned(self.slots) && self.table_bm25.simple();
         ensure!(
             norm_count == if expected { self.slots } else { 0 },
             "derived slot norms do not cover the checkpoint"
         );
         let slot_norms = reader.f64s(norm_count)?;
-        let bm25 = super::super::Bm25::DEFAULT;
+        let bm25 = self.table_bm25;
         for (slot, norm) in slot_norms.iter().enumerate() {
             ensure!(
                 norm.to_bits() == bm25.norm(f64::from(self.slot(slot).0), average).to_bits(),
@@ -364,7 +364,7 @@ impl ServingImage {
         let parts = self.compute_parts();
         let mut out = Vec::new();
         let put = |out: &mut Vec<u8>, value: u64| out.extend_from_slice(&value.to_le_bytes());
-        let bm25 = super::super::Bm25::DEFAULT;
+        let bm25 = self.table_bm25;
         for value in [
             format,
             parts.ranks.average.to_bits(),
@@ -449,7 +449,7 @@ impl ServingImage {
         let mut reader = Reader(bytes);
         ensure!(bytes.len() >= HEADER, "derived tables are truncated");
         let header: Vec<u64> = (0..12).map(|_| reader.u64()).collect::<Result<_>>()?;
-        let bm25 = super::super::Bm25::DEFAULT;
+        let bm25 = self.table_bm25;
         let average = (self.words as f64 / (self.chunks as f64).max(1.0)).max(1.0);
         let format = header[0];
         let matches = (format == FORMAT || format == FORMAT_TABLES_ONLY)
@@ -665,6 +665,24 @@ impl ServingImage {
         .collect()
     }
 
+    /// Sets the BM25 constants the derived tables are built for, before they are installed.
+    pub(crate) fn with_bm25(mut self, bm25: super::super::Bm25) -> Self {
+        self.table_bm25 = bm25;
+        self
+    }
+
+    /// The BM25 constants the derived tables are built for.
+    pub(in super::super) fn table_bm25(&self) -> super::super::Bm25 {
+        self.table_bm25
+    }
+
+    /// Whether a query scoring with `bm25` can read the tables: they are the plain saturation
+    /// form built for exactly these constants.
+    #[inline]
+    pub(in super::super) fn tables_for(&self, bm25: super::super::Bm25) -> bool {
+        bm25 == self.table_bm25 && bm25.simple()
+    }
+
     /// Installs every table the queries read: the stored ones, or computed ones for a
     /// checkpoint without them. Called once, when the checkpoint is opened.
     pub(crate) fn with_derived_tables(self) -> Result<Self> {
@@ -789,16 +807,26 @@ pub(super) fn attached_header(base: &[u8], at: u64, len: u64) -> Vec<u8> {
 }
 
 /// `bytes`, a version 4 checkpoint without derived tables, with them.
-pub(super) fn attach(bytes: Vec<u8>) -> Result<Vec<u8>> {
-    attach_section(bytes, ServingImage::derived_section)
+pub(super) fn attach(bytes: Vec<u8>, bm25: super::super::Bm25) -> Result<Vec<u8>> {
+    attach_section_for(bytes, bm25, ServingImage::derived_section)
 }
 
 /// [`attach`] with the section `section` makes of the checkpoint.
+#[cfg(test)]
 pub(super) fn attach_section(
     bytes: Vec<u8>,
     section: impl FnOnce(&ServingImage) -> Vec<u8>,
 ) -> Result<Vec<u8>> {
-    let image = ServingImage::new(Backing::Owned(bytes))?;
+    attach_section_for(bytes, super::super::Bm25::DEFAULT, section)
+}
+
+/// [`attach_section`] for tables built for the store constants `bm25`.
+pub(super) fn attach_section_for(
+    bytes: Vec<u8>,
+    bm25: super::super::Bm25,
+    section: impl FnOnce(&ServingImage) -> Vec<u8>,
+) -> Result<Vec<u8>> {
+    let image = ServingImage::new(Backing::Owned(bytes))?.with_bm25(bm25);
     let section = section(&image);
     let Backing::Owned(mut out) = image.bytes else {
         unreachable!("the checkpoint was opened owned");

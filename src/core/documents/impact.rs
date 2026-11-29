@@ -1130,7 +1130,7 @@ pub(super) fn rank<S: LexicalSource>(
     // Length normalization by word count: the very expression the exhaustive ranking uses. The
     // image holds the table for the default constants; any others are tabled for this query.
     let norms: &[f64] =
-        if bm25 == Bm25::DEFAULT && average.to_bits() == image.norm_average().to_bits() {
+        if image.tables_for(bm25) && average.to_bits() == image.norm_average().to_bits() {
             image.norm_table()
         } else {
             scratch_norms.clear();
@@ -1196,7 +1196,7 @@ pub(super) fn rank<S: LexicalSource>(
     }
     // A long list's `limit`-th best weight is a score `limit` chunks are sure to reach: a chunk's
     // score is at least any one of its weights.
-    if limit <= CHAMPIONS && bm25 == Bm25::DEFAULT {
+    if limit <= CHAMPIONS && image.tables_for(bm25) {
         for span in &spans {
             let Some(list) = *span else { continue };
             if let Some(found) = image.champions(list.skips, average) {

@@ -342,7 +342,7 @@ impl WarmCore {
         let options = embedded.as_ref().unwrap_or(options);
         let prepared = documents::prepare_search_with(
             text,
-            options,
+            &self.with_store_bm25(options),
             self.config.embedding_space.as_ref().map(|s| s.dimensions),
             self.analyzer,
         )?;
@@ -1190,7 +1190,7 @@ impl WarmCore {
             }
             prepared.push(documents::prepare_search_with(
                 query,
-                &opts,
+                &self.with_store_bm25(&opts),
                 self.config.embedding_space.as_ref().map(|s| s.dimensions),
                 self.analyzer,
             )?);

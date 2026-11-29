@@ -83,6 +83,21 @@ such a store and ranks the same; no manifest field is involved. A section withou
 at open. An unknown layout or block kind is never refused.
 `WARM_SMALL_TABLES=0` opens without them.
 
+The header's `k1` and `b` words (the third and fourth) are the store's BM25 constants, the ones every
+BM25-dependent table above is built for: 1.2 and 0.75 unless the store's `document_checkpoint.bm25_k1`
+and `bm25_b` configuration was set when the checkpoint was written (compaction, fold or `flush`).
+Those constants are also the default of a document search that sets no `bm25K1`/`bm25B`, so a store
+with 0.9 and 0.4 ranks as Lucene's `BM25Similarity(0.9, 0.4)` without per-query options.
+A query that sets other constants is still exact; it computes its own tables instead of reading
+these. Tables are built only for constants where the score is the plain saturation form
+`idf * tf * (k1 + 1) / (tf + k1 * norm)`: `k1 <= 1`, or the defaults; any other constants store no
+BM25 tables and every query computes them. The header words are the only change to the layout, so a
+default store is byte-identical to one written before the option existed, and an older build that
+opens a store with other constants finds header words that differ from its own, computes its tables
+and ranks under its defaults. Opening a store under constants different from its header's computes
+the tables for the opened constants and leaves the file alone; the next checkpoint writes them.
+`WarmCore::search_lexical` takes its constants from `LexicalOptions`, whose defaults are 1.2 and 0.75.
+
 ## Encryption
 
 Requires the `security` feature. With it compiled in, a new store is encrypted unless
