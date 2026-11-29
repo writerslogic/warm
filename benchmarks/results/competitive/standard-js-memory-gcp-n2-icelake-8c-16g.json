@@ -1,0 +1,3868 @@
+{
+  "schema_version": 1,
+  "kind": "js",
+  "suite": "standard",
+  "commit": "ad36f8f1fb417e62d203e9e06036e8c67061b06e",
+  "harness_commit": "ad36f8f1fb417e62d203e9e06036e8c67061b06e",
+  "date": "2026-11-28T16:15:53+0000",
+  "hardware": {
+    "class": "gcp-n2-icelake-8c-16g",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.60GHz",
+    "logical_cores": 8,
+    "memory_bytes": 16765648896,
+    "os": "Linux 6.8.0-1074-gcp",
+    "machine": "x86_64",
+    "hosted_runner": false,
+    "load_1m": 1.02490234375
+  },
+  "dataset": {
+    "id": "memory",
+    "name": "memory",
+    "documents": 4559,
+    "queries": 100,
+    "input_sha256": "e16b2179512b0d6a00e8ab1963d60954400428f892f778d39999e2880a418471",
+    "qrels_sha256": "2bed929ae2ffcabaf040718b6c346b8bd1b9bf5ab73c425330211a477726500d"
+  },
+  "embedding": {
+    "dimensions": 384,
+    "docs_s": 1876.414064225,
+    "documents": 4559,
+    "max_length": 512,
+    "model": "ibm-granite/granite-embedding-30m-english",
+    "pack_sha256": "6a1cc24734a57e4524ecdab1466b2c14535a059b393c76c418ca458ec29602dd",
+    "quantization": "Int8",
+    "queries": 100,
+    "queries_s": 1.153727695,
+    "revision": "9b5b096411652ec1189c68fcfb90d0a82c5b45af",
+    "threads": 8
+  },
+  "versions": {
+    "node": "v24.22.3",
+    "vectra": "0.15.0",
+    "warm-memory": "0.7.5"
+  },
+  "protocol": {
+    "k": 10,
+    "rounds": 10,
+    "build_repeats": 8,
+    "passes_per_round": 3,
+    "warm_up": "one untimed pass over the queries before the timed passes",
+    "retrieval": "exact cosine top-10 over the same 384-dimension document vectors from one file; query vectors supplied (query embedding is outside the timer for every system and is shared)",
+    "timing": "one query at a time from one Node process; each call awaited and the hit ids read inside the timer. Vectra `LocalIndex.queryItems` and warm-memory `warm-memory/vectra` `queryItems` (mode exact) for the dense rows; `searchDocuments` for the WARM hybrid and lexical rows",
+    "cold_start": "process start (node and module load included) to the end of the first query",
+    "build": "fresh process per repeat; vectors are read from disk before the timer; WARM builds `warm-vector` (vector records) and `warm-docs` (documents with their embeddings, text not stored, one chunk per document); Vectra builds `LocalIndex.batchInsertItems`",
+    "size": "allocated bytes of the store directory (du)",
+    "peak_rss": "wait4 rusage of the serve or build process",
+    "interleaving": "each round runs every row once in a fresh process, order rotated per round",
+    "vectra_bm25": "Vectra's isBm25 rebuilds a BM25 engine over every non-selected item per query (about 100 ms at 300 documents) and runs out of heap after about 20 queries in one process, so each round measures 10 queries (set per dataset: its cost grows with the corpus text) in a fresh process, one timed pass, no warm-up. Its list is the 10 semantic hits followed by BM25 hits, so nDCG@10 and recall@10 are those of the dense row by construction.",
+    "docreader": "Vectra's BM25 path reads each chunk's text through `docReader`; the benchmark supplies it from memory, which favours Vectra (its default reads one file per document per query)"
+  },
+  "systems": {
+    "vectra": {
+      "display": "Vectra 0.15.0 exact cosine",
+      "contract": "dense",
+      "store": "vectra",
+      "serve_rounds": [
+        {
+          "system": "vectra",
+          "queries": 100,
+          "open_seconds": 0.668652409,
+          "first_query_ms": 6.237966,
+          "cold_start_seconds": 0.703010866,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 429712507,
+              "p50_ns": 4247063,
+              "p90_ns": 4433418,
+              "p99_ns": 5003110,
+              "max_ns": 7268203
+            },
+            {
+              "queries": 100,
+              "total_ns": 375103401,
+              "p50_ns": 3659661,
+              "p90_ns": 4151478,
+              "p99_ns": 4408034,
+              "max_ns": 4770103
+            },
+            {
+              "queries": 100,
+              "total_ns": 369901487,
+              "p50_ns": 3589983,
+              "p90_ns": 3774656,
+              "p99_ns": 4238976,
+              "max_ns": 12361027
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 301953024,
+          "wall_seconds": 2.364218404999974,
+          "load": {
+            "window_s": 2.364461327000072,
+            "child_cpu_s": 2.622954,
+            "loadavg_before": [
+              "2.45",
+              "1.43",
+              "1.08"
+            ],
+            "loadavg_after": [
+              "2.45",
+              "1.43",
+              "1.08"
+            ],
+            "foreign_machine_pct_of_capacity": 0.19584799070811262,
+            "foreign_machine_pct_of_one_core": 1.566783925664901,
+            "core_busy_s": {
+              "cpu0": 2.32,
+              "cpu1": 0.06,
+              "cpu2": 0.03,
+              "cpu3": 0.07,
+              "cpu4": 0.01,
+              "cpu5": 0.07,
+              "cpu6": 0.0,
+              "cpu7": 0.11
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra",
+          "queries": 100,
+          "open_seconds": 0.585405123,
+          "first_query_ms": 5.552417,
+          "cold_start_seconds": 0.618476946,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 329667031,
+              "p50_ns": 3282432,
+              "p90_ns": 3340468,
+              "p99_ns": 3492130,
+              "max_ns": 5624430
+            },
+            {
+              "queries": 100,
+              "total_ns": 268484670,
+              "p50_ns": 2642210,
+              "p90_ns": 2731929,
+              "p99_ns": 3376379,
+              "max_ns": 3559060
+            },
+            {
+              "queries": 100,
+              "total_ns": 273004315,
+              "p50_ns": 2652497,
+              "p90_ns": 2763289,
+              "p99_ns": 3053154,
+              "max_ns": 9160490
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 300310528,
+          "wall_seconds": 1.8615240089998224,
+          "load": {
+            "window_s": 1.861721167000269,
+            "child_cpu_s": 2.076144,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.3616008733921747,
+            "foreign_machine_pct_of_one_core": 2.892806987137398,
+            "core_busy_s": {
+              "cpu0": 0.07,
+              "cpu1": 0.1,
+              "cpu2": 0.02,
+              "cpu3": 1.84,
+              "cpu4": 0.02,
+              "cpu5": 0.05,
+              "cpu6": 0.03,
+              "cpu7": 0.0
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra",
+          "queries": 100,
+          "open_seconds": 0.550909878,
+          "first_query_ms": 5.283812,
+          "cold_start_seconds": 0.584884408,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 263703037,
+              "p50_ns": 2542470,
+              "p90_ns": 3081952,
+              "p99_ns": 3547899,
+              "max_ns": 4475634
+            },
+            {
+              "queries": 100,
+              "total_ns": 242889223,
+              "p50_ns": 2341253,
+              "p90_ns": 2759869,
+              "p99_ns": 3189033,
+              "max_ns": 3621522
+            },
+            {
+              "queries": 100,
+              "total_ns": 243881371,
+              "p50_ns": 2368292,
+              "p90_ns": 2462701,
+              "p99_ns": 2737055,
+              "max_ns": 8546334
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 300199936,
+          "wall_seconds": 1.647484937000172,
+          "load": {
+            "window_s": 1.6477023869997538,
+            "child_cpu_s": 1.84551,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.4133786570766805,
+            "foreign_machine_pct_of_one_core": 3.307029256613444,
+            "core_busy_s": {
+              "cpu0": 0.09,
+              "cpu1": 0.01,
+              "cpu2": 0.01,
+              "cpu3": 0.06,
+              "cpu4": 0.04,
+              "cpu5": 1.61,
+              "cpu6": 0.07,
+              "cpu7": 0.01
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra",
+          "queries": 100,
+          "open_seconds": 0.549676032,
+          "first_query_ms": 5.361296,
+          "cold_start_seconds": 0.579812926,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 254282655,
+              "p50_ns": 2479752,
+              "p90_ns": 2731639,
+              "p99_ns": 3817672,
+              "max_ns": 4801582
+            },
+            {
+              "queries": 100,
+              "total_ns": 252710091,
+              "p50_ns": 2393708,
+              "p90_ns": 3123381,
+              "p99_ns": 3211415,
+              "max_ns": 3308686
+            },
+            {
+              "queries": 100,
+              "total_ns": 253464105,
+              "p50_ns": 2470371,
+              "p90_ns": 2575734,
+              "p99_ns": 2989645,
+              "max_ns": 8663656
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 303222784,
+          "wall_seconds": 1.6659608159998243,
+          "load": {
+            "window_s": 1.6661450070000683,
+            "child_cpu_s": 1.871542,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.06345486110501176,
+            "foreign_machine_pct_of_one_core": 0.5076388888400941,
+            "core_busy_s": {
+              "cpu0": 0.02,
+              "cpu1": 0.04,
+              "cpu2": 0.01,
+              "cpu3": 0.06,
+              "cpu4": 1.62,
+              "cpu5": 0.02,
+              "cpu6": 0.08,
+              "cpu7": 0.04
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra",
+          "queries": 100,
+          "open_seconds": 0.540238434,
+          "first_query_ms": 5.074111,
+          "cold_start_seconds": 0.569699066,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 257400559,
+              "p50_ns": 2422200,
+              "p90_ns": 3068922,
+              "p99_ns": 3924292,
+              "max_ns": 5401124
+            },
+            {
+              "queries": 100,
+              "total_ns": 242324890,
+              "p50_ns": 2320751,
+              "p90_ns": 2491762,
+              "p99_ns": 3284245,
+              "max_ns": 3975567
+            },
+            {
+              "queries": 100,
+              "total_ns": 234631082,
+              "p50_ns": 2272194,
+              "p90_ns": 2380956,
+              "p99_ns": 2586206,
+              "max_ns": 8738821
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 303333376,
+          "wall_seconds": 1.6060243960000662,
+          "load": {
+            "window_s": 1.6062194429996453,
+            "child_cpu_s": 1.818852,
+            "loadavg_before": [
+              "1.05",
+              "1.01",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.05",
+              "1.01",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.4758689750215958,
+            "foreign_machine_pct_of_one_core": 3.8069518001727665,
+            "core_busy_s": {
+              "cpu0": 0.13,
+              "cpu1": 0.21,
+              "cpu2": 0.07,
+              "cpu3": 0.02,
+              "cpu4": 0.06,
+              "cpu5": 1.35,
+              "cpu6": 0.05,
+              "cpu7": 0.02
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra",
+          "queries": 100,
+          "open_seconds": 0.541096618,
+          "first_query_ms": 5.252085,
+          "cold_start_seconds": 0.57182807,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 234209046,
+              "p50_ns": 2324257,
+              "p90_ns": 2438920,
+              "p99_ns": 2615986,
+              "max_ns": 2669726
+            },
+            {
+              "queries": 100,
+              "total_ns": 250411654,
+              "p50_ns": 2318700,
+              "p90_ns": 3019571,
+              "p99_ns": 4446222,
+              "max_ns": 4780149
+            },
+            {
+              "queries": 100,
+              "total_ns": 243702172,
+              "p50_ns": 2372674,
+              "p90_ns": 2501086,
+              "p99_ns": 2599919,
+              "max_ns": 8263869
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 301785088,
+          "wall_seconds": 1.6044759810001779,
+          "load": {
+            "window_s": 1.6046784150003077,
+            "child_cpu_s": 1.811852,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.06347066119162637,
+            "foreign_machine_pct_of_one_core": 0.5077652895330109,
+            "core_busy_s": {
+              "cpu0": 0.01,
+              "cpu1": 1.56,
+              "cpu2": 0.06,
+              "cpu3": 0.02,
+              "cpu4": 0.05,
+              "cpu5": 0.03,
+              "cpu6": 0.08,
+              "cpu7": 0.05
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra",
+          "queries": 100,
+          "open_seconds": 0.539688864,
+          "first_query_ms": 5.073689,
+          "cold_start_seconds": 0.569455581,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 242735058,
+              "p50_ns": 2348593,
+              "p90_ns": 2702941,
+              "p99_ns": 2939796,
+              "max_ns": 4106077
+            },
+            {
+              "queries": 100,
+              "total_ns": 248820363,
+              "p50_ns": 2328077,
+              "p90_ns": 3032765,
+              "p99_ns": 3176437,
+              "max_ns": 3398405
+            },
+            {
+              "queries": 100,
+              "total_ns": 236257885,
+              "p50_ns": 2277806,
+              "p90_ns": 2418926,
+              "p99_ns": 2674040,
+              "max_ns": 8242577
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 301858816,
+          "wall_seconds": 1.5930057559999113,
+          "load": {
+            "window_s": 1.593223769999895,
+            "child_cpu_s": 1.800647,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.46566748122270907,
+            "foreign_machine_pct_of_one_core": 3.7253398497816725,
+            "core_busy_s": {
+              "cpu0": 0.1,
+              "cpu1": 0.02,
+              "cpu2": 0.05,
+              "cpu3": 0.01,
+              "cpu4": 0.02,
+              "cpu5": 1.54,
+              "cpu6": 0.06,
+              "cpu7": 0.04
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra",
+          "queries": 100,
+          "open_seconds": 0.545323422,
+          "first_query_ms": 5.117739,
+          "cold_start_seconds": 0.575335877,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 256057886,
+              "p50_ns": 2495467,
+              "p90_ns": 2755659,
+              "p99_ns": 3289177,
+              "max_ns": 5467500
+            },
+            {
+              "queries": 100,
+              "total_ns": 260440750,
+              "p50_ns": 2494425,
+              "p90_ns": 3137808,
+              "p99_ns": 3333033,
+              "max_ns": 3368354
+            },
+            {
+              "queries": 100,
+              "total_ns": 246064579,
+              "p50_ns": 2372810,
+              "p90_ns": 2551162,
+              "p99_ns": 2750063,
+              "max_ns": 8433726
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 304635904,
+          "wall_seconds": 1.64107137100018,
+          "load": {
+            "window_s": 1.641258392999589,
+            "child_cpu_s": 1.861431,
+            "loadavg_before": [
+              "1.00",
+              "1.02",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "foreign_machine_pct_of_capacity": 0.36990671462183977,
+            "foreign_machine_pct_of_one_core": 2.959253716974718,
+            "core_busy_s": {
+              "cpu0": 0.09,
+              "cpu1": 0.0,
+              "cpu2": 0.05,
+              "cpu3": 0.06,
+              "cpu4": 0.02,
+              "cpu5": 1.6,
+              "cpu6": 0.01,
+              "cpu7": 0.04
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra",
+          "queries": 100,
+          "open_seconds": 0.543324341,
+          "first_query_ms": 5.116642,
+          "cold_start_seconds": 0.571644442,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 240716653,
+              "p50_ns": 2351696,
+              "p90_ns": 2521996,
+              "p99_ns": 2627436,
+              "max_ns": 5012771
+            },
+            {
+              "queries": 100,
+              "total_ns": 253473151,
+              "p50_ns": 2433554,
+              "p90_ns": 3039798,
+              "p99_ns": 3231595,
+              "max_ns": 3323601
+            },
+            {
+              "queries": 100,
+              "total_ns": 236715022,
+              "p50_ns": 2273894,
+              "p90_ns": 2453903,
+              "p99_ns": 2787549,
+              "max_ns": 8323395
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 303300608,
+          "wall_seconds": 1.6110860420003519,
+          "load": {
+            "window_s": 1.611292775000038,
+            "child_cpu_s": 1.817948,
+            "loadavg_before": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "loadavg_after": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "foreign_machine_pct_of_capacity": 0.4813836517078541,
+            "foreign_machine_pct_of_one_core": 3.8510692136628326,
+            "core_busy_s": {
+              "cpu0": 0.07,
+              "cpu1": 0.04,
+              "cpu2": 0.0,
+              "cpu3": 0.01,
+              "cpu4": 0.06,
+              "cpu5": 1.58,
+              "cpu6": 0.07,
+              "cpu7": 0.07
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra",
+          "queries": 100,
+          "open_seconds": 0.534067797,
+          "first_query_ms": 4.946818,
+          "cold_start_seconds": 0.56405452,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 245632883,
+              "p50_ns": 2381851,
+              "p90_ns": 2706928,
+              "p99_ns": 2866644,
+              "max_ns": 4854101
+            },
+            {
+              "queries": 100,
+              "total_ns": 250100832,
+              "p50_ns": 2344986,
+              "p90_ns": 3052237,
+              "p99_ns": 3507738,
+              "max_ns": 3986436
+            },
+            {
+              "queries": 100,
+              "total_ns": 239552697,
+              "p50_ns": 2308914,
+              "p90_ns": 2455478,
+              "p99_ns": 2713621,
+              "max_ns": 8419000
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 302055424,
+          "wall_seconds": 1.5957954509995034,
+          "load": {
+            "window_s": 1.5959802980005406,
+            "child_cpu_s": 1.802077,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.21869787517883477,
+            "foreign_machine_pct_of_one_core": 1.7495830014306781,
+            "core_busy_s": {
+              "cpu0": 0.09,
+              "cpu1": 0.06,
+              "cpu2": 0.02,
+              "cpu3": 0.0,
+              "cpu4": 0.03,
+              "cpu5": 0.07,
+              "cpu6": 0.05,
+              "cpu7": 1.55
+            },
+            "steal_s": 0.0
+          }
+        }
+      ],
+      "quality": {
+        "queries": 100,
+        "ndcg@10": 0.28469662798112255,
+        "recall@10": 0.40399999999999997,
+        "per_query_ndcg@10": {
+          "94f70d80": 0.0,
+          "dccbc061": 0.30103,
+          "c8c3f81d": 0.430677,
+          "8ebdbe50": 0.0,
+          "6b168ec8": 0.0,
+          "75499fd8": 0.30103,
+          "0862e8bf": 0.30103,
+          "d52b4f67": 0.0,
+          "15745da0": 1.0,
+          "e01b8e2f": 0.63093,
+          "19b5f2b3": 0.0,
+          "4100d0a0": 0.0,
+          "f4f1d8a4": 0.0,
+          "0862e8bf_abs": 0.0,
+          "6d550036": 0.0,
+          "gpt4_a56e767c": 0.0,
+          "6cb6f249": 0.218407,
+          "46a3abf7": 0.329583,
+          "28dc39ac": 0.213986,
+          "gpt4_2f8be40d": 0.584788,
+          "7024f17c": 0.0,
+          "gpt4_5501fe77": 0.296082,
+          "b3c15d39": 0.177239,
+          "gpt4_31ff4165": 0.102097,
+          "eeda8a6d": 0.483813,
+          "gpt4_731e37d7": 0.0,
+          "edced276": 0.0,
+          "2b8f3739": 0.0,
+          "c2ac3c61": 0.184576,
+          "80ec1f4f_abs": 0.0,
+          "edced276_abs": 0.0,
+          "75832dbd": 0.0,
+          "32260d93": 0.0,
+          "38146c39": 0.0,
+          "1da05512": 1.0,
+          "b6025781": 0.0,
+          "0a34ad58": 0.0,
+          "d905b33f": 0.0,
+          "7405e8b1": 1.0,
+          "60036106": 0.0,
+          "5025383b": 0.0,
+          "3fdac837": 0.0,
+          "77eafa52": 0.613147,
+          "0100672e": 0.218407,
+          "0ea62687": 0.386853,
+          "55241a1f": 0.797723,
+          "e5ba910e_abs": 0.441307,
+          "0bc8ad92": 0.0,
+          "9a707b81": 0.386853,
+          "gpt4_7a0daae1": 0.264068,
+          "gpt4_61e13b3c": 0.386853,
+          "gpt4_e061b84f": 0.0,
+          "gpt4_8e165409": 0.237198,
+          "gpt4_98f46fc6": 0.0,
+          "eac54adc": 0.613147,
+          "gpt4_a2d1d1f6": 0.5,
+          "2ebe6c92": 0.0,
+          "gpt4_59149c78": 0.0,
+          "gpt4_468eb064": 0.0,
+          "9a707b82": 0.0,
+          "eac54add": 0.0,
+          "0bc8ad93": 0.0,
+          "gpt4_8279ba03": 0.0,
+          "08f4fc43": 0.0,
+          "gpt4_5dcc0aab": 0.0,
+          "gpt4_4edbafa2": 0.0,
+          "e4e14d04": 0.430624,
+          "c9f37c46": 0.482476,
+          "gpt4_8c8961ae": 0.237198,
+          "993da5e2": 0.306574,
+          "gpt4_d31cdae3": 0.0,
+          "gpt4_88806d6e": 0.0,
+          "gpt4_70e84552_abs": 0.193426,
+          "6aeb4375": 0.264068,
+          "d7c942c3": 0.0,
+          "184da446": 0.0,
+          "41698283": 0.421773,
+          "72e3ee87": 0.613147,
+          "6a27ffc2": 0.264068,
+          "2133c1b5": 0.0,
+          "18bc8abd": 0.0,
+          "ed4ddc30": 0.177239,
+          "8fb83627": 0.877215,
+          "affe2881": 0.193426,
+          "06db6396": 0.613147,
+          "3ba21379": 0.0,
+          "9bbe84a2": 0.0,
+          "c6853660": 0.693426,
+          "2698e78f_abs": 0.0,
+          "89527b6b": 1.0,
+          "7e00a6cb": 1.0,
+          "0e5e2d1a": 1.0,
+          "8464fc84": 1.0,
+          "e8a79c70": 1.0,
+          "d596882b": 0.30103,
+          "e3fc4d6e": 1.0,
+          "352ab8bd": 1.0,
+          "4388e9dd": 1.0,
+          "b759caee": 1.0,
+          "e48988bc": 1.0
+        }
+      },
+      "build_runs": [
+        {
+          "build_seconds": 1.010312576,
+          "ingest_s": 1.010312576,
+          "close_s": 0,
+          "wall_seconds": 1.3447398329999487,
+          "peak_rss_bytes": 465948672,
+          "index_bytes": 37181497
+        },
+        {
+          "build_seconds": 1.008937842,
+          "ingest_s": 1.008937842,
+          "close_s": 0,
+          "wall_seconds": 1.1731322999999065,
+          "peak_rss_bytes": 466464768,
+          "index_bytes": 37181497
+        },
+        {
+          "build_seconds": 1.002090471,
+          "ingest_s": 1.002090471,
+          "close_s": 0,
+          "wall_seconds": 1.1680741420000231,
+          "peak_rss_bytes": 465756160,
+          "index_bytes": 37181497
+        },
+        {
+          "build_seconds": 1.045231979,
+          "ingest_s": 1.045231979,
+          "close_s": 0,
+          "wall_seconds": 1.21805252199988,
+          "peak_rss_bytes": 466038784,
+          "index_bytes": 37181497
+        },
+        {
+          "build_seconds": 1.036183608,
+          "ingest_s": 1.036183608,
+          "close_s": 0,
+          "wall_seconds": 1.205979877000118,
+          "peak_rss_bytes": 465907712,
+          "index_bytes": 37181497
+        },
+        {
+          "build_seconds": 1.000096785,
+          "ingest_s": 1.000096785,
+          "close_s": 0,
+          "wall_seconds": 1.167862421999871,
+          "peak_rss_bytes": 465817600,
+          "index_bytes": 37181497
+        },
+        {
+          "build_seconds": 1.008137094,
+          "ingest_s": 1.008137094,
+          "close_s": 0,
+          "wall_seconds": 1.1804501130000062,
+          "peak_rss_bytes": 466124800,
+          "index_bytes": 37181497
+        },
+        {
+          "build_seconds": 1.050484962,
+          "ingest_s": 1.050484962,
+          "close_s": 0,
+          "wall_seconds": 1.2304797960000542,
+          "peak_rss_bytes": 466272256,
+          "index_bytes": 37181497
+        }
+      ]
+    },
+    "warm-vector": {
+      "display": "WARM vector records, exact",
+      "contract": "dense",
+      "store": "warm-vector",
+      "serve_rounds": [
+        {
+          "system": "warm-vector",
+          "queries": 100,
+          "open_seconds": 0.216487659,
+          "first_query_ms": 7.014557,
+          "cold_start_seconds": 0.250639322,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 221157938,
+              "p50_ns": 2196037,
+              "p90_ns": 2319106,
+              "p99_ns": 2687745,
+              "max_ns": 2900571
+            },
+            {
+              "queries": 100,
+              "total_ns": 206511495,
+              "p50_ns": 2047221,
+              "p90_ns": 2210023,
+              "p99_ns": 2315921,
+              "max_ns": 2362042
+            },
+            {
+              "queries": 100,
+              "total_ns": 183411906,
+              "p50_ns": 1826452,
+              "p90_ns": 1941287,
+              "p99_ns": 2053133,
+              "max_ns": 2186698
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 143564800,
+          "wall_seconds": 1.1084429989998625,
+          "load": {
+            "window_s": 1.1086605450000206,
+            "child_cpu_s": 1.163615,
+            "loadavg_before": [
+              "2.45",
+              "1.43",
+              "1.08"
+            ],
+            "loadavg_after": [
+              "2.34",
+              "1.42",
+              "1.08"
+            ],
+            "foreign_machine_pct_of_capacity": 0.18473869294229694,
+            "foreign_machine_pct_of_one_core": 1.4779095435383756,
+            "core_busy_s": {
+              "cpu0": 0.58,
+              "cpu1": 0.01,
+              "cpu2": 0.04,
+              "cpu3": 0.11,
+              "cpu4": 0.03,
+              "cpu5": 0.1,
+              "cpu6": 0.04,
+              "cpu7": 0.24
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-vector",
+          "queries": 100,
+          "open_seconds": 0.184369645,
+          "first_query_ms": 5.422793,
+          "cold_start_seconds": 0.213325872,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 107381226,
+              "p50_ns": 1028979,
+              "p90_ns": 1258254,
+              "p99_ns": 1452393,
+              "max_ns": 2177518
+            },
+            {
+              "queries": 100,
+              "total_ns": 107137005,
+              "p50_ns": 1028344,
+              "p90_ns": 1254456,
+              "p99_ns": 1473573,
+              "max_ns": 1949483
+            },
+            {
+              "queries": 100,
+              "total_ns": 105110892,
+              "p50_ns": 1039208,
+              "p90_ns": 1145128,
+              "p99_ns": 1293737,
+              "max_ns": 1505380
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 143794176,
+          "wall_seconds": 0.6632565859999886,
+          "load": {
+            "window_s": 0.6634683900001619,
+            "child_cpu_s": 0.702449,
+            "loadavg_before": [
+              "1.00",
+              "1.06",
+              "1.03"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.06",
+              "1.03"
+            ],
+            "foreign_machine_pct_of_capacity": 1.084283005554831,
+            "foreign_machine_pct_of_one_core": 8.674264044438647,
+            "core_busy_s": {
+              "cpu0": 0.07,
+              "cpu1": 0.05,
+              "cpu2": 0.06,
+              "cpu3": 0.25,
+              "cpu4": 0.02,
+              "cpu5": 0.01,
+              "cpu6": 0.08,
+              "cpu7": 0.21
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-vector",
+          "queries": 100,
+          "open_seconds": 0.178354291,
+          "first_query_ms": 5.23076,
+          "cold_start_seconds": 0.20804537,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 99233405,
+              "p50_ns": 911989,
+              "p90_ns": 1185809,
+              "p99_ns": 1435554,
+              "max_ns": 4718770
+            },
+            {
+              "queries": 100,
+              "total_ns": 94584091,
+              "p50_ns": 919058,
+              "p90_ns": 1018398,
+              "p99_ns": 1221763,
+              "max_ns": 1674771
+            },
+            {
+              "queries": 100,
+              "total_ns": 100660705,
+              "p50_ns": 974385,
+              "p90_ns": 1172067,
+              "p99_ns": 1293378,
+              "max_ns": 1410106
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 143515648,
+          "wall_seconds": 0.6095918710002479,
+          "load": {
+            "window_s": 0.6097787180001433,
+            "child_cpu_s": 0.647652,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 1.2780865861570072,
+            "foreign_machine_pct_of_one_core": 10.224692689256058,
+            "core_busy_s": {
+              "cpu0": 0.19,
+              "cpu1": 0.03,
+              "cpu2": 0.11,
+              "cpu3": 0.09,
+              "cpu4": 0.22,
+              "cpu5": 0.05,
+              "cpu6": 0.0,
+              "cpu7": 0.0
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-vector",
+          "queries": 100,
+          "open_seconds": 0.177669605,
+          "first_query_ms": 5.16143,
+          "cold_start_seconds": 0.207108209,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 92895313,
+              "p50_ns": 867213,
+              "p90_ns": 1112610,
+              "p99_ns": 1406617,
+              "max_ns": 1967854
+            },
+            {
+              "queries": 100,
+              "total_ns": 89959949,
+              "p50_ns": 837627,
+              "p90_ns": 1111904,
+              "p99_ns": 1244313,
+              "max_ns": 1572374
+            },
+            {
+              "queries": 100,
+              "total_ns": 87539291,
+              "p50_ns": 852620,
+              "p90_ns": 992543,
+              "p99_ns": 1234127,
+              "max_ns": 1249178
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 143876096,
+          "wall_seconds": 0.5952712449998216,
+          "load": {
+            "window_s": 0.5954464540000117,
+            "child_cpu_s": 0.63347,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.9767880824427404,
+            "foreign_machine_pct_of_one_core": 7.814304659541923,
+            "core_busy_s": {
+              "cpu0": 0.04,
+              "cpu1": 0.21,
+              "cpu2": 0.1,
+              "cpu3": 0.18,
+              "cpu4": 0.02,
+              "cpu5": 0.05,
+              "cpu6": 0.04,
+              "cpu7": 0.06
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-vector",
+          "queries": 100,
+          "open_seconds": 0.175922075,
+          "first_query_ms": 5.47394,
+          "cold_start_seconds": 0.203542627,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 91962224,
+              "p50_ns": 836132,
+              "p90_ns": 1098420,
+              "p99_ns": 1636144,
+              "max_ns": 4264253
+            },
+            {
+              "queries": 100,
+              "total_ns": 84875616,
+              "p50_ns": 806971,
+              "p90_ns": 1027873,
+              "p99_ns": 1180048,
+              "max_ns": 1630384
+            },
+            {
+              "queries": 100,
+              "total_ns": 88482854,
+              "p50_ns": 856512,
+              "p90_ns": 955570,
+              "p99_ns": 1234389,
+              "max_ns": 1337933
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 143634432,
+          "wall_seconds": 0.5768349300005866,
+          "load": {
+            "window_s": 0.5770065229999091,
+            "child_cpu_s": 0.614707,
+            "loadavg_before": [
+              "1.05",
+              "1.01",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.05",
+              "1.01",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 1.197841744330002,
+            "foreign_machine_pct_of_one_core": 9.582733954640016,
+            "core_busy_s": {
+              "cpu0": 0.1,
+              "cpu1": 0.11,
+              "cpu2": 0.01,
+              "cpu3": 0.11,
+              "cpu4": 0.03,
+              "cpu5": 0.02,
+              "cpu6": 0.07,
+              "cpu7": 0.19
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-vector",
+          "queries": 100,
+          "open_seconds": 0.174932096,
+          "first_query_ms": 4.908565,
+          "cold_start_seconds": 0.203309059,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 93797069,
+              "p50_ns": 852074,
+              "p90_ns": 1136140,
+              "p99_ns": 1208623,
+              "max_ns": 4984442
+            },
+            {
+              "queries": 100,
+              "total_ns": 89895075,
+              "p50_ns": 844802,
+              "p90_ns": 1092470,
+              "p99_ns": 1295044,
+              "max_ns": 1670831
+            },
+            {
+              "queries": 100,
+              "total_ns": 93841878,
+              "p50_ns": 904069,
+              "p90_ns": 1096658,
+              "p99_ns": 1255847,
+              "max_ns": 1352156
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 143560704,
+          "wall_seconds": 0.5835165799999231,
+          "load": {
+            "window_s": 0.5836905639998804,
+            "child_cpu_s": 0.617949,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 1.3288505037408143,
+            "foreign_machine_pct_of_one_core": 10.630804029926514,
+            "core_busy_s": {
+              "cpu0": 0.16,
+              "cpu1": 0.04,
+              "cpu2": 0.01,
+              "cpu3": 0.25,
+              "cpu4": 0.06,
+              "cpu5": 0.03,
+              "cpu6": 0.12,
+              "cpu7": 0.01
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-vector",
+          "queries": 100,
+          "open_seconds": 0.173029677,
+          "first_query_ms": 5.056251,
+          "cold_start_seconds": 0.200354802,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 96929067,
+              "p50_ns": 934522,
+              "p90_ns": 1093102,
+              "p99_ns": 1342475,
+              "max_ns": 2260364
+            },
+            {
+              "queries": 100,
+              "total_ns": 95668307,
+              "p50_ns": 902222,
+              "p90_ns": 1135446,
+              "p99_ns": 1464954,
+              "max_ns": 1818083
+            },
+            {
+              "queries": 100,
+              "total_ns": 96584985,
+              "p50_ns": 920167,
+              "p90_ns": 1176322,
+              "p99_ns": 1296484,
+              "max_ns": 1486871
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 143646720,
+          "wall_seconds": 0.6044250930008275,
+          "load": {
+            "window_s": 0.6046279169995614,
+            "child_cpu_s": 0.644464,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 1.5616215749440563,
+            "foreign_machine_pct_of_one_core": 12.49297259955245,
+            "core_busy_s": {
+              "cpu0": 0.11,
+              "cpu1": 0.29,
+              "cpu2": 0.03,
+              "cpu3": 0.2,
+              "cpu4": 0.0,
+              "cpu5": 0.02,
+              "cpu6": 0.01,
+              "cpu7": 0.08
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-vector",
+          "queries": 100,
+          "open_seconds": 0.175240445,
+          "first_query_ms": 5.272384,
+          "cold_start_seconds": 0.203169433,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 93536582,
+              "p50_ns": 864870,
+              "p90_ns": 1172305,
+              "p99_ns": 1632268,
+              "max_ns": 1664828
+            },
+            {
+              "queries": 100,
+              "total_ns": 95578038,
+              "p50_ns": 895068,
+              "p90_ns": 1179978,
+              "p99_ns": 1332144,
+              "max_ns": 1780963
+            },
+            {
+              "queries": 100,
+              "total_ns": 95504296,
+              "p50_ns": 887814,
+              "p90_ns": 1205242,
+              "p99_ns": 1310107,
+              "max_ns": 1433505
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 143699968,
+          "wall_seconds": 0.5989050970001699,
+          "load": {
+            "window_s": 0.5990862199996627,
+            "child_cpu_s": 0.636707,
+            "loadavg_before": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "loadavg_after": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "foreign_machine_pct_of_capacity": 0.6946621139111404,
+            "foreign_machine_pct_of_one_core": 5.557296911289123,
+            "core_busy_s": {
+              "cpu0": 0.03,
+              "cpu1": 0.03,
+              "cpu2": 0.14,
+              "cpu3": 0.02,
+              "cpu4": 0.01,
+              "cpu5": 0.24,
+              "cpu6": 0.01,
+              "cpu7": 0.21
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-vector",
+          "queries": 100,
+          "open_seconds": 0.174925417,
+          "first_query_ms": 5.115139,
+          "cold_start_seconds": 0.203307827,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 88381229,
+              "p50_ns": 827308,
+              "p90_ns": 1058055,
+              "p99_ns": 1271347,
+              "max_ns": 2182661
+            },
+            {
+              "queries": 100,
+              "total_ns": 87405562,
+              "p50_ns": 801406,
+              "p90_ns": 976746,
+              "p99_ns": 1181377,
+              "max_ns": 4599523
+            },
+            {
+              "queries": 100,
+              "total_ns": 84682890,
+              "p50_ns": 821188,
+              "p90_ns": 878858,
+              "p99_ns": 1183266,
+              "max_ns": 1436859
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 143257600,
+          "wall_seconds": 0.5720351979998668,
+          "load": {
+            "window_s": 0.5722578439999779,
+            "child_cpu_s": 0.611042,
+            "loadavg_before": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "loadavg_after": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "foreign_machine_pct_of_capacity": 0.6325382933501816,
+            "foreign_machine_pct_of_one_core": 5.060306346801453,
+            "core_busy_s": {
+              "cpu0": 0.05,
+              "cpu1": 0.02,
+              "cpu2": 0.08,
+              "cpu3": 0.09,
+              "cpu4": 0.25,
+              "cpu5": 0.09,
+              "cpu6": 0.01,
+              "cpu7": 0.05
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-vector",
+          "queries": 100,
+          "open_seconds": 0.173837807,
+          "first_query_ms": 5.17419,
+          "cold_start_seconds": 0.205311182,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 89027492,
+              "p50_ns": 860724,
+              "p90_ns": 966680,
+              "p99_ns": 1288175,
+              "max_ns": 2025784
+            },
+            {
+              "queries": 100,
+              "total_ns": 89981048,
+              "p50_ns": 847492,
+              "p90_ns": 1119800,
+              "p99_ns": 1229229,
+              "max_ns": 1668591
+            },
+            {
+              "queries": 100,
+              "total_ns": 88564410,
+              "p50_ns": 866346,
+              "p90_ns": 931336,
+              "p99_ns": 1258690,
+              "max_ns": 1341533
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 143437824,
+          "wall_seconds": 0.5875192129997231,
+          "load": {
+            "window_s": 0.5877032439993854,
+            "child_cpu_s": 0.623544,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.13731419866058217,
+            "foreign_machine_pct_of_one_core": 1.0985135892846574,
+            "core_busy_s": {
+              "cpu0": 0.06,
+              "cpu1": 0.08,
+              "cpu2": 0.22,
+              "cpu3": 0.01,
+              "cpu4": 0.04,
+              "cpu5": 0.2,
+              "cpu6": 0.01,
+              "cpu7": 0.02
+            },
+            "steal_s": 0.0
+          }
+        }
+      ],
+      "quality": {
+        "queries": 100,
+        "ndcg@10": 0.28484097679234005,
+        "recall@10": 0.40399999999999997,
+        "per_query_ndcg@10": {
+          "94f70d80": 0.0,
+          "dccbc061": 0.30103,
+          "c8c3f81d": 0.430677,
+          "8ebdbe50": 0.0,
+          "6b168ec8": 0.0,
+          "75499fd8": 0.30103,
+          "0862e8bf": 0.315465,
+          "d52b4f67": 0.0,
+          "15745da0": 1.0,
+          "e01b8e2f": 0.63093,
+          "19b5f2b3": 0.0,
+          "4100d0a0": 0.0,
+          "f4f1d8a4": 0.0,
+          "0862e8bf_abs": 0.0,
+          "6d550036": 0.0,
+          "gpt4_a56e767c": 0.0,
+          "6cb6f249": 0.218407,
+          "46a3abf7": 0.329583,
+          "28dc39ac": 0.213986,
+          "gpt4_2f8be40d": 0.584788,
+          "7024f17c": 0.0,
+          "gpt4_5501fe77": 0.296082,
+          "b3c15d39": 0.177239,
+          "gpt4_31ff4165": 0.102097,
+          "eeda8a6d": 0.483813,
+          "gpt4_731e37d7": 0.0,
+          "edced276": 0.0,
+          "2b8f3739": 0.0,
+          "c2ac3c61": 0.184576,
+          "80ec1f4f_abs": 0.0,
+          "edced276_abs": 0.0,
+          "75832dbd": 0.0,
+          "32260d93": 0.0,
+          "38146c39": 0.0,
+          "1da05512": 1.0,
+          "b6025781": 0.0,
+          "0a34ad58": 0.0,
+          "d905b33f": 0.0,
+          "7405e8b1": 1.0,
+          "60036106": 0.0,
+          "5025383b": 0.0,
+          "3fdac837": 0.0,
+          "77eafa52": 0.613147,
+          "0100672e": 0.218407,
+          "0ea62687": 0.386853,
+          "55241a1f": 0.797723,
+          "e5ba910e_abs": 0.441307,
+          "0bc8ad92": 0.0,
+          "9a707b81": 0.386853,
+          "gpt4_7a0daae1": 0.264068,
+          "gpt4_61e13b3c": 0.386853,
+          "gpt4_e061b84f": 0.0,
+          "gpt4_8e165409": 0.237198,
+          "gpt4_98f46fc6": 0.0,
+          "eac54adc": 0.613147,
+          "gpt4_a2d1d1f6": 0.5,
+          "2ebe6c92": 0.0,
+          "gpt4_59149c78": 0.0,
+          "gpt4_468eb064": 0.0,
+          "9a707b82": 0.0,
+          "eac54add": 0.0,
+          "0bc8ad93": 0.0,
+          "gpt4_8279ba03": 0.0,
+          "08f4fc43": 0.0,
+          "gpt4_5dcc0aab": 0.0,
+          "gpt4_4edbafa2": 0.0,
+          "e4e14d04": 0.430624,
+          "c9f37c46": 0.482476,
+          "gpt4_8c8961ae": 0.237198,
+          "993da5e2": 0.306574,
+          "gpt4_d31cdae3": 0.0,
+          "gpt4_88806d6e": 0.0,
+          "gpt4_70e84552_abs": 0.193426,
+          "6aeb4375": 0.264068,
+          "d7c942c3": 0.0,
+          "184da446": 0.0,
+          "41698283": 0.421773,
+          "72e3ee87": 0.613147,
+          "6a27ffc2": 0.264068,
+          "2133c1b5": 0.0,
+          "18bc8abd": 0.0,
+          "ed4ddc30": 0.177239,
+          "8fb83627": 0.877215,
+          "affe2881": 0.193426,
+          "06db6396": 0.613147,
+          "3ba21379": 0.0,
+          "9bbe84a2": 0.0,
+          "c6853660": 0.693426,
+          "2698e78f_abs": 0.0,
+          "89527b6b": 1.0,
+          "7e00a6cb": 1.0,
+          "0e5e2d1a": 1.0,
+          "8464fc84": 1.0,
+          "e8a79c70": 1.0,
+          "d596882b": 0.30103,
+          "e3fc4d6e": 1.0,
+          "352ab8bd": 1.0,
+          "4388e9dd": 1.0,
+          "b759caee": 1.0,
+          "e48988bc": 1.0
+        }
+      },
+      "build_runs": [
+        {
+          "build_seconds": 0.557458487,
+          "ingest_s": 0.555301346,
+          "close_s": 0.0021571409999999736,
+          "wall_seconds": 0.716971095999952,
+          "peak_rss_bytes": 395075584,
+          "index_bytes": 26489815
+        },
+        {
+          "build_seconds": 0.563130176,
+          "ingest_s": 0.560679305,
+          "close_s": 0.0024508710000000766,
+          "wall_seconds": 0.7258567629999106,
+          "peak_rss_bytes": 394973184,
+          "index_bytes": 26489815
+        },
+        {
+          "build_seconds": 0.558386327,
+          "ingest_s": 0.555912076,
+          "close_s": 0.002474250999999983,
+          "wall_seconds": 0.7213791690001017,
+          "peak_rss_bytes": 394842112,
+          "index_bytes": 26489815
+        },
+        {
+          "build_seconds": 0.571613314,
+          "ingest_s": 0.569312801,
+          "close_s": 0.002300513000000004,
+          "wall_seconds": 0.7365914870001689,
+          "peak_rss_bytes": 394788864,
+          "index_bytes": 26493911
+        },
+        {
+          "build_seconds": 0.562822985,
+          "ingest_s": 0.560542958,
+          "close_s": 0.0022800270000000733,
+          "wall_seconds": 0.7285670149999532,
+          "peak_rss_bytes": 395083776,
+          "index_bytes": 26489815
+        },
+        {
+          "build_seconds": 0.571483853,
+          "ingest_s": 0.569145356,
+          "close_s": 0.002338496999999995,
+          "wall_seconds": 0.7385043730000689,
+          "peak_rss_bytes": 395145216,
+          "index_bytes": 26489815
+        },
+        {
+          "build_seconds": 0.583566851,
+          "ingest_s": 0.581124847,
+          "close_s": 0.002442004000000053,
+          "wall_seconds": 0.754366606000076,
+          "peak_rss_bytes": 395227136,
+          "index_bytes": 26489815
+        },
+        {
+          "build_seconds": 0.600147974,
+          "ingest_s": 0.597516041,
+          "close_s": 0.002631932999999975,
+          "wall_seconds": 0.7823566189999838,
+          "peak_rss_bytes": 395264000,
+          "index_bytes": 26489815
+        }
+      ]
+    },
+    "vectra-bm25": {
+      "display": "Vectra isBm25 (appended BM25 list)",
+      "contract": "hybrid",
+      "store": "vectra-bm25",
+      "serve_rounds": [
+        {
+          "system": "vectra-bm25",
+          "queries": 10,
+          "open_seconds": 0.597729904,
+          "first_query_ms": 48002.854024,
+          "cold_start_seconds": 48.762685848,
+          "passes": [
+            {
+              "queries": 10,
+              "total_ns": 495364990966,
+              "p50_ns": 49597933328,
+              "p90_ns": 50077906235,
+              "p99_ns": 50077906235,
+              "max_ns": 50146907600
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 1360527360,
+          "wall_seconds": 544.197778703,
+          "load": {
+            "window_s": 544.197984596,
+            "child_cpu_s": 553.008795,
+            "loadavg_before": [
+              "2.34",
+              "1.42",
+              "1.08"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.06",
+              "1.03"
+            ],
+            "foreign_machine_pct_of_capacity": 0.053087411783504485,
+            "foreign_machine_pct_of_one_core": 0.4246992942680359,
+            "core_busy_s": {
+              "cpu0": 48.63,
+              "cpu1": 172.04,
+              "cpu2": 16.93,
+              "cpu3": 2.08,
+              "cpu4": 23.8,
+              "cpu5": 288.11,
+              "cpu6": 2.31,
+              "cpu7": 1.41
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra-bm25",
+          "queries": 10,
+          "open_seconds": 0.567985511,
+          "first_query_ms": 45681.841325,
+          "cold_start_seconds": 46.397664485,
+          "passes": [
+            {
+              "queries": 10,
+              "total_ns": 478038273437,
+              "p50_ns": 47833203118,
+              "p90_ns": 47884253478,
+              "p99_ns": 47884253478,
+              "max_ns": 48051748502
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 1355091968,
+          "wall_seconds": 524.5083155350003,
+          "load": {
+            "window_s": 524.5085203889998,
+            "child_cpu_s": 533.029669,
+            "loadavg_before": [
+              "1.00",
+              "1.06",
+              "1.03"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.03670891272790136,
+            "foreign_machine_pct_of_one_core": 0.2936713018232109,
+            "core_busy_s": {
+              "cpu0": 179.2,
+              "cpu1": 45.87,
+              "cpu2": 2.41,
+              "cpu3": 2.36,
+              "cpu4": 280.74,
+              "cpu5": 21.38,
+              "cpu6": 0.4,
+              "cpu7": 2.22
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra-bm25",
+          "queries": 10,
+          "open_seconds": 0.571315612,
+          "first_query_ms": 45765.573484,
+          "cold_start_seconds": 46.48671138,
+          "passes": [
+            {
+              "queries": 10,
+              "total_ns": 475764523497,
+              "p50_ns": 47323222234,
+              "p90_ns": 48421755635,
+              "p99_ns": 48421755635,
+              "max_ns": 49078265807
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 1377333248,
+          "wall_seconds": 522.3113052169997,
+          "load": {
+            "window_s": 522.3115049779999,
+            "child_cpu_s": 530.911273,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.057406523146109195,
+            "foreign_machine_pct_of_one_core": 0.45925218516887356,
+            "core_busy_s": {
+              "cpu0": 2.68,
+              "cpu1": 205.09,
+              "cpu2": 2.43,
+              "cpu3": 2.08,
+              "cpu4": 1.58,
+              "cpu5": 317.12,
+              "cpu6": 0.95,
+              "cpu7": 1.36
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra-bm25",
+          "queries": 10,
+          "open_seconds": 0.544724756,
+          "first_query_ms": 44495.954682,
+          "cold_start_seconds": 45.182425682,
+          "passes": [
+            {
+              "queries": 10,
+              "total_ns": 463575136702,
+              "p50_ns": 46181593137,
+              "p90_ns": 46704634177,
+              "p99_ns": 46704634177,
+              "max_ns": 46823147178
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 1367228416,
+          "wall_seconds": 508.81884567199995,
+          "load": {
+            "window_s": 508.81907465300037,
+            "child_cpu_s": 516.72875,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.05",
+              "1.01",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.05800809456707043,
+            "foreign_machine_pct_of_one_core": 0.4640647565365634,
+            "core_busy_s": {
+              "cpu0": 207.13,
+              "cpu1": 16.38,
+              "cpu2": 1.72,
+              "cpu3": 1.91,
+              "cpu4": 170.92,
+              "cpu5": 117.62,
+              "cpu6": 1.59,
+              "cpu7": 1.81
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra-bm25",
+          "queries": 10,
+          "open_seconds": 0.535555627,
+          "first_query_ms": 44304.229805,
+          "cold_start_seconds": 44.977035112,
+          "passes": [
+            {
+              "queries": 10,
+              "total_ns": 459765868635,
+              "p50_ns": 45950335641,
+              "p90_ns": 46172992768,
+              "p99_ns": 46172992768,
+              "max_ns": 46269822024
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 1359900672,
+          "wall_seconds": 504.8129343339997,
+          "load": {
+            "window_s": 504.81312955199974,
+            "child_cpu_s": 512.411739,
+            "loadavg_before": [
+              "1.05",
+              "1.01",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.04155649144588924,
+            "foreign_machine_pct_of_one_core": 0.33245193156711395,
+            "core_busy_s": {
+              "cpu0": 52.95,
+              "cpu1": 0.56,
+              "cpu2": 1.85,
+              "cpu3": 240.57,
+              "cpu4": 75.33,
+              "cpu5": 2.09,
+              "cpu6": 2.32,
+              "cpu7": 138.41
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra-bm25",
+          "queries": 10,
+          "open_seconds": 0.535219793,
+          "first_query_ms": 44452.601693,
+          "cold_start_seconds": 45.133221975,
+          "passes": [
+            {
+              "queries": 10,
+              "total_ns": 463945568514,
+              "p50_ns": 46379169013,
+              "p90_ns": 46478163698,
+              "p99_ns": 46478163698,
+              "max_ns": 46991572453
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 1347231744,
+          "wall_seconds": 509.1396825360007,
+          "load": {
+            "window_s": 509.1398864060002,
+            "child_cpu_s": 517.343168,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.047551568137590025,
+            "foreign_machine_pct_of_one_core": 0.3804125451007202,
+            "core_busy_s": {
+              "cpu0": 191.46,
+              "cpu1": 21.38,
+              "cpu2": 1.26,
+              "cpu3": 125.07,
+              "cpu4": 88.84,
+              "cpu5": 7.35,
+              "cpu6": 77.69,
+              "cpu7": 6.23
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra-bm25",
+          "queries": 10,
+          "open_seconds": 0.536673656,
+          "first_query_ms": 44128.275291,
+          "cold_start_seconds": 44.805599914,
+          "passes": [
+            {
+              "queries": 10,
+              "total_ns": 461035053068,
+              "p50_ns": 45984955407,
+              "p90_ns": 46370198250,
+              "p99_ns": 46370198250,
+              "max_ns": 46836326142
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 1356914688,
+          "wall_seconds": 505.90181204300006,
+          "load": {
+            "window_s": 505.9020146539997,
+            "child_cpu_s": 513.87824,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.03488224891151846,
+            "foreign_machine_pct_of_one_core": 0.2790579912921477,
+            "core_busy_s": {
+              "cpu0": 1.86,
+              "cpu1": 21.68,
+              "cpu2": 1.91,
+              "cpu3": 336.93,
+              "cpu4": 35.27,
+              "cpu5": 16.02,
+              "cpu6": 1.9,
+              "cpu7": 99.68
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra-bm25",
+          "queries": 10,
+          "open_seconds": 0.545129207,
+          "first_query_ms": 44005.174265,
+          "cold_start_seconds": 44.690478125,
+          "passes": [
+            {
+              "queries": 10,
+              "total_ns": 467309363200,
+              "p50_ns": 46681658839,
+              "p90_ns": 47348524328,
+              "p99_ns": 47348524328,
+              "max_ns": 47771053801
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 1445470208,
+          "wall_seconds": 512.0710409760004,
+          "load": {
+            "window_s": 512.0712589130007,
+            "child_cpu_s": 520.054672,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.02",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.035525524394039075,
+            "foreign_machine_pct_of_one_core": 0.2842041951523126,
+            "core_busy_s": {
+              "cpu0": 32.82,
+              "cpu1": 2.41,
+              "cpu2": 1.34,
+              "cpu3": 0.87,
+              "cpu4": 479.09,
+              "cpu5": 1.91,
+              "cpu6": 1.4,
+              "cpu7": 1.67
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra-bm25",
+          "queries": 10,
+          "open_seconds": 0.561705571,
+          "first_query_ms": 44244.859233,
+          "cold_start_seconds": 44.949148164,
+          "passes": [
+            {
+              "queries": 10,
+              "total_ns": 460834642560,
+              "p50_ns": 45985621090,
+              "p90_ns": 46547212733,
+              "p99_ns": 46547212733,
+              "max_ns": 46581464676
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 1299062784,
+          "wall_seconds": 505.84328830199956,
+          "load": {
+            "window_s": 505.84347462000005,
+            "child_cpu_s": 514.139486,
+            "loadavg_before": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.03485549559227605,
+            "foreign_machine_pct_of_one_core": 0.2788439647382084,
+            "core_busy_s": {
+              "cpu0": 1.59,
+              "cpu1": 33.55,
+              "cpu2": 144.57,
+              "cpu3": 1.64,
+              "cpu4": 2.11,
+              "cpu5": 254.88,
+              "cpu6": 75.5,
+              "cpu7": 1.71
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "vectra-bm25",
+          "queries": 10,
+          "open_seconds": 0.536008709,
+          "first_query_ms": 43812.403985,
+          "cold_start_seconds": 44.490790101,
+          "passes": [
+            {
+              "queries": 10,
+              "total_ns": 459158803228,
+              "p50_ns": 45838869789,
+              "p90_ns": 46173746712,
+              "p99_ns": 46173746712,
+              "max_ns": 46457838396
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 1345675264,
+          "wall_seconds": 503.7147312999996,
+          "load": {
+            "window_s": 503.7149239569999,
+            "child_cpu_s": 511.600295,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.039449521058257955,
+            "foreign_machine_pct_of_one_core": 0.31559616846606364,
+            "core_busy_s": {
+              "cpu0": 13.72,
+              "cpu1": 1.78,
+              "cpu2": 334.72,
+              "cpu3": 1.78,
+              "cpu4": 1.99,
+              "cpu5": 1.48,
+              "cpu6": 156.8,
+              "cpu7": 0.92
+            },
+            "steal_s": 0.0
+          }
+        }
+      ],
+      "quality": {
+        "queries": 10,
+        "ndcg@10": 0.2964696298636794,
+        "recall@10": 0.6,
+        "per_query_ndcg@10": {
+          "94f70d80": 0.0,
+          "dccbc061": 0.30103,
+          "c8c3f81d": 0.430677,
+          "8ebdbe50": 0.0,
+          "6b168ec8": 0.0,
+          "75499fd8": 0.30103,
+          "0862e8bf": 0.30103,
+          "d52b4f67": 0.0,
+          "15745da0": 1.0,
+          "e01b8e2f": 0.63093
+        }
+      },
+      "build_runs": [
+        {
+          "build_seconds": 1.034205992,
+          "ingest_s": 1.034205992,
+          "close_s": 0,
+          "wall_seconds": 1.1999537599999712,
+          "peak_rss_bytes": 466374656,
+          "index_bytes": 37437640
+        },
+        {
+          "build_seconds": 0.990695646,
+          "ingest_s": 0.990695646,
+          "close_s": 0,
+          "wall_seconds": 1.1537201909998203,
+          "peak_rss_bytes": 466141184,
+          "index_bytes": 37437640
+        },
+        {
+          "build_seconds": 0.997495156,
+          "ingest_s": 0.997495156,
+          "close_s": 0,
+          "wall_seconds": 1.161721492999959,
+          "peak_rss_bytes": 466657280,
+          "index_bytes": 37437640
+        },
+        {
+          "build_seconds": 1.037533086,
+          "ingest_s": 1.037533086,
+          "close_s": 0,
+          "wall_seconds": 1.2059712929999478,
+          "peak_rss_bytes": 467263488,
+          "index_bytes": 37437640
+        },
+        {
+          "build_seconds": 0.997208807,
+          "ingest_s": 0.997208807,
+          "close_s": 0,
+          "wall_seconds": 1.1676247919999696,
+          "peak_rss_bytes": 466907136,
+          "index_bytes": 37437640
+        },
+        {
+          "build_seconds": 1.025158139,
+          "ingest_s": 1.025158139,
+          "close_s": 0,
+          "wall_seconds": 1.1922020829999838,
+          "peak_rss_bytes": 466538496,
+          "index_bytes": 37437640
+        },
+        {
+          "build_seconds": 1.005768244,
+          "ingest_s": 1.005768244,
+          "close_s": 0,
+          "wall_seconds": 1.1799939219999942,
+          "peak_rss_bytes": 467136512,
+          "index_bytes": 37437640
+        },
+        {
+          "build_seconds": 1.063981787,
+          "ingest_s": 1.063981787,
+          "close_s": 0,
+          "wall_seconds": 1.2437176920000184,
+          "peak_rss_bytes": 466223104,
+          "index_bytes": 37437640
+        }
+      ]
+    },
+    "warm-hybrid": {
+      "display": "WARM hybrid (BM25 + cosine, blend)",
+      "contract": "hybrid",
+      "store": "warm-docs",
+      "serve_rounds": [
+        {
+          "system": "warm-hybrid",
+          "queries": 100,
+          "open_seconds": 0.304803212,
+          "first_query_ms": 1.378568,
+          "cold_start_seconds": 0.331617709,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 70979257,
+              "p50_ns": 691406,
+              "p90_ns": 874551,
+              "p99_ns": 1059808,
+              "max_ns": 1073301
+            },
+            {
+              "queries": 100,
+              "total_ns": 71164254,
+              "p50_ns": 688548,
+              "p90_ns": 839515,
+              "p99_ns": 1060406,
+              "max_ns": 1093896
+            },
+            {
+              "queries": 100,
+              "total_ns": 69174429,
+              "p50_ns": 665335,
+              "p90_ns": 818410,
+              "p99_ns": 1002949,
+              "max_ns": 1037079
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 126152704,
+          "wall_seconds": 0.627344586000163,
+          "load": {
+            "window_s": 0.6275563920003151,
+            "child_cpu_s": 1.380812,
+            "loadavg_before": [
+              "1.00",
+              "1.06",
+              "1.03"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.06",
+              "1.03"
+            ],
+            "foreign_machine_pct_of_capacity": 1.5773084500739234,
+            "foreign_machine_pct_of_one_core": 12.618467600591387,
+            "core_busy_s": {
+              "cpu0": 0.21,
+              "cpu1": 0.26,
+              "cpu2": 0.12,
+              "cpu3": 0.34,
+              "cpu4": 0.12,
+              "cpu5": 0.15,
+              "cpu6": 0.11,
+              "cpu7": 0.16
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-hybrid",
+          "queries": 100,
+          "open_seconds": 0.315114185,
+          "first_query_ms": 1.463176,
+          "cold_start_seconds": 0.340798482,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 69859545,
+              "p50_ns": 680517,
+              "p90_ns": 882946,
+              "p99_ns": 1044241,
+              "max_ns": 1059340
+            },
+            {
+              "queries": 100,
+              "total_ns": 79734944,
+              "p50_ns": 750414,
+              "p90_ns": 1110998,
+              "p99_ns": 1245398,
+              "max_ns": 1303822
+            },
+            {
+              "queries": 100,
+              "total_ns": 88357919,
+              "p50_ns": 854291,
+              "p90_ns": 1086111,
+              "p99_ns": 1202747,
+              "max_ns": 1210719
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 129302528,
+          "wall_seconds": 0.6645438680002371,
+          "load": {
+            "window_s": 0.6647830289998637,
+            "child_cpu_s": 1.421384,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.1620077458385622,
+            "foreign_machine_pct_of_one_core": 1.2960619667084976,
+            "core_busy_s": {
+              "cpu0": 0.17,
+              "cpu1": 0.43,
+              "cpu2": 0.18,
+              "cpu3": 0.15,
+              "cpu4": 0.13,
+              "cpu5": 0.14,
+              "cpu6": 0.1,
+              "cpu7": 0.13
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-hybrid",
+          "queries": 100,
+          "open_seconds": 0.294557754,
+          "first_query_ms": 1.300728,
+          "cold_start_seconds": 0.318339778,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 67050305,
+              "p50_ns": 642966,
+              "p90_ns": 848206,
+              "p99_ns": 1019034,
+              "max_ns": 1032988
+            },
+            {
+              "queries": 100,
+              "total_ns": 69268318,
+              "p50_ns": 666722,
+              "p90_ns": 868727,
+              "p99_ns": 1002268,
+              "max_ns": 1028148
+            },
+            {
+              "queries": 100,
+              "total_ns": 66580715,
+              "p50_ns": 649417,
+              "p90_ns": 796056,
+              "p99_ns": 991741,
+              "max_ns": 1026701
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 127471616,
+          "wall_seconds": 0.6019211980001273,
+          "load": {
+            "window_s": 0.6021074919999592,
+            "child_cpu_s": 1.327693,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.047894272008166094,
+            "foreign_machine_pct_of_one_core": 0.38315417606532876,
+            "core_busy_s": {
+              "cpu0": 0.15,
+              "cpu1": 0.11,
+              "cpu2": 0.13,
+              "cpu3": 0.37,
+              "cpu4": 0.18,
+              "cpu5": 0.11,
+              "cpu6": 0.15,
+              "cpu7": 0.15
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-hybrid",
+          "queries": 100,
+          "open_seconds": 0.297110559,
+          "first_query_ms": 1.330947,
+          "cold_start_seconds": 0.323588052,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 69698448,
+              "p50_ns": 669847,
+              "p90_ns": 846649,
+              "p99_ns": 1052138,
+              "max_ns": 1056262
+            },
+            {
+              "queries": 100,
+              "total_ns": 69784427,
+              "p50_ns": 676126,
+              "p90_ns": 848342,
+              "p99_ns": 1008556,
+              "max_ns": 1068700
+            },
+            {
+              "queries": 100,
+              "total_ns": 69337619,
+              "p50_ns": 670102,
+              "p90_ns": 851996,
+              "p99_ns": 1031194,
+              "max_ns": 1038532
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 127582208,
+          "wall_seconds": 0.6152461579999908,
+          "load": {
+            "window_s": 0.6154272949997903,
+            "child_cpu_s": 1.351756,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.16744463698191492,
+            "foreign_machine_pct_of_one_core": 1.3395570958553193,
+            "core_busy_s": {
+              "cpu0": 0.25,
+              "cpu1": 0.12,
+              "cpu2": 0.13,
+              "cpu3": 0.13,
+              "cpu4": 0.11,
+              "cpu5": 0.34,
+              "cpu6": 0.14,
+              "cpu7": 0.16
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-hybrid",
+          "queries": 100,
+          "open_seconds": 0.287057902,
+          "first_query_ms": 1.536404,
+          "cold_start_seconds": 0.311704047,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 85445691,
+              "p50_ns": 846214,
+              "p90_ns": 1070808,
+              "p99_ns": 1245353,
+              "max_ns": 1344228
+            },
+            {
+              "queries": 100,
+              "total_ns": 87537744,
+              "p50_ns": 832224,
+              "p90_ns": 1134139,
+              "p99_ns": 1314448,
+              "max_ns": 1472402
+            },
+            {
+              "queries": 100,
+              "total_ns": 86397794,
+              "p50_ns": 817642,
+              "p90_ns": 1098707,
+              "p99_ns": 1276609,
+              "max_ns": 1714859
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 127528960,
+          "wall_seconds": 0.6599036520001391,
+          "load": {
+            "window_s": 0.6600810749996526,
+            "child_cpu_s": 1.358102,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.604054585264711,
+            "foreign_machine_pct_of_one_core": 4.832436682117688,
+            "core_busy_s": {
+              "cpu0": 0.14,
+              "cpu1": 0.14,
+              "cpu2": 0.23,
+              "cpu3": 0.16,
+              "cpu4": 0.11,
+              "cpu5": 0.11,
+              "cpu6": 0.38,
+              "cpu7": 0.11
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-hybrid",
+          "queries": 100,
+          "open_seconds": 0.288321913,
+          "first_query_ms": 1.38844,
+          "cold_start_seconds": 0.313128865,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 66592026,
+              "p50_ns": 639271,
+              "p90_ns": 802467,
+              "p99_ns": 992813,
+              "max_ns": 1035968
+            },
+            {
+              "queries": 100,
+              "total_ns": 68349569,
+              "p50_ns": 662342,
+              "p90_ns": 799773,
+              "p99_ns": 1041345,
+              "max_ns": 1081540
+            },
+            {
+              "queries": 100,
+              "total_ns": 69494049,
+              "p50_ns": 674437,
+              "p90_ns": 807771,
+              "p99_ns": 1043317,
+              "max_ns": 1060438
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 128045056,
+          "wall_seconds": 0.5970558199996958,
+          "load": {
+            "window_s": 0.5972634419995302,
+            "child_cpu_s": 1.30197,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.7959218103296769,
+            "foreign_machine_pct_of_one_core": 6.367374482637415,
+            "core_busy_s": {
+              "cpu0": 0.38,
+              "cpu1": 0.21,
+              "cpu2": 0.11,
+              "cpu3": 0.13,
+              "cpu4": 0.14,
+              "cpu5": 0.15,
+              "cpu6": 0.09,
+              "cpu7": 0.11
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-hybrid",
+          "queries": 100,
+          "open_seconds": 0.286538768,
+          "first_query_ms": 1.347147,
+          "cold_start_seconds": 0.309674394,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 70270561,
+              "p50_ns": 679094,
+              "p90_ns": 828832,
+              "p99_ns": 1018864,
+              "max_ns": 1068234
+            },
+            {
+              "queries": 100,
+              "total_ns": 68395924,
+              "p50_ns": 664260,
+              "p90_ns": 841404,
+              "p99_ns": 1041223,
+              "max_ns": 1051150
+            },
+            {
+              "queries": 100,
+              "total_ns": 72000802,
+              "p50_ns": 697302,
+              "p90_ns": 894160,
+              "p99_ns": 1076816,
+              "max_ns": 1625544
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 128118784,
+          "wall_seconds": 0.6028618039999856,
+          "load": {
+            "window_s": 0.6030361840003025,
+            "child_cpu_s": 1.306697,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.0,
+            "foreign_machine_pct_of_one_core": 0.0,
+            "core_busy_s": {
+              "cpu0": 0.17,
+              "cpu1": 0.17,
+              "cpu2": 0.15,
+              "cpu3": 0.11,
+              "cpu4": 0.13,
+              "cpu5": 0.34,
+              "cpu6": 0.11,
+              "cpu7": 0.1
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-hybrid",
+          "queries": 100,
+          "open_seconds": 0.297218152,
+          "first_query_ms": 1.304661,
+          "cold_start_seconds": 0.322476577,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 65359719,
+              "p50_ns": 628280,
+              "p90_ns": 815025,
+              "p99_ns": 1013801,
+              "max_ns": 1017774
+            },
+            {
+              "queries": 100,
+              "total_ns": 65813937,
+              "p50_ns": 630938,
+              "p90_ns": 774010,
+              "p99_ns": 1002672,
+              "max_ns": 1071907
+            },
+            {
+              "queries": 100,
+              "total_ns": 66671037,
+              "p50_ns": 636493,
+              "p90_ns": 822347,
+              "p99_ns": 1005419,
+              "max_ns": 1035115
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 128745472,
+          "wall_seconds": 0.6003680719995828,
+          "load": {
+            "window_s": 0.6005468499997733,
+            "child_cpu_s": 1.322183,
+            "loadavg_before": [
+              "1.00",
+              "1.02",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.02",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.0,
+            "foreign_machine_pct_of_one_core": 0.0,
+            "core_busy_s": {
+              "cpu0": 0.36,
+              "cpu1": 0.11,
+              "cpu2": 0.13,
+              "cpu3": 0.12,
+              "cpu4": 0.13,
+              "cpu5": 0.18,
+              "cpu6": 0.12,
+              "cpu7": 0.14
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-hybrid",
+          "queries": 100,
+          "open_seconds": 0.300275218,
+          "first_query_ms": 1.345238,
+          "cold_start_seconds": 0.323297278,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 69620894,
+              "p50_ns": 668788,
+              "p90_ns": 859748,
+              "p99_ns": 1048047,
+              "max_ns": 1053469
+            },
+            {
+              "queries": 100,
+              "total_ns": 70506627,
+              "p50_ns": 660632,
+              "p90_ns": 874781,
+              "p99_ns": 1201506,
+              "max_ns": 1408087
+            },
+            {
+              "queries": 100,
+              "total_ns": 73464973,
+              "p50_ns": 707337,
+              "p90_ns": 906193,
+              "p99_ns": 1079041,
+              "max_ns": 1239424
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 127090688,
+          "wall_seconds": 0.6211914899995463,
+          "load": {
+            "window_s": 0.6213636510001379,
+            "child_cpu_s": 1.357178,
+            "loadavg_before": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "loadavg_after": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "foreign_machine_pct_of_capacity": 0.45911118157752584,
+            "foreign_machine_pct_of_one_core": 3.6728894526202067,
+            "core_busy_s": {
+              "cpu0": 0.19,
+              "cpu1": 0.12,
+              "cpu2": 0.11,
+              "cpu3": 0.15,
+              "cpu4": 0.17,
+              "cpu5": 0.32,
+              "cpu6": 0.13,
+              "cpu7": 0.19
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-hybrid",
+          "queries": 100,
+          "open_seconds": 0.286229637,
+          "first_query_ms": 1.332698,
+          "cold_start_seconds": 0.312270849,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 66825776,
+              "p50_ns": 646084,
+              "p90_ns": 804743,
+              "p99_ns": 1036831,
+              "max_ns": 1047518
+            },
+            {
+              "queries": 100,
+              "total_ns": 66618140,
+              "p50_ns": 641708,
+              "p90_ns": 825224,
+              "p99_ns": 1007292,
+              "max_ns": 1167009
+            },
+            {
+              "queries": 100,
+              "total_ns": 66120878,
+              "p50_ns": 640024,
+              "p90_ns": 800609,
+              "p99_ns": 1003155,
+              "max_ns": 1021591
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 128704512,
+          "wall_seconds": 0.5946085320001657,
+          "load": {
+            "window_s": 0.5947973619995537,
+            "child_cpu_s": 1.299746,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.0,
+            "foreign_machine_pct_of_one_core": 0.0,
+            "core_busy_s": {
+              "cpu0": 0.21,
+              "cpu1": 0.13,
+              "cpu2": 0.16,
+              "cpu3": 0.13,
+              "cpu4": 0.12,
+              "cpu5": 0.15,
+              "cpu6": 0.16,
+              "cpu7": 0.21
+            },
+            "steal_s": 0.0
+          }
+        }
+      ],
+      "quality": {
+        "queries": 100,
+        "ndcg@10": 0.4287852482281494,
+        "recall@10": 0.5818333333333333,
+        "per_query_ndcg@10": {
+          "94f70d80": 0.386853,
+          "dccbc061": 0.63093,
+          "c8c3f81d": 1.0,
+          "8ebdbe50": 0.63093,
+          "6b168ec8": 0.0,
+          "75499fd8": 0.63093,
+          "0862e8bf": 0.63093,
+          "d52b4f67": 0.0,
+          "15745da0": 0.63093,
+          "e01b8e2f": 0.333333,
+          "19b5f2b3": 0.0,
+          "4100d0a0": 0.0,
+          "f4f1d8a4": 0.0,
+          "0862e8bf_abs": 0.0,
+          "6d550036": 0.0,
+          "gpt4_a56e767c": 0.0,
+          "6cb6f249": 0.264068,
+          "46a3abf7": 0.437349,
+          "28dc39ac": 0.277273,
+          "gpt4_2f8be40d": 0.530721,
+          "7024f17c": 0.0,
+          "gpt4_5501fe77": 0.636439,
+          "b3c15d39": 0.650921,
+          "gpt4_31ff4165": 0.0,
+          "eeda8a6d": 0.193426,
+          "gpt4_731e37d7": 0.39038,
+          "edced276": 0.264068,
+          "2b8f3739": 0.0,
+          "c2ac3c61": 0.218407,
+          "80ec1f4f_abs": 0.0,
+          "edced276_abs": 0.0,
+          "75832dbd": 0.0,
+          "32260d93": 0.0,
+          "38146c39": 0.0,
+          "1da05512": 1.0,
+          "b6025781": 0.30103,
+          "0a34ad58": 0.0,
+          "d905b33f": 0.0,
+          "7405e8b1": 1.0,
+          "60036106": 0.483813,
+          "5025383b": 0.0,
+          "3fdac837": 0.0,
+          "77eafa52": 1.0,
+          "0100672e": 0.42279,
+          "0ea62687": 0.386853,
+          "55241a1f": 1.0,
+          "e5ba910e_abs": 0.591235,
+          "0bc8ad92": 0.0,
+          "9a707b81": 0.306574,
+          "gpt4_7a0daae1": 0.591235,
+          "gpt4_61e13b3c": 0.613147,
+          "gpt4_e061b84f": 0.0,
+          "gpt4_8e165409": 0.624051,
+          "gpt4_98f46fc6": 0.218407,
+          "eac54adc": 0.386853,
+          "gpt4_a2d1d1f6": 1.0,
+          "2ebe6c92": 0.0,
+          "gpt4_59149c78": 0.0,
+          "gpt4_468eb064": 0.0,
+          "9a707b82": 0.0,
+          "eac54add": 0.0,
+          "0bc8ad93": 0.141267,
+          "gpt4_8279ba03": 0.0,
+          "08f4fc43": 0.397809,
+          "gpt4_5dcc0aab": 0.113053,
+          "gpt4_4edbafa2": 0.797723,
+          "e4e14d04": 0.850345,
+          "c9f37c46": 0.543771,
+          "gpt4_8c8961ae": 0.524981,
+          "993da5e2": 0.218407,
+          "gpt4_d31cdae3": 0.306574,
+          "gpt4_88806d6e": 0.204382,
+          "gpt4_70e84552_abs": 0.564092,
+          "6aeb4375": 0.543771,
+          "d7c942c3": 0.306574,
+          "184da446": 0.613147,
+          "41698283": 0.524981,
+          "72e3ee87": 0.919721,
+          "6a27ffc2": 0.693426,
+          "2133c1b5": 0.237198,
+          "18bc8abd": 0.177239,
+          "ed4ddc30": 0.850345,
+          "8fb83627": 1.0,
+          "affe2881": 0.184576,
+          "06db6396": 0.650921,
+          "3ba21379": 0.0,
+          "9bbe84a2": 0.693426,
+          "c6853660": 0.919721,
+          "2698e78f_abs": 0.237198,
+          "89527b6b": 1.0,
+          "7e00a6cb": 1.0,
+          "0e5e2d1a": 1.0,
+          "8464fc84": 1.0,
+          "e8a79c70": 1.0,
+          "d596882b": 1.0,
+          "e3fc4d6e": 1.0,
+          "352ab8bd": 1.0,
+          "4388e9dd": 1.0,
+          "b759caee": 1.0,
+          "e48988bc": 1.0
+        }
+      },
+      "build_runs": [
+        {
+          "build_seconds": 2.812867694,
+          "ingest_s": 2.809746332,
+          "close_s": 0.0031213619999999054,
+          "wall_seconds": 2.991996320999988,
+          "peak_rss_bytes": 850944000,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 2.783292785,
+          "ingest_s": 2.780268218,
+          "close_s": 0.0030245670000002,
+          "wall_seconds": 2.9604687940000076,
+          "peak_rss_bytes": 791506944,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.14519631,
+          "ingest_s": 3.142111322,
+          "close_s": 0.003084988000000344,
+          "wall_seconds": 3.3262643690000004,
+          "peak_rss_bytes": 788103168,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.023811384,
+          "ingest_s": 3.020802068,
+          "close_s": 0.003009315999999984,
+          "wall_seconds": 3.2082827120000275,
+          "peak_rss_bytes": 768598016,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.05837859,
+          "ingest_s": 3.055143956,
+          "close_s": 0.00323463399999957,
+          "wall_seconds": 3.2426799219999793,
+          "peak_rss_bytes": 793141248,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.067914802,
+          "ingest_s": 3.064905901,
+          "close_s": 0.003008901000000286,
+          "wall_seconds": 3.2561621140000625,
+          "peak_rss_bytes": 770514944,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.161283911,
+          "ingest_s": 3.158090173,
+          "close_s": 0.0031937379999997795,
+          "wall_seconds": 3.3521918609999375,
+          "peak_rss_bytes": 769466368,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.814496947,
+          "ingest_s": 3.811056711,
+          "close_s": 0.0034402359999998744,
+          "wall_seconds": 4.028089788999978,
+          "peak_rss_bytes": 792924160,
+          "index_bytes": 11727640
+        }
+      ]
+    },
+    "warm-lexical": {
+      "display": "WARM lexical only",
+      "contract": "keyword",
+      "store": "warm-docs",
+      "serve_rounds": [
+        {
+          "system": "warm-lexical",
+          "queries": 100,
+          "open_seconds": 0.311375773,
+          "first_query_ms": 0.842574,
+          "cold_start_seconds": 0.335478672,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 38963895,
+              "p50_ns": 367682,
+              "p90_ns": 586448,
+              "p99_ns": 754042,
+              "max_ns": 757434
+            },
+            {
+              "queries": 100,
+              "total_ns": 40091516,
+              "p50_ns": 373316,
+              "p90_ns": 520748,
+              "p99_ns": 883782,
+              "max_ns": 897075
+            },
+            {
+              "queries": 100,
+              "total_ns": 38640262,
+              "p50_ns": 361289,
+              "p90_ns": 513218,
+              "p99_ns": 799774,
+              "max_ns": 850871
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 126681088,
+          "wall_seconds": 0.5058545560000312,
+          "load": {
+            "window_s": 0.5060443470001701,
+            "child_cpu_s": 1.260239,
+            "loadavg_before": [
+              "1.00",
+              "1.06",
+              "1.03"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.06",
+              "1.03"
+            ],
+            "foreign_machine_pct_of_capacity": 0.48812421572197895,
+            "foreign_machine_pct_of_one_core": 3.9049937257758316,
+            "core_busy_s": {
+              "cpu0": 0.14,
+              "cpu1": 0.17,
+              "cpu2": 0.13,
+              "cpu3": 0.21,
+              "cpu4": 0.12,
+              "cpu5": 0.13,
+              "cpu6": 0.15,
+              "cpu7": 0.22
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-lexical",
+          "queries": 100,
+          "open_seconds": 0.316359761,
+          "first_query_ms": 0.861654,
+          "cold_start_seconds": 0.344233489,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 38241370,
+              "p50_ns": 362317,
+              "p90_ns": 567551,
+              "p99_ns": 734752,
+              "max_ns": 756888
+            },
+            {
+              "queries": 100,
+              "total_ns": 35284649,
+              "p50_ns": 328918,
+              "p90_ns": 446578,
+              "p99_ns": 671073,
+              "max_ns": 684024
+            },
+            {
+              "queries": 100,
+              "total_ns": 36762408,
+              "p50_ns": 342584,
+              "p90_ns": 502167,
+              "p99_ns": 722273,
+              "max_ns": 726151
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 126287872,
+          "wall_seconds": 0.5060798370000157,
+          "load": {
+            "window_s": 0.5062763390001237,
+            "child_cpu_s": 1.265983,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.34608075966188206,
+            "foreign_machine_pct_of_one_core": 2.7686460772950565,
+            "core_busy_s": {
+              "cpu0": 0.2,
+              "cpu1": 0.18,
+              "cpu2": 0.13,
+              "cpu3": 0.15,
+              "cpu4": 0.14,
+              "cpu5": 0.23,
+              "cpu6": 0.11,
+              "cpu7": 0.11
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-lexical",
+          "queries": 100,
+          "open_seconds": 0.295901236,
+          "first_query_ms": 0.864163,
+          "cold_start_seconds": 0.321761204,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 34387088,
+              "p50_ns": 320601,
+              "p90_ns": 521899,
+              "p99_ns": 662955,
+              "max_ns": 685757
+            },
+            {
+              "queries": 100,
+              "total_ns": 34029353,
+              "p50_ns": 322109,
+              "p90_ns": 441882,
+              "p99_ns": 701676,
+              "max_ns": 707732
+            },
+            {
+              "queries": 100,
+              "total_ns": 34144127,
+              "p50_ns": 322540,
+              "p90_ns": 438528,
+              "p99_ns": 689540,
+              "max_ns": 713200
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 126840832,
+          "wall_seconds": 0.4729679579995718,
+          "load": {
+            "window_s": 0.4731600189998062,
+            "child_cpu_s": 1.200397,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.0,
+            "foreign_machine_pct_of_one_core": 0.0,
+            "core_busy_s": {
+              "cpu0": 0.13,
+              "cpu1": 0.15,
+              "cpu2": 0.15,
+              "cpu3": 0.14,
+              "cpu4": 0.14,
+              "cpu5": 0.21,
+              "cpu6": 0.1,
+              "cpu7": 0.17
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-lexical",
+          "queries": 100,
+          "open_seconds": 0.301658531,
+          "first_query_ms": 0.924805,
+          "cold_start_seconds": 0.331798818,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 33919466,
+              "p50_ns": 308040,
+              "p90_ns": 514229,
+              "p99_ns": 677892,
+              "max_ns": 697463
+            },
+            {
+              "queries": 100,
+              "total_ns": 31811430,
+              "p50_ns": 308329,
+              "p90_ns": 420845,
+              "p99_ns": 644564,
+              "max_ns": 647896
+            },
+            {
+              "queries": 100,
+              "total_ns": 31900368,
+              "p50_ns": 298503,
+              "p90_ns": 417279,
+              "p99_ns": 650377,
+              "max_ns": 658604
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 127352832,
+          "wall_seconds": 0.4762627519999114,
+          "load": {
+            "window_s": 0.47646449500007293,
+            "child_cpu_s": 1.207472,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.5910199038019726,
+            "foreign_machine_pct_of_one_core": 4.7281592304157805,
+            "core_busy_s": {
+              "cpu0": 0.15,
+              "cpu1": 0.11,
+              "cpu2": 0.11,
+              "cpu3": 0.12,
+              "cpu4": 0.14,
+              "cpu5": 0.27,
+              "cpu6": 0.15,
+              "cpu7": 0.18
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-lexical",
+          "queries": 100,
+          "open_seconds": 0.294761934,
+          "first_query_ms": 0.847687,
+          "cold_start_seconds": 0.3211627,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 37746650,
+              "p50_ns": 357662,
+              "p90_ns": 547799,
+              "p99_ns": 677278,
+              "max_ns": 686232
+            },
+            {
+              "queries": 100,
+              "total_ns": 36051559,
+              "p50_ns": 343533,
+              "p90_ns": 494998,
+              "p99_ns": 650185,
+              "max_ns": 724572
+            },
+            {
+              "queries": 100,
+              "total_ns": 34828598,
+              "p50_ns": 327284,
+              "p90_ns": 482051,
+              "p99_ns": 701150,
+              "max_ns": 741223
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 125878272,
+          "wall_seconds": 0.47832540000035806,
+          "load": {
+            "window_s": 0.47850038500018854,
+            "child_cpu_s": 1.203139,
+            "loadavg_before": [
+              "1.05",
+              "1.01",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.05",
+              "1.01",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.17923183071204066,
+            "foreign_machine_pct_of_one_core": 1.4338546456963253,
+            "core_busy_s": {
+              "cpu0": 0.24,
+              "cpu1": 0.1,
+              "cpu2": 0.12,
+              "cpu3": 0.16,
+              "cpu4": 0.12,
+              "cpu5": 0.13,
+              "cpu6": 0.14,
+              "cpu7": 0.18
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-lexical",
+          "queries": 100,
+          "open_seconds": 0.288411151,
+          "first_query_ms": 0.823394,
+          "cold_start_seconds": 0.315075659,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 38994134,
+              "p50_ns": 360549,
+              "p90_ns": 594184,
+              "p99_ns": 766070,
+              "max_ns": 916434
+            },
+            {
+              "queries": 100,
+              "total_ns": 39579490,
+              "p50_ns": 363236,
+              "p90_ns": 525441,
+              "p99_ns": 871180,
+              "max_ns": 991064
+            },
+            {
+              "queries": 100,
+              "total_ns": 38022351,
+              "p50_ns": 356329,
+              "p90_ns": 492323,
+              "p99_ns": 753168,
+              "max_ns": 955669
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 127950848,
+          "wall_seconds": 0.4846178260004308,
+          "load": {
+            "window_s": 0.4848100950002845,
+            "child_cpu_s": 1.18621,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.6133845047096744,
+            "foreign_machine_pct_of_one_core": 4.907076037677395,
+            "core_busy_s": {
+              "cpu0": 0.23,
+              "cpu1": 0.19,
+              "cpu2": 0.13,
+              "cpu3": 0.11,
+              "cpu4": 0.15,
+              "cpu5": 0.12,
+              "cpu6": 0.15,
+              "cpu7": 0.13
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-lexical",
+          "queries": 100,
+          "open_seconds": 0.289125752,
+          "first_query_ms": 0.784218,
+          "cold_start_seconds": 0.312300812,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 39734493,
+              "p50_ns": 365184,
+              "p90_ns": 596203,
+              "p99_ns": 930359,
+              "max_ns": 975612
+            },
+            {
+              "queries": 100,
+              "total_ns": 34166333,
+              "p50_ns": 328025,
+              "p90_ns": 449048,
+              "p99_ns": 701678,
+              "max_ns": 736550
+            },
+            {
+              "queries": 100,
+              "total_ns": 33771599,
+              "p50_ns": 317829,
+              "p90_ns": 461733,
+              "p99_ns": 653846,
+              "max_ns": 688483
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 127725568,
+          "wall_seconds": 0.47054096899955766,
+          "load": {
+            "window_s": 0.4707459259998359,
+            "child_cpu_s": 1.17522,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.657998259553941,
+            "foreign_machine_pct_of_one_core": 5.263986076431528,
+            "core_busy_s": {
+              "cpu0": 0.15,
+              "cpu1": 0.2,
+              "cpu2": 0.11,
+              "cpu3": 0.13,
+              "cpu4": 0.17,
+              "cpu5": 0.17,
+              "cpu6": 0.17,
+              "cpu7": 0.12
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-lexical",
+          "queries": 100,
+          "open_seconds": 0.297852585,
+          "first_query_ms": 0.838542,
+          "cold_start_seconds": 0.322345613,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 38412736,
+              "p50_ns": 360876,
+              "p90_ns": 570431,
+              "p99_ns": 700421,
+              "max_ns": 791737
+            },
+            {
+              "queries": 100,
+              "total_ns": 35110220,
+              "p50_ns": 337207,
+              "p90_ns": 485646,
+              "p99_ns": 646343,
+              "max_ns": 660524
+            },
+            {
+              "queries": 100,
+              "total_ns": 31563579,
+              "p50_ns": 299116,
+              "p90_ns": 428081,
+              "p99_ns": 651955,
+              "max_ns": 677854
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 128122880,
+          "wall_seconds": 0.4802122760002021,
+          "load": {
+            "window_s": 0.4803974410006049,
+            "child_cpu_s": 1.208557,
+            "loadavg_before": [
+              "1.00",
+              "1.02",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.02",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.29774825549043316,
+            "foreign_machine_pct_of_one_core": 2.3819860439234652,
+            "core_busy_s": {
+              "cpu0": 0.17,
+              "cpu1": 0.11,
+              "cpu2": 0.17,
+              "cpu3": 0.16,
+              "cpu4": 0.12,
+              "cpu5": 0.12,
+              "cpu6": 0.2,
+              "cpu7": 0.2
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-lexical",
+          "queries": 100,
+          "open_seconds": 0.294935463,
+          "first_query_ms": 0.826029,
+          "cold_start_seconds": 0.318006647,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 35593777,
+              "p50_ns": 324265,
+              "p90_ns": 525210,
+              "p99_ns": 726906,
+              "max_ns": 778561
+            },
+            {
+              "queries": 100,
+              "total_ns": 35847223,
+              "p50_ns": 336100,
+              "p90_ns": 512687,
+              "p99_ns": 661434,
+              "max_ns": 704772
+            },
+            {
+              "queries": 100,
+              "total_ns": 34662077,
+              "p50_ns": 335720,
+              "p90_ns": 453327,
+              "p99_ns": 664573,
+              "max_ns": 675070
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 126029824,
+          "wall_seconds": 0.47142750099919795,
+          "load": {
+            "window_s": 0.47162192599989794,
+            "child_cpu_s": 1.187884,
+            "loadavg_before": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "loadavg_after": [
+              "1.08",
+              "1.04",
+              "1.01"
+            ],
+            "foreign_machine_pct_of_capacity": 0.05608305836061958,
+            "foreign_machine_pct_of_one_core": 0.44866446688495665,
+            "core_busy_s": {
+              "cpu0": 0.15,
+              "cpu1": 0.18,
+              "cpu2": 0.15,
+              "cpu3": 0.14,
+              "cpu4": 0.13,
+              "cpu5": 0.24,
+              "cpu6": 0.11,
+              "cpu7": 0.09
+            },
+            "steal_s": 0.0
+          }
+        },
+        {
+          "system": "warm-lexical",
+          "queries": 100,
+          "open_seconds": 0.285771728,
+          "first_query_ms": 0.809589,
+          "cold_start_seconds": 0.314656616,
+          "passes": [
+            {
+              "queries": 100,
+              "total_ns": 34509231,
+              "p50_ns": 314520,
+              "p90_ns": 530308,
+              "p99_ns": 669394,
+              "max_ns": 704097
+            },
+            {
+              "queries": 100,
+              "total_ns": 34482911,
+              "p50_ns": 323892,
+              "p90_ns": 453178,
+              "p99_ns": 651229,
+              "max_ns": 666618
+            },
+            {
+              "queries": 100,
+              "total_ns": 32800878,
+              "p50_ns": 315496,
+              "p90_ns": 442551,
+              "p99_ns": 625203,
+              "max_ns": 685324
+            }
+          ],
+          "stable": true,
+          "peak_rss_bytes": 125390848,
+          "wall_seconds": 0.46485892399959994,
+          "load": {
+            "window_s": 0.46505287699983455,
+            "child_cpu_s": 1.171182,
+            "loadavg_before": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "loadavg_after": [
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            "foreign_machine_pct_of_capacity": 0.5058026982167959,
+            "foreign_machine_pct_of_one_core": 4.046421585734367,
+            "core_busy_s": {
+              "cpu0": 0.2,
+              "cpu1": 0.16,
+              "cpu2": 0.1,
+              "cpu3": 0.15,
+              "cpu4": 0.12,
+              "cpu5": 0.09,
+              "cpu6": 0.16,
+              "cpu7": 0.16
+            },
+            "steal_s": 0.0
+          }
+        }
+      ],
+      "quality": {
+        "queries": 100,
+        "ndcg@10": 0.4561419499447157,
+        "recall@10": 0.5701666666666667,
+        "per_query_ndcg@10": {
+          "94f70d80": 1.0,
+          "dccbc061": 0.63093,
+          "c8c3f81d": 0.5,
+          "8ebdbe50": 1.0,
+          "6b168ec8": 0.0,
+          "75499fd8": 0.5,
+          "0862e8bf": 1.0,
+          "d52b4f67": 0.0,
+          "15745da0": 0.289065,
+          "e01b8e2f": 0.0,
+          "19b5f2b3": 0.0,
+          "4100d0a0": 0.333333,
+          "f4f1d8a4": 0.63093,
+          "0862e8bf_abs": 0.0,
+          "6d550036": 0.0,
+          "gpt4_a56e767c": 0.0,
+          "6cb6f249": 0.306574,
+          "46a3abf7": 0.431734,
+          "28dc39ac": 0.0,
+          "gpt4_2f8be40d": 0.38268,
+          "7024f17c": 0.0,
+          "gpt4_5501fe77": 0.530721,
+          "b3c15d39": 1.0,
+          "gpt4_31ff4165": 0.0,
+          "eeda8a6d": 0.0,
+          "gpt4_731e37d7": 0.39038,
+          "edced276": 0.177239,
+          "2b8f3739": 0.0,
+          "c2ac3c61": 0.0,
+          "80ec1f4f_abs": 0.141267,
+          "edced276_abs": 0.0,
+          "75832dbd": 0.0,
+          "32260d93": 0.0,
+          "38146c39": 0.0,
+          "1da05512": 0.356207,
+          "b6025781": 0.0,
+          "0a34ad58": 0.289065,
+          "d905b33f": 0.0,
+          "7405e8b1": 0.919721,
+          "60036106": 0.613147,
+          "5025383b": 0.0,
+          "3fdac837": 0.0,
+          "77eafa52": 0.877215,
+          "0100672e": 0.790386,
+          "0ea62687": 0.468451,
+          "55241a1f": 1.0,
+          "e5ba910e_abs": 0.613147,
+          "0bc8ad92": 0.0,
+          "9a707b81": 0.0,
+          "gpt4_7a0daae1": 0.919721,
+          "gpt4_61e13b3c": 0.790386,
+          "gpt4_e061b84f": 0.0,
+          "gpt4_8e165409": 0.790386,
+          "gpt4_98f46fc6": 0.455605,
+          "eac54adc": 0.306574,
+          "gpt4_a2d1d1f6": 1.0,
+          "2ebe6c92": 0.0,
+          "gpt4_59149c78": 0.0,
+          "gpt4_468eb064": 0.0,
+          "9a707b82": 0.0,
+          "eac54add": 0.0,
+          "0bc8ad93": 0.181542,
+          "gpt4_8279ba03": 0.0,
+          "08f4fc43": 0.448644,
+          "gpt4_5dcc0aab": 0.610838,
+          "gpt4_4edbafa2": 0.613147,
+          "e4e14d04": 0.831555,
+          "c9f37c46": 0.624051,
+          "gpt4_8c8961ae": 0.501266,
+          "993da5e2": 0.0,
+          "gpt4_d31cdae3": 0.613147,
+          "gpt4_88806d6e": 0.264068,
+          "gpt4_70e84552_abs": 0.877215,
+          "6aeb4375": 0.850345,
+          "d7c942c3": 0.850345,
+          "184da446": 0.919721,
+          "41698283": 0.204382,
+          "72e3ee87": 1.0,
+          "6a27ffc2": 1.0,
+          "2133c1b5": 0.580279,
+          "18bc8abd": 0.613147,
+          "ed4ddc30": 1.0,
+          "8fb83627": 1.0,
+          "affe2881": 0.613147,
+          "06db6396": 0.386853,
+          "3ba21379": 0.0,
+          "9bbe84a2": 1.0,
+          "c6853660": 0.306574,
+          "2698e78f_abs": 0.0,
+          "89527b6b": 1.0,
+          "7e00a6cb": 1.0,
+          "0e5e2d1a": 1.0,
+          "8464fc84": 1.0,
+          "e8a79c70": 0.289065,
+          "d596882b": 1.0,
+          "e3fc4d6e": 1.0,
+          "352ab8bd": 1.0,
+          "4388e9dd": 1.0,
+          "b759caee": 1.0,
+          "e48988bc": 1.0
+        }
+      },
+      "build_runs": [
+        {
+          "build_seconds": 2.812867694,
+          "ingest_s": 2.809746332,
+          "close_s": 0.0031213619999999054,
+          "wall_seconds": 2.991996320999988,
+          "peak_rss_bytes": 850944000,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 2.783292785,
+          "ingest_s": 2.780268218,
+          "close_s": 0.0030245670000002,
+          "wall_seconds": 2.9604687940000076,
+          "peak_rss_bytes": 791506944,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.14519631,
+          "ingest_s": 3.142111322,
+          "close_s": 0.003084988000000344,
+          "wall_seconds": 3.3262643690000004,
+          "peak_rss_bytes": 788103168,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.023811384,
+          "ingest_s": 3.020802068,
+          "close_s": 0.003009315999999984,
+          "wall_seconds": 3.2082827120000275,
+          "peak_rss_bytes": 768598016,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.05837859,
+          "ingest_s": 3.055143956,
+          "close_s": 0.00323463399999957,
+          "wall_seconds": 3.2426799219999793,
+          "peak_rss_bytes": 793141248,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.067914802,
+          "ingest_s": 3.064905901,
+          "close_s": 0.003008901000000286,
+          "wall_seconds": 3.2561621140000625,
+          "peak_rss_bytes": 770514944,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.161283911,
+          "ingest_s": 3.158090173,
+          "close_s": 0.0031937379999997795,
+          "wall_seconds": 3.3521918609999375,
+          "peak_rss_bytes": 769466368,
+          "index_bytes": 11727640
+        },
+        {
+          "build_seconds": 3.814496947,
+          "ingest_s": 3.811056711,
+          "close_s": 0.0034402359999998744,
+          "wall_seconds": 4.028089788999978,
+          "peak_rss_bytes": 792924160,
+          "index_bytes": 11727640
+        }
+      ]
+    }
+  },
+  "unsupported": {
+    "vectra": {
+      "keyword": "Vectra 0.15.0 has no keyword-only query: `queryItems(vector, query, topK, filter, isBm25)` always runs the vector scan first and `isBm25` only appends BM25 hits (from `wink-bm25-text-search`) after the semantic list; there is no fusion."
+    }
+  },
+  "not_run": {}
+}
