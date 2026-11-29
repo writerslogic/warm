@@ -244,8 +244,7 @@ impl ServingImage {
         {
             return None;
         }
-        let section = self.section(Section::Skips);
-        let offset = (skips.as_ptr() as usize).checked_sub(section.as_ptr() as usize)?;
+        let offset = self.skip_offset(skips)?;
         let found = self
             .champions
             .lists

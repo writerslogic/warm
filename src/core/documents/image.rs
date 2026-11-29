@@ -2265,6 +2265,18 @@ impl ServingImage {
         self.rank_table_for(list.skips(), bm25, average)
     }
 
+    /// The offset of the skip table `skips` in the skips section, which names its list: `None`
+    /// for an empty table. A list without a table (fewer postings than a table needs) borrows
+    /// an empty slice that starts where the next list's table does, so its offset would name
+    /// that neighbour.
+    pub(super) fn skip_offset(&self, skips: &[u8]) -> Option<usize> {
+        if skips.is_empty() {
+            return None;
+        }
+        let section = self.section(Section::Skips);
+        (skips.as_ptr() as usize).checked_sub(section.as_ptr() as usize)
+    }
+
     /// [`Self::rank_table`] of the list whose skip table is `skips`.
     pub(super) fn rank_table_for(
         &self,
@@ -2279,9 +2291,7 @@ impl ServingImage {
         if ranks.average != average {
             return None;
         }
-        let section = self.section(Section::Skips);
-        let offset = (skips.as_ptr() as usize).checked_sub(section.as_ptr() as usize)?;
-        ranks.tables.get(&offset)
+        ranks.tables.get(&self.skip_offset(skips)?)
     }
 
     /// The postings and, on extended checkpoints, the skip-table view of the same list.
@@ -2327,8 +2337,7 @@ impl ServingImage {
     }
 
     pub(super) fn union_window_bounds(&self, skips: &[u8]) -> Option<&WindowBounds> {
-        let section = self.section(Section::Skips);
-        let offset = (skips.as_ptr() as usize).checked_sub(section.as_ptr() as usize)?;
+        let offset = self.skip_offset(skips)?;
         let index = self
             .union_windows
             .binary_search_by_key(&offset, |(offset, _)| *offset)

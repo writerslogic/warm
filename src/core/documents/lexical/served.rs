@@ -4134,6 +4134,67 @@ mod tests {
         }
     }
 
+    /// A list without a skip table has an empty skip slice that starts where the next list's
+    /// table does; it must not be served that list's champions or rank table.
+    #[test]
+    fn lists_without_skip_tables_do_not_borrow_their_neighbours_champions() {
+        let hash = |x: u32| {
+            x.wrapping_mul(2654435761)
+                .rotate_left(7)
+                .wrapping_mul(40503)
+        };
+        let docs: Vec<Vec<u8>> = (0..40_000u32)
+            .map(|i| {
+                let len = 2 + hash(i) % 40;
+                let mut words: Vec<u8> = (0..len)
+                    .map(|j| {
+                        let h = hash(i * 97 + j);
+                        20 + ((h >> 8) % 8).min((h >> 20) % 8) as u8
+                    })
+                    .collect();
+                // Rare words, one or two chunks each; "w19" sorts just before the long "w20".
+                if i % 500 == 7 {
+                    words.push(10 + (i / 500 % 10) as u8);
+                }
+                words
+            })
+            .collect();
+        let live = corpus(&docs, true);
+        let image = image_of(&live).with_derived_tables().unwrap();
+        let average = (image.word_count() as f64 / image.chunk_count() as f64).max(1.0);
+        for text in [
+            "w10",
+            "w19",
+            "+w19 -w27",
+            "+w15 -w20",
+            "+w10 -w23",
+            "w19 w10",
+        ] {
+            let query = LexicalQuery::parse(text).unwrap();
+            for k in [1usize, 10, 100] {
+                let options = LexicalOptions {
+                    k,
+                    ..Default::default()
+                };
+                assert!(assert_same(&image, &live, &query, &options), "{text}");
+            }
+        }
+        let mut collisions = Vec::new();
+        for word in 10..20u32 {
+            let Some(rare) = image.list(0, &format!("w{word}")) else {
+                continue;
+            };
+            assert!(rare.skips.is_empty());
+            if image.champions(rare.skips, average).is_some() {
+                collisions.push(word);
+            }
+        }
+        assert!(
+            collisions.is_empty(),
+            "rare lists served champions: {collisions:?}"
+        );
+    }
+
     /// Phrases repeating a word (the rarest one, another one, or only one word), and
     /// conjunctions over lists read through their frequency tables, frequencies of fifteen and
     /// more included: the exhaustive scorer's result to the bit.
