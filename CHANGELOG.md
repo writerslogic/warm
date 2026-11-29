@@ -5,6 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
+## [0.7.7] - 2026-11-29
+
+### Fixed
+- Never serve a list without a skip table the champions of its neighbour (#588)
+- Define the mem0 update sentinel where it is used (#590)
+- Seed the store before the read-only MCP e2e test (#577)
+- Resolve code quality findings (#572)
+
+### Bench
+- Refresh the GloVe-100 and SIFT-1M heavy ANN rows on Ice Lake at WARM 0.7.5 (#589)
+- Refresh the standard text rows on Ice Lake 16g and Neoverse N1 at WARM 0.7.6 (#587)
+- Generate the README benchmark headline from the comparison cells and fail the table check when it drifts (#576)
 ## [0.7.6] - 2026-11-29
 
 ### Fixed
