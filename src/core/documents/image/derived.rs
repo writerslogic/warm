@@ -15,7 +15,10 @@
 //!
 //! Format 2 follows the tables with padding to eight bytes, a count of blocks and that many
 //! `(kind, offset, len)` words, then the blocks, which end the section (kind 3: champion
-//! postings, see `champions`). A reader skips kinds it does not know.
+//! postings, see `champions`; kind 4: the per-slot norms and pre-weighted lists of a checkpoint
+//! the unpruned ranker serves, see `weighted`). A reader skips kinds it does not know, and a
+//! reader that knows neither format (or whose constants differ) computes every table, so an
+//! unknown layout is never refused.
 //!
 //! The section is read in place: the direct frequency tables are views of the mapped file, not
 //! copies. Which lists get one is fixed by [`select_tabled`]: the longest lists meeting the
@@ -45,6 +48,8 @@ use super::super::impact::{
     DENSE_MIN_POSTINGS, DENSE_SHARE, DENSE_TABLES, NORM_CACHE, WINDOW,
 };
 use super::super::lists::{RankTable, RUN_BLOCKS};
+use super::super::search::{serves_unpruned, weigh_list};
+use super::weighted::{self, Weighted, POSTING_BYTES};
 use super::{
     word, Backing, ListSpan, Postings, Ranks, Section, ServingImage, CRC_START, FEATURE_DERIVED,
     HEADER_LEN, H_FEATURES, H_SECTIONS,
@@ -67,6 +72,16 @@ fn dense_enabled() -> bool {
     std::env::var_os(DENSE_ENV).is_none_or(|value| value != "0")
 }
 
+/// Environment switch: `0` opens without the per-slot norms and pre-weighted lists.
+const SMALL_ENV: &str = "WARM_SMALL_TABLES";
+
+fn small_enabled() -> bool {
+    std::env::var_os(SMALL_ENV).is_none_or(|value| value != "0")
+}
+
+/// The per-slot norms and pre-weighted lists of a checkpoint.
+type Small = (Vec<f64>, Vec<(usize, Weighted)>);
+
 /// Every table, in memory.
 pub(super) struct Parts {
     ranks: Ranks,
@@ -78,6 +93,10 @@ pub(super) struct Parts {
     /// By postings offset in the postings section.
     dense: Vec<(usize, Dense)>,
     champions: super::champions::ChampionIndex,
+    /// Length normalization of every slot; empty for a checkpoint the pruned ranker serves.
+    slot_norms: Vec<f64>,
+    /// Pre-weighted lists by postings offset, ascending.
+    weighted: Vec<(usize, Weighted)>,
 }
 
 /// The direct-table budget rule (see [`select_tabled`]) as one header word.
@@ -132,6 +151,7 @@ impl ServingImage {
         let norms = (0..NORM_CACHE)
             .map(|words| super::super::Bm25::DEFAULT.norm(words as f64, ranks.average))
             .collect();
+        let (slot_norms, weighted) = self.compute_small();
         Parts {
             ranks,
             windows,
@@ -140,17 +160,213 @@ impl ServingImage {
             norms,
             dense,
             champions: Default::default(),
+            slot_norms,
+            weighted,
         }
+    }
+
+    /// The per-slot norms and pre-weighted lists, none for a checkpoint the pruned ranker serves.
+    fn compute_small(&self) -> Small {
+        if !serves_unpruned(self.slots) {
+            return (Vec::new(), Vec::new());
+        }
+        let bm25 = super::super::Bm25::DEFAULT;
+        let average = self.norm_average();
+        let norms: Vec<f64> = (0..self.slots)
+            .map(|slot| bm25.norm(f64::from(self.slot(slot).0), average))
+            .collect();
+        let by_offset: HashMap<usize, &ListSpan> = self
+            .weighable
+            .iter()
+            .map(|span| (span.posting, span))
+            .collect();
+        let mut chosen = self.chosen_weighted();
+        chosen.sort_unstable();
+        let weighted = chosen
+            .into_iter()
+            .map(|offset| {
+                let span = by_offset[&offset];
+                let idf = super::super::Bm25::idf(self.chunks as f64, span.entry.count as f64);
+                let (slots, weights) = weigh_list(&self.span_postings(span), idf, &norms);
+                (offset, Weighted::computed(&slots, &weights))
+            })
+            .collect();
+        (norms, weighted)
+    }
+
+    /// The postings offsets of the pre-weighted lists, a function of the index alone.
+    fn chosen_weighted(&self) -> Vec<usize> {
+        weighted::select(
+            self.weighable
+                .iter()
+                .map(|span| (span.entry.count as usize, span.posting))
+                .collect(),
+            self.index_bytes(),
+        )
+        .into_iter()
+        .map(|(_, offset)| offset)
+        .collect()
+    }
+
+    /// The checkpoint's bytes without its derived section.
+    fn index_bytes(&self) -> usize {
+        let derived_len = if self.derived {
+            self.section(Section::Derived).len()
+        } else {
+            0
+        };
+        self.bytes.len() - derived_len
+    }
+
+    /// The block of kind [`weighted::KIND`], or `None` when there is nothing to store. Layout,
+    /// little endian: the selection rule, the norm count `S` and the list count `L` (`u64`
+    /// each), `S` norms (`f64`), then per list (ascending postings offsets) its postings offset
+    /// and inverse document frequency bits (`u64` each), its slots (`u32`) and its weights
+    /// (`f64`). The block is read bytewise and needs no alignment.
+    fn small_block(
+        slot_norms: &[f64],
+        lists: &[(usize, Weighted)],
+        chunks: usize,
+    ) -> Option<Vec<u8>> {
+        if slot_norms.is_empty() && lists.is_empty() {
+            return None;
+        }
+        let mut out = Vec::new();
+        let put = |out: &mut Vec<u8>, value: u64| out.extend_from_slice(&value.to_le_bytes());
+        put(&mut out, weighted::rule());
+        put(&mut out, slot_norms.len() as u64);
+        put(&mut out, lists.len() as u64);
+        for norm in slot_norms {
+            out.extend_from_slice(&norm.to_le_bytes());
+        }
+        let n = chunks as f64;
+        for (offset, list) in lists {
+            put(&mut out, *offset as u64);
+            put(
+                &mut out,
+                super::super::Bm25::idf(n, list.count() as f64).to_bits(),
+            );
+            out.extend_from_slice(list.bytes(&[]));
+        }
+        Some(out)
+    }
+
+    /// Reads a block of kind [`weighted::KIND`] at `block_at` in the section. Everything a
+    /// query indexes with is checked against the checkpoint; the weights are trusted as far as
+    /// the postings are, like the other bounds. Returns `None` when the writer's selection rule
+    /// or inverse document frequencies differ from this build's (a different `ln`), so the
+    /// caller computes them.
+    fn parse_small(&self, block: &[u8], block_at: usize, average: f64) -> Result<Option<Small>> {
+        let mut reader = Reader(block);
+        if reader.u64()? != weighted::rule() {
+            return Ok(None);
+        }
+        let norm_count = usize::try_from(reader.u64()?)?;
+        let weighted_count = usize::try_from(reader.u64()?)?;
+        let expected = serves_unpruned(self.slots);
+        ensure!(
+            norm_count == if expected { self.slots } else { 0 },
+            "derived slot norms do not cover the checkpoint"
+        );
+        let slot_norms = reader.f64s(norm_count)?;
+        let bm25 = super::super::Bm25::DEFAULT;
+        for (slot, norm) in slot_norms.iter().enumerate() {
+            ensure!(
+                norm.to_bits() == bm25.norm(f64::from(self.slot(slot).0), average).to_bits(),
+                "derived slot norms do not match the checkpoint at slot {slot}"
+            );
+        }
+        let counts: HashMap<usize, usize> = self
+            .weighable
+            .iter()
+            .map(|span| (span.posting, span.entry.count as usize))
+            .collect();
+        let wanted: HashSet<usize> = if expected {
+            self.chosen_weighted().into_iter().collect()
+        } else {
+            HashSet::new()
+        };
+        ensure!(
+            weighted_count == wanted.len(),
+            "derived weighted lists are not the checkpoint's longest lists"
+        );
+        let n = self.chunks as f64;
+        let mut weighted = Vec::with_capacity(weighted_count);
+        let mut previous = None;
+        for _ in 0..weighted_count {
+            let offset = usize::try_from(reader.u64()?)?;
+            ensure!(
+                wanted.contains(&offset) && previous.is_none_or(|last| last < offset),
+                "derived weighted list addresses a list that is not weighted"
+            );
+            previous = Some(offset);
+            let count = counts[&offset];
+            if reader.u64()? != super::super::Bm25::idf(n, count as f64).to_bits() {
+                return Ok(None);
+            }
+            let start = block_at + (block.len() - reader.0.len());
+            let body = reader.take(
+                count
+                    .checked_mul(POSTING_BYTES)
+                    .context("derived tables size")?,
+            )?;
+            let (slots, weights) = body.split_at(4 * count);
+            ensure!(
+                slots
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .all(|slot| (u32::from_le_bytes(*slot) as usize) < self.slots)
+                    && weights
+                        .as_chunks::<8>()
+                        .0
+                        .iter()
+                        .all(|weight| f64::from_le_bytes(*weight).is_finite()),
+                "derived weighted list does not fit the slot count"
+            );
+            weighted.push((
+                offset,
+                Weighted::stored(start..start + count * POSTING_BYTES, count),
+            ));
+        }
+        ensure!(
+            reader.0.is_empty(),
+            "derived weighted block has trailing bytes"
+        );
+        Ok(Some((slot_norms, weighted)))
+    }
+
+    /// The section as 0.7.5 wrote it: format 1, the tables without a block directory.
+    #[cfg(test)]
+    pub(in super::super) fn derived_section_v1(&self) -> Vec<u8> {
+        self.derived_section_as(FORMAT_TABLES_ONLY, &[])
+    }
+
+    /// The section with a header of `format` and `extra` blocks after this build's, for tests
+    /// of how a reader treats layouts and kinds it does not know.
+    #[cfg(test)]
+    pub(in super::super) fn derived_section_with(
+        &self,
+        format: u64,
+        extra: &[(u64, Vec<u8>)],
+    ) -> Vec<u8> {
+        self.derived_section_as(format, extra)
     }
 
     /// The bytes of the section holding every table of this checkpoint.
     pub(in super::super) fn derived_section(&self) -> Vec<u8> {
+        self.derived_section_as(FORMAT, &[])
+    }
+
+    /// [`Self::derived_section`] under the header word `format`: format 1 ends after the
+    /// tables, any other format carries the block directory, this build's blocks then `extra`.
+    fn derived_section_as(&self, format: u64, extra: &[(u64, Vec<u8>)]) -> Vec<u8> {
         let parts = self.compute_parts();
         let mut out = Vec::new();
         let put = |out: &mut Vec<u8>, value: u64| out.extend_from_slice(&value.to_le_bytes());
         let bm25 = super::super::Bm25::DEFAULT;
         for value in [
-            FORMAT,
+            format,
             parts.ranks.average.to_bits(),
             bm25.k1.to_bits(),
             bm25.b.to_bits(),
@@ -196,10 +412,17 @@ impl ServingImage {
             put(&mut out, *offset as u64);
             out.extend_from_slice(table.nibble_bytes());
         }
+        if format == FORMAT_TABLES_ONLY {
+            return out;
+        }
         let mut blocks = Vec::new();
         if let Some(block) = self.champion_block() {
             blocks.push((super::champions::KIND, block));
         }
+        if let Some(block) = Self::small_block(&parts.slot_norms, &parts.weighted, self.chunks) {
+            blocks.push((weighted::KIND, block));
+        }
+        blocks.extend(extra.iter().cloned());
         while out.len() % 8 != 0 {
             out.push(0);
         }
@@ -362,13 +585,18 @@ impl ServingImage {
                 dense.push((offset, unsafe { Dense::mapped(nibbles) }));
             }
         }
-        let champions = if format == FORMAT_TABLES_ONLY {
+        let (champions, small) = if format == FORMAT_TABLES_ONLY {
             ensure!(reader.0.is_empty(), "derived tables have trailing bytes");
-            Default::default()
+            (Default::default(), None)
         } else {
-            self.stored_blocks(bytes, &mut reader)?
+            self.stored_blocks(bytes, &mut reader, average)?
         };
+        // A section without the block (0.7.5's layout, or a writer that did not store it) or
+        // with another rule: the norms and weights are a function of the index.
+        let (slot_norms, weighted) = small.unwrap_or_else(|| self.compute_small());
         Ok(Some(Parts {
+            slot_norms,
+            weighted,
             ranks: Ranks { average, tables },
             windows: windows.into_boxed_slice(),
             word_counts,
@@ -385,7 +613,8 @@ impl ServingImage {
         &self,
         bytes: &[u8],
         reader: &mut Reader<'_>,
-    ) -> Result<super::champions::ChampionIndex> {
+        average: f64,
+    ) -> Result<(super::champions::ChampionIndex, Option<Small>)> {
         let pad = (8 - (bytes.len() - reader.0.len()) % 8) % 8;
         ensure!(
             reader.take(pad)?.iter().all(|&byte| byte == 0),
@@ -402,6 +631,7 @@ impl ServingImage {
         }
         let mut at = bytes.len() - reader.0.len();
         let mut champions = Default::default();
+        let mut small = None;
         let mut seen = HashSet::new();
         for (kind, offset, len) in entries {
             ensure!(
@@ -412,26 +642,23 @@ impl ServingImage {
             at = offset.checked_add(len).context("derived tables size")?;
             if kind == super::champions::KIND {
                 champions = self.parse_champions(block, offset)?;
+            } else if kind == weighted::KIND {
+                small = self.parse_small(block, offset, average)?;
             }
         }
         ensure!(reader.0.is_empty(), "derived tables have trailing bytes");
-        Ok(champions)
+        Ok((champions, small))
     }
 
     /// The postings offsets of the lists that get direct tables, a function of the index alone.
     fn chosen_tabled(&self) -> Vec<usize> {
-        let derived_len = if self.derived {
-            self.section(Section::Derived).len()
-        } else {
-            0
-        };
         select_tabled(
             self.tabled
                 .iter()
                 .map(|span| (span.entry.count as usize, span.posting))
                 .collect(),
             self.slots,
-            self.bytes.len() - derived_len,
+            self.index_bytes(),
         )
         .into_iter()
         .map(|(_, offset)| offset)
@@ -445,7 +672,13 @@ impl ServingImage {
     }
 
     /// [`Self::with_derived_tables`] with the direct frequency tables on or off.
-    pub(crate) fn with_derived_tables_using(mut self, dense: bool) -> Result<Self> {
+    pub(crate) fn with_derived_tables_using(self, dense: bool) -> Result<Self> {
+        self.with_derived_tables_options(dense, small_enabled())
+    }
+
+    /// [`Self::with_derived_tables`] with the direct frequency tables and the small-store
+    /// tables (per-slot norms, pre-weighted lists) each on or off.
+    pub(crate) fn with_derived_tables_options(mut self, dense: bool, small: bool) -> Result<Self> {
         let stored = match self.derived_bytes() {
             Some(bytes) => self.stored_parts(bytes, dense)?,
             None => None,
@@ -460,6 +693,10 @@ impl ServingImage {
                 parts
             }
         };
+        if !small {
+            parts.slot_norms.clear();
+            parts.weighted.clear();
+        }
         let offset = self.section(Section::Postings).as_ptr() as usize;
         self.dense = DenseTables::new(
             std::mem::take(&mut parts.dense)
@@ -471,6 +708,12 @@ impl ServingImage {
             self.champions = parts.champions;
         }
         self.norms = parts.norms;
+        self.slot_norms = parts.slot_norms;
+        self.weighted = parts
+            .weighted
+            .into_iter()
+            .map(|(at, list)| (offset + at, list))
+            .collect();
         let _ = self.ranks.set(parts.ranks);
         let _ = self.word_counts.set(parts.word_counts);
         let _ = self.word_classes.set(parts.word_classes);
@@ -547,8 +790,16 @@ pub(super) fn attached_header(base: &[u8], at: u64, len: u64) -> Vec<u8> {
 
 /// `bytes`, a version 4 checkpoint without derived tables, with them.
 pub(super) fn attach(bytes: Vec<u8>) -> Result<Vec<u8>> {
+    attach_section(bytes, ServingImage::derived_section)
+}
+
+/// [`attach`] with the section `section` makes of the checkpoint.
+pub(super) fn attach_section(
+    bytes: Vec<u8>,
+    section: impl FnOnce(&ServingImage) -> Vec<u8>,
+) -> Result<Vec<u8>> {
     let image = ServingImage::new(Backing::Owned(bytes))?;
-    let section = image.derived_section();
+    let section = section(&image);
     let Backing::Owned(mut out) = image.bytes else {
         unreachable!("the checkpoint was opened owned");
     };
