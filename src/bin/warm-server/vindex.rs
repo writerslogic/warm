@@ -182,6 +182,11 @@ struct Manifest {
     dim: u64,
     #[serde(default)]
     rows_crc: Option<u32>,
+    /// A snapshot of rows without a graph: the collection was under `graph_min_rows` when
+    /// maintenance reclaimed its replaced vectors. A reader without the field looks for the
+    /// graph file, finds none and answers from the rows, as for a torn graph.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    flat: bool,
 }
 
 /// The snapshot: the vertex graph over `n` rows and the mapped rows file.
@@ -824,6 +829,14 @@ impl VectorIndex {
     /// `graph_min_rows` of them and something changed since the current one: always with
     /// `force`, otherwise after `REBUILD_AFTER_MUTATIONS` mutations. Another build in progress
     /// is left to finish.
+    ///
+    /// Under `graph_min_rows` live rows no graph is built (the exact scan answers), but the
+    /// slots of replaced and deleted vectors still hold their rows in memory and their frames
+    /// in the log, replayed at every open. Those are reclaimed by a snapshot of the live rows
+    /// without a graph once the dead slots are at least the live rows and at least
+    /// `REBUILD_AFTER_MUTATIONS` (so the retained rows stay within twice the live ones plus a
+    /// constant, and each rewrite is paid for by as many mutations as it copies rows), or when
+    /// forced and any slot is dead.
     pub fn maintain(&self, graph_min_rows: usize, force: bool) -> Result<()> {
         let Some(_build) = self.build.try_lock() else {
             return Ok(());
@@ -833,18 +846,30 @@ impl VectorIndex {
             .lock()
             .as_ref()
             .is_some_and(|m| m.rows_crc.is_some());
-        let (matrix, ids, tokens, covered, log_epoch) = {
+        let (matrix, ids, tokens, covered, log_epoch, flat) = {
             let log = self.log.lock();
             let state = self.state.read();
             if state.live < graph_min_rows.max(1) {
-                return Ok(());
+                let dead = state.ids.len() - state.live;
+                let reclaim = if force {
+                    dead > 0
+                } else {
+                    dead >= state.live.max(REBUILD_AFTER_MUTATIONS)
+                };
+                if !reclaim {
+                    return Ok(());
+                }
+            } else {
+                let has_graph =
+                    checksummed && state.base.as_ref().is_some_and(|b| b.graph.is_some());
+                if has_graph
+                    && (state.mutations == 0
+                        || (!force && state.mutations < REBUILD_AFTER_MUTATIONS))
+                {
+                    return Ok(());
+                }
             }
-            let has_graph = checksummed && state.base.as_ref().is_some_and(|b| b.graph.is_some());
-            if has_graph
-                && (state.mutations == 0 || (!force && state.mutations < REBUILD_AFTER_MUTATIONS))
-            {
-                return Ok(());
-            }
+            let flat = state.live < graph_min_rows.max(1);
             let mut matrix = Vec::new();
             matrix
                 .try_reserve_exact(state.live * self.dim)
@@ -861,7 +886,7 @@ impl VectorIndex {
                 ids.push(id.clone());
                 tokens.push(state.tokens[slot]);
             }
-            (matrix, ids, tokens, log.len, log.epoch)
+            (matrix, ids, tokens, log.len, log.epoch, flat)
         };
         let n = ids.len();
         let epoch = self.manifest.lock().as_ref().map_or(0, |m| m.epoch) + 1;
@@ -889,26 +914,12 @@ impl VectorIndex {
         let crc = crc32fast::hash(&ids_bytes);
         ids_bytes.extend_from_slice(&crc.to_le_bytes());
         write_atomic(&ids_path, &ids_bytes)?;
-        let build = GRAPH_BUILD.get().copied().unwrap_or_default();
-        let params = BuildParams {
-            degree: build.degree,
-            build_ef: build.build_ef,
-            profile: build.profile,
-            quantized_search: true,
-            ..BuildParams::default()
+        let graph = if flat {
+            drop(matrix);
+            None
+        } else {
+            Some(build_graph(matrix, self.dim, n, &graph_path)?)
         };
-        let built = Graph::build_owned(matrix, self.dim, &params)
-            .map_err(|e| anyhow::anyhow!("graph build: {e}"))?;
-        let id_bytes = if n < THREE_BYTE_IDS_BELOW { 3 } else { 4 };
-        let graph = VGraph::from_graph_with(&built, 4, 8, true, true, id_bytes, false)
-            .map_err(|e| anyhow::anyhow!("graph encode: {e}"))?;
-        drop(built);
-        ensure!(
-            graph.len() == n,
-            "graph has {} vertices for {n} rows",
-            graph.len()
-        );
-        graph.save(&graph_path)?;
         sync_dir(&self.dir)?;
         let manifest = Manifest {
             epoch,
@@ -917,6 +928,7 @@ impl VectorIndex {
             rows: n as u64,
             dim: self.dim as u64,
             rows_crc,
+            flat,
         };
         write_atomic(&self.dir.join("CURRENT"), &serde_json::to_vec(&manifest)?)?;
         sync_dir(&self.dir)?;
@@ -934,11 +946,7 @@ impl VectorIndex {
             .collect();
         fresh.ids = ids.into_iter().map(Some).collect();
         fresh.tokens = tokens;
-        fresh.base = Some(Base {
-            graph: Some(graph),
-            rows,
-            n,
-        });
+        fresh.base = Some(Base { graph, rows, n });
         {
             let mut log = self.log.lock();
             // Frames appended since the capture are the new delta; the rotated log keeps them.
@@ -971,6 +979,31 @@ impl VectorIndex {
         }
         Ok(())
     }
+}
+
+/// Builds, encodes and saves the graph over the `n` rows of `matrix`.
+fn build_graph(matrix: Vec<f32>, dim: usize, n: usize, path: &Path) -> Result<VGraph> {
+    let build = GRAPH_BUILD.get().copied().unwrap_or_default();
+    let params = BuildParams {
+        degree: build.degree,
+        build_ef: build.build_ef,
+        profile: build.profile,
+        quantized_search: true,
+        ..BuildParams::default()
+    };
+    let built = Graph::build_owned(matrix, dim, &params)
+        .map_err(|e| anyhow::anyhow!("graph build: {e}"))?;
+    let id_bytes = if n < THREE_BYTE_IDS_BELOW { 3 } else { 4 };
+    let graph = VGraph::from_graph_with(&built, 4, 8, true, true, id_bytes, false)
+        .map_err(|e| anyhow::anyhow!("graph encode: {e}"))?;
+    drop(built);
+    ensure!(
+        graph.len() == n,
+        "graph has {} vertices for {n} rows",
+        graph.len()
+    );
+    graph.save(path)?;
+    Ok(graph)
 }
 
 fn open_log(dir: &Path, dim: usize, epoch: u64) -> Result<(Log, Vec<u8>)> {
@@ -1078,6 +1111,7 @@ fn load_base(dir: &Path, m: &Manifest, dim: usize) -> Result<(Base, Vec<Arc<str>
     ensure!(at == body.len(), "ids file has trailing bytes");
     let graph_path = dir.join(format!("graph-{}.vertex", m.epoch));
     let graph = match VGraph::open_serving(&graph_path, Residency::Prefaulted) {
+        _ if m.flat => None,
         Ok(graph) if graph.len() == n && graph.dim() == dim => Some(graph),
         Ok(_) => {
             crate::log_event!(Warn, "vector_index_graph_unreadable", "path" => graph_path.display().to_string(), "detail" => "does not match the manifest");
@@ -1284,6 +1318,125 @@ mod tests {
             .into_iter()
             .map(|(id, _)| id.to_string())
             .collect()
+    }
+
+    /// Re-ingests `ids` with the vectors of `seed_base + i`, as a revision of each document.
+    fn revise(
+        index: &VectorIndex,
+        core: &WarmCore,
+        ids: std::ops::Range<usize>,
+        seed_base: usize,
+        dim: usize,
+    ) {
+        let staged: Vec<(String, u64, Vec<f32>)> = ids
+            .clone()
+            .map(|i| {
+                (
+                    format!("d{i}"),
+                    index.next_token(),
+                    normalize(&vector(seed_base + i, dim)).unwrap(),
+                )
+            })
+            .collect();
+        index.stage(&staged).unwrap();
+        let inputs = staged
+            .iter()
+            .zip(ids)
+            .map(|((id, token, _), i)| writerslogic_warm::DocumentInput {
+                id: id.clone(),
+                text: "_".into(),
+                source_uri: None,
+                version: Some(version_stamp(*token)),
+                metadata: None,
+                chunk_words: None,
+                overlap_words: None,
+                store_text: Some(false),
+                embeddings: Some(vec![vector(seed_base + i, dim)]),
+                title_weight: None,
+            })
+            .collect();
+        core.memorize_documents(inputs).unwrap();
+    }
+
+    fn retained_slots(index: &VectorIndex) -> usize {
+        index.state.read().ids.len()
+    }
+
+    fn log_len(vdir: &Path) -> u64 {
+        std::fs::metadata(vdir.join("rows.log")).unwrap().len()
+    }
+
+    /// A collection below `graph_min_rows` whose documents are revised many times: maintenance
+    /// reclaims the replaced vectors (slots, delta and log) without building a graph, at the
+    /// stated trigger (dead slots at least the live rows and at least
+    /// `REBUILD_AFTER_MUTATIONS`; any dead slot when forced), and a reopen replays nothing and
+    /// answers with the latest vectors.
+    #[test]
+    fn small_collection_revisions_are_reclaimed_below_the_graph_threshold() {
+        let (dim, live, min_rows) = (8, 20, 4096);
+        let dir = tempfile::tempdir().unwrap();
+        let vdir = dir.path().join("vindex");
+        let core = core(dir.path(), dim);
+        let index = VectorIndex::open(&vdir, dim, &core).unwrap();
+        ingest(&index, &core, 0, live, dim);
+        // 3 revisions: 60 dead slots, at least the 20 live rows but under 64.
+        for round in 1..=3 {
+            revise(&index, &core, 0..live, 1000 * round, dim);
+        }
+        assert_eq!(retained_slots(&index), 4 * live);
+        index.maintain(min_rows, false).unwrap();
+        assert_eq!(
+            retained_slots(&index),
+            4 * live,
+            "under 64 dead slots: kept"
+        );
+        // A fourth revision: 80 dead slots, past both bounds.
+        revise(&index, &core, 0..live, 4000, dim);
+        let before = log_len(&vdir);
+        index.maintain(min_rows, false).unwrap();
+        let status = index.status();
+        assert_eq!(retained_slots(&index), live, "replaced vectors reclaimed");
+        assert_eq!(
+            (status.rows, status.mutations, status.graph),
+            (live, 0, false)
+        );
+        assert_eq!(index.live(), live);
+        assert_eq!(log_len(&vdir), LOG_HEADER, "log rotated to its header");
+        assert!(before > LOG_HEADER + 4 * (live as u64) * (dim as u64) * 4);
+        assert!(!std::fs::read_dir(&vdir)
+            .unwrap()
+            .flatten()
+            .any(|e| e.path().extension().is_some_and(|x| x == "vertex")));
+        assert!(!index.covers(&core), "no graph below the threshold");
+        assert_eq!(top(&index, 4007, dim)[0], "d7");
+        // Forced: any dead slot is reclaimed.
+        revise(&index, &core, 0..1, 5000, dim);
+        assert_eq!(retained_slots(&index), live + 1);
+        index.maintain(min_rows, true).unwrap();
+        assert_eq!(retained_slots(&index), live);
+        // With nothing dead, a forced maintenance below the threshold writes nothing.
+        let files = std::fs::read_dir(&vdir).unwrap().count();
+        let epoch = index.manifest.lock().as_ref().unwrap().epoch;
+        index.maintain(min_rows, true).unwrap();
+        assert_eq!(index.manifest.lock().as_ref().unwrap().epoch, epoch);
+        assert_eq!(std::fs::read_dir(&vdir).unwrap().count(), files);
+        index.close().unwrap();
+        drop(index);
+        core.flush().unwrap();
+
+        let reopened = VectorIndex::open(&vdir, dim, &core).unwrap();
+        let status = reopened.status();
+        assert_eq!(
+            (status.rows, status.mutations, status.graph),
+            (live, 0, false)
+        );
+        assert_eq!(retained_slots(&reopened), live, "nothing replayed");
+        assert_eq!(top(&reopened, 5000, dim)[0], "d0");
+        assert_eq!(top(&reopened, 4013, dim)[0], "d13");
+        // Past the threshold the flat snapshot is the base of a graph build.
+        reopened.maintain(1, true).unwrap();
+        assert!(reopened.status().graph && reopened.covers(&core));
+        assert_eq!(top(&reopened, 4013, dim)[0], "d13");
     }
 
     #[test]
