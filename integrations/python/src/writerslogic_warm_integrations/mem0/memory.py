@@ -19,7 +19,7 @@ from writerslogic_warm_integrations.core import And, AsyncWarmBackend, Eq, Filte
 from writerslogic_warm_integrations.core.filters import all_of
 
 from . import _support as s
-from ._support import BUCKET_KEY, History, Settings
+from ._support import _UNSET, BUCKET_KEY, History, Settings
 
 
 def _scope_eq(filters: Mapping[str, Any]) -> Filter:
@@ -86,7 +86,7 @@ class _Base:
 
     def _updated_record(self, memory_id: str, existing: Record, text: Optional[str], metadata, expiration_date) -> Record:
         update_meta = dict(metadata) if metadata is not None else None
-        if expiration_date is not s._UNSET:
+        if expiration_date is not _UNSET:
             update_meta = update_meta or {}
             update_meta["expiration_date"] = s.normalize_expiration(expiration_date)
         meta = dict(existing.metadata)
@@ -104,7 +104,7 @@ class _Base:
             warnings.warn("The `data` argument to update() is deprecated; use `text` instead.", DeprecationWarning, stacklevel=3)
             if text is None:
                 text = data
-        if text is None and metadata is None and expiration_date is s._UNSET:
+        if text is None and metadata is None and expiration_date is _UNSET:
             raise ValueError("At least one of text, metadata, or expiration_date must be provided.")
         return text
 
@@ -246,7 +246,7 @@ class Memory(_Base):
 
     # ---- write
 
-    def update(self, memory_id, text: Optional[str] = None, metadata: Optional[Dict[str, Any]] = None, expiration_date: Any = s._UNSET, data: Optional[str] = None) -> Dict[str, str]:
+    def update(self, memory_id, text: Optional[str] = None, metadata: Optional[Dict[str, Any]] = None, expiration_date: Any = _UNSET, data: Optional[str] = None) -> Dict[str, str]:
         text = self._check_update_args(text, metadata, expiration_date, data)
         existing = self.backend.get([memory_id])[0]
         if existing is None:
@@ -398,7 +398,7 @@ class AsyncMemory(_Base):
                 items = await items
         return {"results": items}
 
-    async def update(self, memory_id, text: Optional[str] = None, metadata: Optional[Dict[str, Any]] = None, expiration_date: Any = s._UNSET, data: Optional[str] = None) -> Dict[str, str]:
+    async def update(self, memory_id, text: Optional[str] = None, metadata: Optional[Dict[str, Any]] = None, expiration_date: Any = _UNSET, data: Optional[str] = None) -> Dict[str, str]:
         text = self._check_update_args(text, metadata, expiration_date, data)
         existing = (await self.backend.get([memory_id]))[0]
         if existing is None:
