@@ -48,11 +48,12 @@ pub(crate) fn encode_checkpoint(
     dimensions: usize,
     compress_text: bool,
     derived: bool,
+    bm25: Bm25,
 ) -> Result<Option<Vec<u8>>> {
     if compress_text {
         image::encode_compressed(store, generation, dimensions)
     } else if derived {
-        image::encode(store, generation, dimensions)
+        image::encode_with_bm25(store, generation, dimensions, bm25)
     } else {
         image::encode_v4_plain(store, generation, dimensions)
     }
@@ -66,6 +67,7 @@ pub(crate) fn merge_checkpoint(
     destination: &std::path::Path,
     order: Option<&image::SlotOrder>,
     derived: bool,
+    bm25: Bm25,
 ) -> Result<Option<u64>> {
     let Some(base) = store.merge_base() else {
         return Ok(None);
@@ -77,7 +79,7 @@ pub(crate) fn merge_checkpoint(
         dimensions,
         destination,
         order,
-        derived,
+        derived.then_some(bm25),
     )
 }
 

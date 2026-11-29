@@ -105,6 +105,27 @@ pub struct DocumentCheckpointConfig {
     /// `WarmCore::last_reorder` reports `OverBudget`; `WarmCore::reorder_documents` reorders
     /// regardless. 2 GiB by default.
     pub reorder_memory_budget: usize,
+    /// BM25 term-frequency saturation `k1` of the store: the constant the checkpoint's derived
+    /// lexical tables (rank tables, union window bounds, direct frequency tables, champions,
+    /// per-slot norms and pre-weighted lists) are built for when a checkpoint is written, and the
+    /// default of a document search that sets no `bm25K1`. Finite and at least 0; 1.2 by default,
+    /// which writes the same checkpoint bytes as before this option existed. A query that sets
+    /// other constants is scored exactly but without the tables. Tables are built only for
+    /// constants whose score is the plain saturation form (`k1 <= 1`, or the defaults).
+    pub bm25_k1: f64,
+    /// BM25 length normalization `b` of the store, in `[0, 1]`; see `bm25_k1`. 0.75 by default.
+    pub bm25_b: f64,
+}
+
+impl DocumentCheckpointConfig {
+    /// The store's BM25 constants, validated as a query's `bm25K1` and `bm25B` are.
+    pub(crate) fn bm25(&self) -> anyhow::Result<super::documents::Bm25> {
+        if self.bm25_k1.to_bits() == 1.2f64.to_bits() && self.bm25_b.to_bits() == 0.75f64.to_bits()
+        {
+            return Ok(super::documents::Bm25::DEFAULT);
+        }
+        super::documents::Bm25::new(self.bm25_k1, self.bm25_b)
+    }
 }
 
 impl Default for DocumentCheckpointConfig {
@@ -118,6 +139,8 @@ impl Default for DocumentCheckpointConfig {
             index_fold_fraction: 20.0,
             reorder: true,
             reorder_memory_budget: 2 << 30,
+            bm25_k1: 1.2,
+            bm25_b: 0.75,
         }
     }
 }
@@ -379,6 +402,7 @@ impl WarmConfig {
     }
 
     pub(crate) fn validate(&self) -> anyhow::Result<()> {
+        self.document_checkpoint.bm25()?;
         anyhow::ensure!(
             self.text_encoder != super::encoding::TextEncoder::MultiscaleCappedUnionV1
                 || cfg!(feature = "experimental"),

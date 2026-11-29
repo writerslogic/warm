@@ -1,6 +1,6 @@
 // Randomized exactness differential: served (Auto) against LexicalExecution::Exhaustive.
 //
-// usage: fuzz <index> <vocab.tsv> --seed N --queries N [--threads N] [--out DIR]
+// usage: fuzz <index> <vocab.tsv> --seed N --queries N [--threads N] [--out DIR] [--bm25 K1,B]
 //             [--corpus corpus.jsonl [--corpus-docs N]] [--slots N] [--threshold NAME=VALUE]... [--lengths 63,64,65] [--length-reps 3]
 //
 // Queries are seeded and reproducible. Terms are drawn from document-frequency strata of `vocab.tsv`
@@ -17,7 +17,11 @@ use std::io::{BufRead, BufReader};
 use writerslogic_warm::core::documents::{
     LexicalExecution, LexicalOptions, LexicalQuery, LexicalResults,
 };
+use writerslogic_warm::core::WarmConfig;
 use writerslogic_warm::WarmCore;
+
+/// `--bm25 K1,B`: the store constants the index is opened with and every query scores with.
+static BM25: std::sync::OnceLock<(f64, f64)> = std::sync::OnceLock::new();
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
@@ -227,12 +231,16 @@ fn options(c: &Case, execution: LexicalExecution) -> LexicalOptions {
         Cmd::Count => (0, true),
         Cmd::TopCount => (c.k, true),
     };
-    LexicalOptions {
+    let mut options = LexicalOptions {
         k,
         count,
         execution,
         ..Default::default()
+    };
+    if let Some(&(k1, b)) = BM25.get() {
+        (options.bm25_k1, options.bm25_b) = (k1, b);
     }
+    options
 }
 
 fn run(
@@ -282,6 +290,11 @@ fn main() -> Result<()> {
             "--corpus-docs" => corpus_docs = v.parse()?,
             "--lengths" => lengths = v.split(',').map(str::parse).collect::<std::result::Result<_, _>>()?,
             "--length-reps" => length_reps = v.parse()?,
+            "--bm25" => {
+                let (k1, b) = v.split_once(',').context("--bm25 K1,B")?;
+                BM25.set((k1.parse()?, b.parse()?))
+                    .map_err(|_| anyhow::anyhow!("--bm25 given twice"))?;
+            }
             "--slots" => slots = Some(v.parse::<u32>()?),
             "--threshold" => {
                 let (name, value) = v.split_once('=').context("NAME=VALUE")?;
@@ -389,7 +402,12 @@ fn main() -> Result<()> {
         format!("{out}/boundary_terms.json"),
         serde_json::to_string_pretty(&boundary)?,
     )?;
-    let core = WarmCore::new(1024, Some(index.clone()), None)?;
+    let config = BM25.get().map(|&(k1, b)| {
+        let mut config = WarmConfig::default();
+        (config.document_checkpoint.bm25_k1, config.document_checkpoint.bm25_b) = (k1, b);
+        config
+    });
+    let core = WarmCore::new(1024, Some(index.clone()), config)?;
     let chunk = cases.len().div_ceil(threads.max(1)).max(1);
     let (progress, total) = (std::sync::atomic::AtomicUsize::new(0), cases.len());
     let bad: Vec<Vec<(usize, serde_json::Value)>> = std::thread::scope(|s| {

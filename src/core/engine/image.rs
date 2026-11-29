@@ -274,7 +274,32 @@ impl WarmCore {
         );
         ServingImage::new(bytes)?
             .with_text_cache(self.config.document_checkpoint.text_cache_bytes)
+            .with_bm25(self.store_bm25())
             .with_derived_tables()
+    }
+
+    /// The store's BM25 constants (`document_checkpoint.bm25_k1`, `bm25_b`), validated when the
+    /// configuration was.
+    pub(super) fn store_bm25(&self) -> documents::Bm25 {
+        self.config
+            .document_checkpoint
+            .bm25()
+            .expect("validated with the configuration")
+    }
+
+    /// `options` with the store's BM25 constants in place of an unset `bm25K1` or `bm25B`.
+    pub(super) fn with_store_bm25<'a>(
+        &self,
+        options: &'a documents::SearchOptions,
+    ) -> std::borrow::Cow<'a, documents::SearchOptions> {
+        let bm25 = self.store_bm25();
+        if bm25 == documents::Bm25::DEFAULT {
+            return std::borrow::Cow::Borrowed(options);
+        }
+        let mut options = options.clone();
+        options.bm25_k1.get_or_insert(bm25.k1);
+        options.bm25_b.get_or_insert(bm25.b);
+        std::borrow::Cow::Owned(options)
     }
 
     /// The sealed checkpoint of `store` for the generation directory `generation`, when this
@@ -295,6 +320,7 @@ impl WarmCore {
             self.dimensions,
             self.config.document_checkpoint.compress_text,
             self.arena.derived_tables(),
+            self.store_bm25(),
         )?
         else {
             return Ok(None);
@@ -337,6 +363,7 @@ impl WarmCore {
             &staging.join(FILE),
             order,
             self.arena.derived_tables(),
+            self.store_bm25(),
         )
     }
 
@@ -481,6 +508,89 @@ mod tests {
             }
         }
         found
+    }
+
+    /// A store configured with its own BM25 constants ranks searches that set none by them, from
+    /// the checkpoint and after writes and compactions, and a core opened with other constants
+    /// scores the same store exactly under any query constants.
+    #[test]
+    fn store_bm25_constants_are_the_search_default_across_compaction_and_reopen() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().display().to_string();
+        let mut config = WarmConfig::default();
+        config.document_checkpoint.min_journal_bytes = 0;
+        config.document_checkpoint.bm25_k1 = 0.9;
+        config.document_checkpoint.bm25_b = 0.4;
+        let ingest = documents::IngestOptions {
+            encode: documents::EncodeMode::Lexical,
+            ..Default::default()
+        };
+        let words = ["alpha", "beta", "gamma", "delta", "evidence"];
+        let batch = |range: std::ops::Range<usize>| -> Vec<documents::DocumentInput> {
+            range
+                .map(|i| {
+                    let text: Vec<&str> = (0..1 + i % 7).map(|j| words[(i * 3 + j) % 5]).collect();
+                    serde_json::from_value(serde_json::json!({
+                        "id": format!("d{i:03}"), "text": text.join(" ")
+                    }))
+                    .unwrap()
+                })
+                .collect()
+        };
+        let explicit = SearchOptions {
+            bm25_k1: Some(0.9),
+            bm25_b: Some(0.4),
+            ..Default::default()
+        };
+        let defaults = SearchOptions {
+            bm25_k1: Some(1.2),
+            bm25_b: Some(0.75),
+            ..Default::default()
+        };
+        let queries = ["evidence", "alpha beta", "gamma evidence delta"];
+        let json = |core: &WarmCore, q: &str, o: &SearchOptions| -> Result<String> {
+            Ok(serde_json::to_string(&core.search_documents(q, o)?)?)
+        };
+        let check = |core: &WarmCore| -> Result<()> {
+            for q in queries {
+                let unset = json(core, q, &SearchOptions::default())?;
+                assert_eq!(unset, json(core, q, &explicit)?, "{q}");
+                assert_ne!(unset, json(core, q, &defaults)?, "{q}");
+            }
+            Ok(())
+        };
+        let core = WarmCore::new(256, Some(path.clone()), Some(config.clone()))?;
+        core.memorize_documents_with(batch(0..300), &ingest)?;
+        check(&core)?;
+        core.compact()?;
+        drop(core);
+        let core = WarmCore::new(256, Some(path.clone()), Some(config.clone()))?;
+        assert!(core.serves_from_checkpoint());
+        check(&core)?;
+        core.memorize_documents_with(batch(300..360), &ingest)?;
+        core.delete_document("d005")?;
+        check(&core)?;
+        core.compact()?;
+        drop(core);
+        let core = WarmCore::new(256, Some(path.clone()), Some(config.clone()))?;
+        assert!(core.serves_from_checkpoint());
+        check(&core)?;
+        let served: Vec<String> = queries
+            .iter()
+            .map(|q| json(&core, q, &SearchOptions::default()))
+            .collect::<Result<_>>()?;
+        drop(core);
+        // Opened under the default constants: the tables are computed, the answers are exact.
+        let mut plain = config.clone();
+        (
+            plain.document_checkpoint.bm25_k1,
+            plain.document_checkpoint.bm25_b,
+        ) = (1.2, 0.75);
+        let core = WarmCore::new(256, Some(path), Some(plain))?;
+        for (q, expected) in queries.iter().zip(&served) {
+            assert_eq!(&json(&core, q, &explicit)?, expected, "{q}");
+        }
+        Ok(())
     }
 
     /// A store whose checkpoint is version 1 (flat postings) opens from it, answers exactly
@@ -643,6 +753,7 @@ mod tests {
             dimensions,
             false,
             false,
+            documents::Bm25::DEFAULT,
         )?
         .expect("lexical-only store");
         assert_eq!(feature_word(&inline), 0);

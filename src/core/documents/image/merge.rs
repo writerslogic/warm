@@ -335,7 +335,7 @@ pub(crate) fn merge(
     dimensions: usize,
     destination: &Path,
     order: Option<&SlotOrder>,
-    derived: bool,
+    derived: Option<super::super::Bm25>,
 ) -> Result<Option<u64>> {
     let Some(positional) = positions_of(base, store) else {
         return Ok(None);
@@ -580,11 +580,13 @@ pub(crate) fn merge(
     }
     drop(spools);
     let base_run = base_run.finish_spool()?;
-    let derived = if derived {
+    let derived = if let Some(bm25) = derived {
         // SAFETY: the run is a temporary file private to this call; nothing writes it while
         // it is mapped.
         let map = unsafe { memmap2::Mmap::map(base_run.file())? };
-        super::ServingImage::new(super::Backing::Mapped(map))?.derived_section()
+        super::ServingImage::new(super::Backing::Mapped(map))?
+            .with_bm25(bm25)
+            .derived_section()
     } else {
         Vec::new()
     };

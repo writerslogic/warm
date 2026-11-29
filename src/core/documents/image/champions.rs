@@ -135,6 +135,9 @@ impl ServingImage {
     /// The block of kind [`KIND`], or `None` when a score could not be computed (no champions
     /// are stored then).
     pub(super) fn champion_block(&self) -> Option<Vec<u8>> {
+        if !self.table_bm25.simple() {
+            return None;
+        }
         let spans = self.champion_lists();
         let (chunks, average) = self.champion_shape();
         let n = chunks as f64;

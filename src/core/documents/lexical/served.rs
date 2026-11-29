@@ -440,7 +440,7 @@ pub(in crate::core::documents) fn build_champions(
     idf: f64,
     average: f64,
 ) -> Result<Vec<(f64, u32)>> {
-    let bm25 = Bm25::DEFAULT;
+    let bm25 = image.table_bm25();
     let mut all = Top::new(image, CHAMPIONS);
     let mut cursor = Cursor::open(list);
     for block in 0..cursor.block_count() {
@@ -2143,7 +2143,7 @@ impl<'a> Run<'a, '_> {
     /// is within them and its scores are the ones they were made under: the default constants at
     /// the checkpoint's own average (the served paths run on the checkpoint alone).
     fn champions(&self, cursor: &Cursor<'a>) -> Option<Champions<'a>> {
-        if self.k > CHAMPIONS || self.shape.bm25 != Bm25::DEFAULT {
+        if self.k > CHAMPIONS || !self.image.tables_for(self.shape.bm25) {
             return None;
         }
         self.image
@@ -4193,6 +4193,155 @@ mod tests {
             collisions.is_empty(),
             "rare lists served champions: {collisions:?}"
         );
+    }
+
+    /// The checkpoint of `live` written for the store constants `store`, opened under them.
+    fn image_for(live: &DocumentStore, store: Bm25, small: bool) -> ServingImage {
+        let bytes = super::super::super::image::encode_with_bm25(live, 7, 64, store)
+            .unwrap()
+            .expect("checkpointable");
+        ServingImage::new(Backing::Owned(bytes))
+            .unwrap()
+            .with_bm25(store)
+            .with_derived_tables_options(true, small)
+            .unwrap()
+    }
+
+    /// A store written for k1 = 0.9, b = 0.4 builds its tables for those constants, serves
+    /// queries under them (long lists with skip tables and rare ones without) to the bit of the
+    /// exhaustive ranking, and stays exact for the default constants and a third set, which fall
+    /// back to computing their own tables. Older readers (default constants) recompute.
+    #[test]
+    fn a_store_with_its_own_bm25_constants_serves_exactly_under_any_constants() {
+        let hash = |x: u32| {
+            x.wrapping_mul(2654435761)
+                .rotate_left(7)
+                .wrapping_mul(40503)
+        };
+        // 40,000 documents give the long lists their rank tables; the pre-weighted lists exist
+        // only up to 32,768 slots, so that part runs on the first 30,000.
+        let docs: Vec<Vec<u8>> = (0..40_000u32)
+            .map(|i| {
+                let len = 2 + hash(i) % 40;
+                let mut words: Vec<u8> = (0..len)
+                    .map(|j| {
+                        let h = hash(i * 97 + j);
+                        20 + ((h >> 8) % 8).min((h >> 20) % 8) as u8
+                    })
+                    .collect();
+                if i % 500 == 7 {
+                    words.push(10 + (i / 500 % 10) as u8);
+                }
+                words
+            })
+            .collect();
+        let store = Bm25::new(0.9, 0.4).unwrap();
+        assert!(store != Bm25::DEFAULT && store.simple());
+        let queries = [
+            "w20",
+            "w22",
+            "w21 w22",
+            "w20 w23 w26",
+            "+w20 +w21",
+            "+w22 w25",
+            "w10 w20",
+            "w19 w10",
+            "+w20 -w27",
+            "w20 -w24",
+            "+w15 -w20",
+            "\"w20 w21\"",
+        ];
+        for small in [false, true] {
+            let live = corpus(&docs[..if small { 30_000 } else { docs.len() }], true);
+            let average = (live.word_count as f64 / live.chunk_count as f64).max(1.0);
+            let image = image_for(&live, store, small);
+            assert!(image.tables_for(store) && !image.tables_for(Bm25::DEFAULT));
+            // The tables are the store's: ranks and champions of the long lists (the large
+            // corpus), none for a rare list without a skip table, the norms of the small one.
+            if !small {
+                let long = image.list(0, "w20").unwrap();
+                assert!(image.rank_table_for(long.skips, store, average).is_some());
+                assert!(image
+                    .rank_table_for(long.skips, Bm25::DEFAULT, average)
+                    .is_none());
+                assert!(image.champions(long.skips, average).is_some());
+                let rare = image.list(0, "w10").unwrap();
+                assert!(rare.skips.is_empty());
+                assert!(image.champions(rare.skips, average).is_none());
+                assert!(
+                    rare.skips.is_empty()
+                        && image.rank_table_for(rare.skips, store, average).is_none()
+                );
+            }
+            if small {
+                assert!(image.stored_norms(store, average).is_some());
+                assert!(image.stored_norms(Bm25::DEFAULT, average).is_none());
+            }
+            for (k1, b) in [(0.9, 0.4), (1.2, 0.75), (1.5, 0.6)] {
+                for text in queries {
+                    let query = LexicalQuery::parse(text).unwrap();
+                    for (k, count) in [
+                        (1usize, false),
+                        (10, false),
+                        (100, true),
+                        (1000, false),
+                        (0, true),
+                    ] {
+                        let options = LexicalOptions {
+                            k,
+                            count,
+                            bm25_k1: k1,
+                            bm25_b: b,
+                            ..Default::default()
+                        };
+                        assert!(
+                            assert_same(&image, &live, &query, &options),
+                            "{text} k={k} {k1}/{b} small={small}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// The header says which constants the tables are for; a reader whose constants differ
+    /// computes its own tables, and a default store's header is the default constants.
+    #[test]
+    fn the_derived_header_records_the_store_constants() {
+        let docs: Vec<Vec<u8>> = (0..600u32)
+            .map(|i| (0..8).map(|j| ((i * 5 + j * j) % 11) as u8).collect())
+            .collect();
+        let live = corpus(&docs, true);
+        let store = Bm25::new(0.9, 0.4).unwrap();
+        let header = |image: &ServingImage| {
+            let section = image.derived_section();
+            let word = |at: usize| u64::from_le_bytes(section[at..at + 8].try_into().unwrap());
+            (word(16), word(24))
+        };
+        let stored = image_for(&live, store, true);
+        assert_eq!(header(&stored), (0.9f64.to_bits(), 0.4f64.to_bits()));
+        let default = image_for(&live, Bm25::DEFAULT, true);
+        assert_eq!(header(&default), (1.2f64.to_bits(), 0.75f64.to_bits()));
+        // An older reader opens the store's checkpoint under the default constants.
+        let bytes = super::super::super::image::encode_with_bm25(&live, 7, 64, store)
+            .unwrap()
+            .unwrap();
+        let older = ServingImage::new(Backing::Owned(bytes))
+            .unwrap()
+            .with_derived_tables()
+            .unwrap();
+        assert!(older.tables_for(Bm25::DEFAULT) && !older.tables_for(store));
+        let query = LexicalQuery::parse("w1 w2").unwrap();
+        for options in [
+            LexicalOptions::default(),
+            LexicalOptions {
+                bm25_k1: 0.9,
+                bm25_b: 0.4,
+                ..Default::default()
+            },
+        ] {
+            assert!(assert_same(&older, &live, &query, &options));
+        }
     }
 
     /// Phrases repeating a word (the rarest one, another one, or only one word), and

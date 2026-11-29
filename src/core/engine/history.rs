@@ -843,7 +843,7 @@ impl HistoryView<'_> {
         let _live = self.live()?;
         let prepared = documents::prepare_search_with(
             text,
-            options,
+            &self.core.with_store_bm25(options),
             self.core
                 .config
                 .embedding_space
