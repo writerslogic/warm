@@ -69,7 +69,7 @@ def test_server_and_embedded_files_render_in_separate_sections(monkeypatch):
         found[key] = (path, data)
     assert len(found) == 2
     monkeypatch.setattr(table, "load_results", lambda: [server, embedded])
-    markdown, cells, _, _ = table.build()
+    markdown, cells, _, _, _ = table.build()
     results_at, server_at = markdown.index("## Results"), markdown.index("## Server mode results")
     embedded_title, server_title = markdown.index("### d (1 vectors, 1 queries)\n"), markdown.index("### d (1 vectors, 1 queries), server mode")
     assert results_at < embedded_title < server_at < server_title

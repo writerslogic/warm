@@ -70,7 +70,7 @@ def test_a_loss_without_a_verdict_stays_on_the_loss_lists(monkeypatch):
     data["protocol"]["rounds"] = 3
     views = [(Path("f.json"), d) for d in table.contract_views(Path("f.json"), data)]
     monkeypatch.setattr(table, "load_results", lambda: [(p, d[1]) for p, d in views])
-    markdown, cells, _, gaps = table.build()
+    markdown, cells, _, gaps, _ = table.build()
     qps = [c for c in cells if c.get("derived") and c["metric"] == "qps"]
     assert qps and {c["verdict"] for c in qps} == {"n/v"}
     behind = [g for g in gaps if g["metric"] == "qps"]
