@@ -41,23 +41,23 @@ The same campaign (suite `standard`, one pinned core, interleaved rounds; counts
 
 | Dataset | Contract | Hardware class | WARM QPS | Fastest comparator | Comparator QPS | Advantage | Verdict |
 |---|---|---|---|---|---|---|---|
-| LongMemEval-dev session corpus (search speed only, not memory QA) | documents | `linux-aarch64-neoverse-n1-8c-31g` | 2,308 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 999 | 2.31x [2.17, 2.39] (paired bootstrap, 10 rounds) | **WIN** |
-| LongMemEval-dev session corpus (search speed only, not memory QA) | documents | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 2,893 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1,412 | 2.05x [1.86, 2.20] (paired bootstrap, 10 rounds) | **WIN** |
-| LongMemEval-dev session corpus (search speed only, not memory QA) | ids | `linux-aarch64-neoverse-n1-8c-31g` | 8,803 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 3,907 | 2.25x [2.22, 2.30] (paired bootstrap, 10 rounds) | **WIN** |
-| LongMemEval-dev session corpus (search speed only, not memory QA) | ids | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 12,009 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 5,330 | 2.25x [2.21, 2.32] (paired bootstrap, 10 rounds) | **WIN** |
-| beir:fiqa | documents | `linux-aarch64-neoverse-n1-8c-31g` | 1,330 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 1,389 | 0.96x [0.93, 0.97] (paired bootstrap, 10 rounds) | **LOSS** |
-| beir:fiqa | documents | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 1,874 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 1,618 | 1.16x [1.12, 1.18] (paired bootstrap, 10 rounds) | **WIN** |
-| beir:fiqa | ids | `linux-aarch64-neoverse-n1-8c-31g` | 1,561 | Apache Lucene 10.6.0 (JVM) | 1,706 | 0.92x [0.90, 0.93] (paired bootstrap, 10 rounds) | **LOSS** |
-| beir:fiqa | ids | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 2,184 | Apache Lucene 10.6.0 (JVM) | 1,842 | 1.19x [1.16, 1.22] (paired bootstrap, 10 rounds) | **WIN** |
+| LongMemEval-dev session corpus (search speed only, not memory QA) | documents | `linux-aarch64-neoverse-n1-8c-31g` | 2,271 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1,025 | 2.22x [2.08, 2.32] (paired bootstrap, 10 rounds) | **WIN** |
+| LongMemEval-dev session corpus (search speed only, not memory QA) | documents | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 3,006 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1,506 | 2.00x [1.94, 2.14] (paired bootstrap, 10 rounds) | **WIN** |
+| LongMemEval-dev session corpus (search speed only, not memory QA) | ids | `linux-aarch64-neoverse-n1-8c-31g` | 8,782 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 3,930 | 2.23x [2.20, 2.27] (paired bootstrap, 10 rounds) | **WIN** |
+| LongMemEval-dev session corpus (search speed only, not memory QA) | ids | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 12,243 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 5,439 | 2.25x [2.23, 2.28] (paired bootstrap, 10 rounds) | **WIN** |
+| beir:fiqa | documents | `linux-aarch64-neoverse-n1-8c-31g` | 1,334 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 1,398 | 0.95x [0.94, 0.96] (paired bootstrap, 10 rounds) | **LOSS** |
+| beir:fiqa | documents | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 1,878 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 1,647 | 1.14x [1.13, 1.18] (paired bootstrap, 10 rounds) | **WIN** |
+| beir:fiqa | ids | `linux-aarch64-neoverse-n1-8c-31g` | 1,580 | Apache Lucene 10.6.0 (JVM) | 1,702 | 0.93x [0.92, 0.94] (paired bootstrap, 10 rounds) | **LOSS** |
+| beir:fiqa | ids | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 2,203 | Apache Lucene 10.6.0 (JVM) | 1,838 | 1.20x [1.17, 1.21] (paired bootstrap, 10 rounds) | **WIN** |
 | beir:fiqa | ids | `linux-x86_64-intel-xeon-2-60ghz-8c-47g` | 2,137 | Apache Lucene 10.6.0 (JVM) | 1,822 | 1.17x [1.16, 1.19] (paired bootstrap, 10 rounds) | **WIN** |
-| beir:nfcorpus | documents | `linux-aarch64-neoverse-n1-8c-31g` | 11,016 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 7,135 | 1.54x [1.48, 1.62] (paired bootstrap, 10 rounds) | **WIN** |
-| beir:nfcorpus | documents | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 16,134 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 10,260 | 1.57x [1.46, 1.69] (paired bootstrap, 10 rounds) | **WIN** |
-| beir:nfcorpus | ids | `linux-aarch64-neoverse-n1-8c-31g` | 30,868 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 22,335 | 1.38x [1.36, 1.40] (paired bootstrap, 10 rounds) | **WIN** |
-| beir:nfcorpus | ids | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 41,327 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 27,209 | 1.52x [1.51, 1.54] (paired bootstrap, 10 rounds) | **WIN** |
-| beir:scifact | documents | `linux-aarch64-neoverse-n1-8c-31g` | 5,527 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 3,180 | 1.74x [1.70, 1.79] (paired bootstrap, 10 rounds) | **WIN** |
-| beir:scifact | documents | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 7,565 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 4,102 | 1.84x [1.73, 1.99] (paired bootstrap, 10 rounds) | **WIN** |
-| beir:scifact | ids | `linux-aarch64-neoverse-n1-8c-31g` | 10,653 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 5,526 | 1.93x [1.91, 1.95] (paired bootstrap, 10 rounds) | **WIN** |
-| beir:scifact | ids | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 14,490 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 7,303 | 1.98x [1.97, 2.05] (paired bootstrap, 10 rounds) | **WIN** |
+| beir:nfcorpus | documents | `linux-aarch64-neoverse-n1-8c-31g` | 11,141 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 7,417 | 1.50x [1.42, 1.58] (paired bootstrap, 10 rounds) | **WIN** |
+| beir:nfcorpus | documents | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 16,744 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 10,557 | 1.59x [1.48, 1.68] (paired bootstrap, 10 rounds) | **WIN** |
+| beir:nfcorpus | ids | `linux-aarch64-neoverse-n1-8c-31g` | 31,086 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 22,519 | 1.38x [1.36, 1.41] (paired bootstrap, 10 rounds) | **WIN** |
+| beir:nfcorpus | ids | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 41,844 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 27,458 | 1.52x [1.52, 1.53] (paired bootstrap, 10 rounds) | **WIN** |
+| beir:scifact | documents | `linux-aarch64-neoverse-n1-8c-31g` | 5,660 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 3,246 | 1.74x [1.71, 1.80] (paired bootstrap, 10 rounds) | **WIN** |
+| beir:scifact | documents | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 7,933 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 4,303 | 1.84x [1.75, 1.91] (paired bootstrap, 10 rounds) | **WIN** |
+| beir:scifact | ids | `linux-aarch64-neoverse-n1-8c-31g` | 10,854 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 5,542 | 1.96x [1.92, 1.98] (paired bootstrap, 10 rounds) | **WIN** |
+| beir:scifact | ids | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | 14,848 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 7,426 | 2.00x [1.98, 2.03] (paired bootstrap, 10 rounds) | **WIN** |
 
 Verdicts that differ between hardware classes: 
 - beir:fiqa, documents contract: `linux-aarch64-neoverse-n1-8c-31g` LOSS; `linux-x86_64-intel-xeon-2-60ghz-8c-16g` WIN
@@ -77,39 +77,39 @@ Verdicts that differ between hardware classes:
 | sift-128-euclidean (1,000,000 vectors, 10,000 queries) (linux-x86_64-gcp-n2-icelake-8c-16g) | RSS, serving, per build | USearch m16_i8 | 1.19x worse | persist the index memory-mapped and drop the build-time allocations; for text the serving V40 RSS campaign in the ledger (2A) is the open lever |
 | sift-128-euclidean (1,000,000 vectors, 10,000 queries) (linux-x86_64-gcp-n2-icelake-8c-16g) | Cold start to first answer, per build | USearch m16_i8 | 1.63x worse | ANN: persist and mmap the VGraph (no persisted ANN index exists today); text: lazy-load the arena instead of reading it at open |
 | beir:fiqa (57,600 documents, 500 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-47g) | On-disk size | Apache Lucene 10.6.0 (JVM) | 2.09x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
-| beir:fiqa (57,600 documents, 500 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | QPS (single thread) | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 1.04x worse | hypothesis (profiles not committed): posting decoding from the mapped checkpoint and the exhaustive rank pass dominate long queries; per-hit record decoding matters on small corpora; a block-packed checkpoint posting encoding and early termination are the candidates |
+| beir:fiqa (57,600 documents, 500 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | QPS (single thread) | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 1.05x worse | hypothesis (profiles not committed): posting decoding from the mapped checkpoint and the exhaustive rank pass dominate long queries; per-hit record decoding matters on small corpora; a block-packed checkpoint posting encoding and early termination are the candidates |
 | beir:fiqa (57,600 documents, 500 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | p50 latency | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) | 1.06x worse | same as QPS: posting decoding from the mapped checkpoint and per-hit record decoding |
 | beir:fiqa (57,600 documents, 500 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | On-disk size | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) | 2.01x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
-| beir:fiqa (57,600 documents, 500 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.71x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
-| beir:fiqa (57,600 documents, 500 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | QPS (single thread) | Apache Lucene 10.6.0 (JVM) | 1.09x worse | hypothesis (profiles not committed): posting decoding from the mapped checkpoint and the exhaustive rank pass dominate long queries; per-hit record decoding matters on small corpora; a block-packed checkpoint posting encoding and early termination are the candidates |
-| beir:fiqa (57,600 documents, 500 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | p50 latency | Apache Lucene 10.6.0 (JVM) | 1.10x worse | same as QPS: posting decoding from the mapped checkpoint and per-hit record decoding |
+| beir:fiqa (57,600 documents, 500 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.66x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
+| beir:fiqa (57,600 documents, 500 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | QPS (single thread) | Apache Lucene 10.6.0 (JVM) | 1.08x worse | hypothesis (profiles not committed): posting decoding from the mapped checkpoint and the exhaustive rank pass dominate long queries; per-hit record decoding matters on small corpora; a block-packed checkpoint posting encoding and early termination are the candidates |
+| beir:fiqa (57,600 documents, 500 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | p50 latency | Apache Lucene 10.6.0 (JVM) | 1.09x worse | same as QPS: posting decoding from the mapped checkpoint and per-hit record decoding |
 | beir:fiqa (57,600 documents, 500 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | On-disk size | Apache Lucene 10.6.0 (JVM) | 2.10x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
 | beir:fiqa (57,600 documents, 500 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | On-disk size | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) | 2.01x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
-| beir:fiqa (57,600 documents, 500 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.80x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
+| beir:fiqa (57,600 documents, 500 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.88x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
 | beir:fiqa (57,600 documents, 500 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | On-disk size | Apache Lucene 10.6.0 (JVM) | 2.10x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
 | LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Peak RSS, serving | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) | 1.19x worse | the whole store is resident after open; memory-mapped postings and file-backed text (ledger 2A/2B) are the open levers |
 | LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | On-disk size | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) | 3.11x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
-| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.76x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
-| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Peak RSS, serving | tantivy 0.27.0 (native Rust, pruning collector) | 1.33x worse | the whole store is resident after open; memory-mapped postings and file-backed text (ledger 2A/2B) are the open levers |
+| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.78x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
+| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Peak RSS, serving | tantivy 0.27.0 (native Rust, pruning collector) | 1.31x worse | the whole store is resident after open; memory-mapped postings and file-backed text (ledger 2A/2B) are the open levers |
 | LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | On-disk size | Apache Lucene 10.6.0 (JVM) | 2.33x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
 | LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Peak RSS, serving | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) | 1.23x worse | the whole store is resident after open; memory-mapped postings and file-backed text (ledger 2A/2B) are the open levers |
 | LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | On-disk size | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) | 3.11x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
-| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.98x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
-| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Peak RSS, serving | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | 1.30x worse | the whole store is resident after open; memory-mapped postings and file-backed text (ledger 2A/2B) are the open levers |
+| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.96x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
+| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Peak RSS, serving | tantivy 0.27.0 (native Rust, pruning collector) | 1.30x worse | the whole store is resident after open; memory-mapped postings and file-backed text (ledger 2A/2B) are the open levers |
 | LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | On-disk size | Apache Lucene 10.6.0 (JVM) | 2.33x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
 | msmarco:100k (100,000 documents, 1,000 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-47g) | On-disk size | Apache Lucene 10.6.0 (JVM) | 1.98x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
 | msmarco:1m (1,000,000 documents, 1,000 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-47g) | On-disk size | Apache Lucene 10.6.0 (JVM) | 1.63x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
 | beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | On-disk size | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) | 3.38x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
-| beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.42x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
+| beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.40x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
 | beir:nfcorpus (3,633 documents, 324 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | On-disk size | Apache Lucene 10.6.0 (JVM) | 3.54x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
 | beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | On-disk size | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) | 3.38x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
-| beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Cold start to first answer | tantivy 0.27.0 (native Rust, pruning collector, documents contract) | 1.59x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
+| beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.61x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
 | beir:nfcorpus (3,633 documents, 324 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | On-disk size | Apache Lucene 10.6.0 (JVM) | 3.54x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
 | beir:scifact (5,183 documents, 809 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | On-disk size | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) | 3.33x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
-| beir:scifact (5,183 documents, 809 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Cold start to first answer | tantivy 0.27.0 (native Rust, pruning collector, documents contract) | 1.59x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
+| beir:scifact (5,183 documents, 809 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.61x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
 | beir:scifact (5,183 documents, 809 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | On-disk size | Apache Lucene 10.6.0 (JVM) | 3.62x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
 | beir:scifact (5,183 documents, 809 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | On-disk size | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) | 3.33x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
-| beir:scifact (5,183 documents, 809 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.81x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
+| beir:scifact (5,183 documents, 809 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Cold start to first answer | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) | 1.86x worse | the store is read into memory at open (open_s in the raw file); lazy or memory-mapped loading of the arena and postings is the lever |
 | beir:scifact (5,183 documents, 809 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | On-disk size | Apache Lucene 10.6.0 (JVM) | 3.62x worse | compact postings and file-backed text (ledger 2B/2C) and removing preallocated arena slack |
 
 ### Measured behind, no verdict
@@ -121,36 +121,36 @@ Rows whose measured factor puts WARM behind but which carry no verdict under the
 | glove-100-angular (1,183,514 vectors, 10,000 queries) (linux-x86_64-gcp-n2-icelake-8c-16g) | QPS @ recall@10 >= 0.99 | ScaNN | 1.20x worse | [0.83, 0.90] (min-max range, 5 and 5 observations: too few for a verdict) | 5 and 5 observations, fewer than the 8 a verdict needs |
 | glove-100-angular (1,183,514 vectors, 10,000 queries) (linux-x86_64-gcp-n2-icelake-8c-16g) | p99 latency @ 0.95 | ScaNN | 1.05x worse | [0.91, 0.99] (min-max range, 5 and 5 observations: too few for a verdict) | 5 and 5 observations, fewer than the 8 a verdict needs |
 | sift-128-euclidean (250,000 vectors, 2,000 queries) (linux-x86_64-gcp-n2-icelake-8c-16g) | Install size | sqlite-vec (exact) | 41.22x worse | none | no interval of the factor |
-| beir:fiqa (57,600 documents, 500 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.39x worse | [0.71, 0.73] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:fiqa (57,600 documents, 500 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.37x worse | [0.72, 0.74] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | beir:fiqa (57,600 documents, 500 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Peak RSS, build | SQLite FTS5 (documents contract: docstore table read per hit) | 1.50x worse | [0.67, 0.67] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:fiqa (57,600 documents, 500 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 | 1.32x worse | [0.75, 0.77] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:fiqa (57,600 documents, 500 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.31x worse | [0.75, 0.77] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:fiqa (57,600 documents, 500 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 | 1.34x worse | [0.73, 0.78] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:fiqa (57,600 documents, 500 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.32x worse | [0.75, 0.76] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | beir:fiqa (57,600 documents, 500 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Peak RSS, build | SQLite FTS5 (documents contract: docstore table read per hit) | 1.54x worse | [0.65, 0.65] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:fiqa (57,600 documents, 500 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 | 1.28x worse | [0.75, 0.80] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.56x worse | [0.63, 0.65] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:fiqa (57,600 documents, 500 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 | 1.27x worse | [0.78, 0.79] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.56x worse | [0.64, 0.65] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Peak RSS, build | SQLite FTS5 (documents contract: docstore table read per hit) | 1.23x worse | [0.81, 0.81] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 | 1.17x worse | [0.85, 0.87] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 | 1.16x worse | [0.80, 0.87] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.55x worse | [0.64, 0.65] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Peak RSS, build | SQLite FTS5 (documents contract: docstore table read per hit) | 1.27x worse | [0.78, 0.79] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 | 1.16x worse | [0.86, 0.87] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Replace one document (durable) | SQLite FTS5 | 1.07x worse | none | no interval of the factor |
+| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 | 1.15x worse | [0.86, 0.87] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Replace one document (durable) | SQLite FTS5 | 1.27x worse | none | no interval of the factor |
 | msmarco:100k (100,000 documents, 1,000 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-47g) | Ingest/build time | tantivy 0.27.0 (native Rust, pruning collector) | 1.16x worse | none | no interval of the factor |
 | msmarco:1m (1,000,000 documents, 1,000 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-47g) | Ingest/build time | Apache Lucene 10.6.0 (JVM) | 1.18x worse | none | no interval of the factor |
-| beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.44x worse | [0.68, 0.72] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.45x worse | [0.67, 0.70] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Peak RSS, build | SQLite FTS5 (documents contract: docstore table read per hit) | 1.53x worse | [0.65, 0.65] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:nfcorpus (3,633 documents, 324 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 | 1.49x worse | [0.67, 0.68] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:nfcorpus (3,633 documents, 324 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Peak RSS, build | SQLite FTS5 | 1.14x worse | [0.88, 0.88] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.53x worse | [0.63, 0.69] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Peak RSS, build | SQLite FTS5 (documents contract: docstore table read per hit) | 1.66x worse | [0.60, 0.61] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:nfcorpus (3,633 documents, 324 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 | 1.41x worse | [0.70, 0.71] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:nfcorpus (3,633 documents, 324 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 | 1.48x worse | [0.66, 0.69] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:nfcorpus (3,633 documents, 324 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Peak RSS, build | SQLite FTS5 | 1.14x worse | [0.87, 0.87] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.52x worse | [0.65, 0.67] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:nfcorpus (3,633 documents, 324 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Peak RSS, build | SQLite FTS5 (documents contract: docstore table read per hit) | 1.66x worse | [0.60, 0.60] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:nfcorpus (3,633 documents, 324 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 | 1.42x worse | [0.70, 0.71] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | beir:nfcorpus (3,633 documents, 324 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Peak RSS, build | SQLite FTS5 | 1.25x worse | [0.80, 0.80] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:scifact (5,183 documents, 809 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.53x worse | [0.65, 0.69] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:scifact (5,183 documents, 809 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.48x worse | [0.58, 0.69] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | beir:scifact (5,183 documents, 809 queries), documents contract (linux-aarch64-neoverse-n1-8c-31g) | Peak RSS, build | SQLite FTS5 (documents contract: docstore table read per hit) | 1.45x worse | [0.69, 0.69] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:scifact (5,183 documents, 809 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 | 1.43x worse | [0.69, 1.02] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:scifact (5,183 documents, 809 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Ingest/build time | SQLite FTS5 | 1.44x worse | [0.68, 1.12] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | beir:scifact (5,183 documents, 809 queries), ids contract (linux-aarch64-neoverse-n1-8c-31g) | Peak RSS, build | SQLite FTS5 | 1.23x worse | [0.81, 0.81] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:scifact (5,183 documents, 809 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.43x worse | [0.69, 0.71] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:scifact (5,183 documents, 809 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 (documents contract: docstore table read per hit) | 1.47x worse | [0.65, 0.71] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | beir:scifact (5,183 documents, 809 queries), documents contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Peak RSS, build | SQLite FTS5 (documents contract: docstore table read per hit) | 1.59x worse | [0.63, 0.63] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
-| beir:scifact (5,183 documents, 809 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 | 1.34x worse | [0.70, 0.77] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
+| beir:scifact (5,183 documents, 809 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Ingest/build time | SQLite FTS5 | 1.35x worse | [0.73, 0.77] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | beir:scifact (5,183 documents, 809 queries), ids contract (linux-x86_64-intel-xeon-2-60ghz-8c-16g) | Peak RSS, build | SQLite FTS5 | 1.36x worse | [0.73, 0.74] (min-max range, 3 and 3 observations: too few for a verdict) | 3 and 3 observations, fewer than the 8 a verdict needs |
 | glove-100-angular (1,183,514 vectors, 10,000 queries) (linux-x86_64-gcp-n2-icelake-8c-16g) | Build time, per build | hnswlib m16 | 1.23x worse | none | no interval of the factor |
 | glove-100-angular (1,183,514 vectors, 10,000 queries) (linux-x86_64-gcp-n2-icelake-8c-16g) | Cold start to first answer, per build | hnswlib m16 | 1.66x worse | [0.58, 1.57] (min-max range, 5 and 5 observations: too few for a verdict) | 5 and 5 observations, fewer than the 8 a verdict needs |
@@ -671,7 +671,7 @@ Commit contract of one durable replace or delete, per system (rows compare only 
 
 ### beir:fiqa (57,600 documents, 500 queries), documents contract
 
-Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1017-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-fiqa-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-fiqa-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1018-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-fiqa-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-fiqa-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **documents contract: top-100 hits with stored text and metadata**. Every verdict in this section is the `warm` row (WARM) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5 (documents contract: docstore table read per hit); Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit); Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields); tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit); tantivy 0.27.0 (native Rust, pruning collector, documents contract); tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract).
 
@@ -681,16 +681,16 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|
 | nDCG@10 | 0.2654 | SQLite FTS5 (documents contract: docstore table read per hit) 0.2678 | 0.99x [0.95, 1.03] (paired per-query bootstrap, 500 queries); paired difference -0.0024 [-0.0135, +0.0074] | **TIE** |
 | recall@100 | 0.5422 | SQLite FTS5 (documents contract: docstore table read per hit) 0.5546 | 0.98x [0.95, 1.01] (paired per-query bootstrap, 500 queries); paired difference -0.0123 [-0.0303, +0.0036] | **TIE** |
-| QPS (single thread) (QPS) | 1,330 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,389 | 0.96x [0.93, 0.97] (paired bootstrap, 10 rounds) | **LOSS** |
-| p50 latency (us) | 702 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 664 | 0.95x [0.93, 0.96] (paired bootstrap, 10 rounds) | **LOSS** |
-| p99 latency (us) | 1,631 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,849 | 1.13x [1.11, 1.18] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 4.22 | SQLite FTS5 (documents contract: docstore table read per hit) 3.04 | 0.72x [0.71, 0.73] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| QPS (single thread) (QPS) | 1,334 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,398 | 0.95x [0.94, 0.96] (paired bootstrap, 10 rounds) | **LOSS** |
+| p50 latency (us) | 700 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 659 | 0.94x [0.92, 0.95] (paired bootstrap, 10 rounds) | **LOSS** |
+| p99 latency (us) | 1,621 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,809 | 1.12x [1.07, 1.17] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 4.13 | SQLite FTS5 (documents contract: docstore table read per hit) 3.01 | 0.73x [0.72, 0.74] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, build (MiB) | 220 | SQLite FTS5 (documents contract: docstore table read per hit) 147 | 0.67x [0.67, 0.67] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 88 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 106 | 1.20x [1.20, 1.20] (paired bootstrap, 10 rounds) | **WIN** |
+| Peak RSS, serving (MiB) | 88 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 106 | 1.21x [1.20, 1.21] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 82.8 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 41.2 | 0.50x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.01 | 0.59x [0.56, 0.61] (paired bootstrap, 10 rounds) | **LOSS** |
-| Replace one document (durable) (ms) | 2.100 | SQLite FTS5 (documents contract: docstore table read per hit) 15.285 | 7.28x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 1.297 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 8.655 | 6.67x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.01 | 0.60x [0.59, 0.61] (paired bootstrap, 10 rounds) | **LOSS** |
+| Replace one document (durable) (ms) | 1.981 | SQLite FTS5 (documents contract: docstore table read per hit) 15.102 | 7.62x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 1.194 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 8.671 | 7.26x (no interval) | **n/v** |
 | Install size (MiB) | 5.0 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 5.5 | 1.10x (no interval) | **n/v** |
 | Install distributions (count) | 65 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 1 | 0.02x (no interval) | **n/v** |
 
@@ -700,16 +700,16 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | 0.2654 | 0.2654 | **0.2678** | 0.2657 | 0.2657 | 0.2643 | 0.2643 | 0.2643 |
 | recall@100 | 0.5422 | 0.5422 | **0.5546** | 0.5445 | 0.5445 | 0.5406 | 0.5406 | 0.5406 |
-| QPS (single thread) (QPS) | 1,330 | 588 | 7 | 303 | **1,389** | 371 | 403 | 776 |
-| p50 latency (us) | 702 | 1,642 | 133,936 | 3,252 | **664** | 2,680 | 2,060 | 1,276 |
-| p99 latency (us) | **1,631** | 3,125 | 260,234 | 4,321 | 1,849 | 3,810 | 7,214 | 2,346 |
-| Ingest/build time (s) | 4.22 | 50.97 | **3.04** | 6.31 | 6.02 | 4.02 | 3.78 | 3.83 |
-| Peak RSS, build (MiB) | 220 | 290 | **147** | 629 | 640 | 172 | 156 | 156 |
-| Peak RSS, serving (MiB) | **88** | 264 | 148 | 159 | 180 | 106 | 243 | 243 |
+| QPS (single thread) (QPS) | 1,334 | 593 | 7 | 303 | **1,398** | 373 | 409 | 779 |
+| p50 latency (us) | 700 | 1,628 | 132,889 | 3,250 | **659** | 2,673 | 2,027 | 1,261 |
+| p99 latency (us) | **1,621** | 3,103 | 259,539 | 4,322 | 1,809 | 3,801 | 7,065 | 2,338 |
+| Ingest/build time (s) | 4.13 | 48.23 | **3.01** | 6.16 | 5.95 | 4.03 | 3.79 | 3.86 |
+| Peak RSS, build (MiB) | 220 | 290 | **147** | 635 | 658 | 172 | 156 | 156 |
+| Peak RSS, serving (MiB) | **88** | 264 | 148 | 156 | 183 | 106 | 243 | 243 |
 | On-disk size (MiB) | 82.8 | 104.4 | 72.2 | **41.2** | 54.6 | 46.5 | 46.5 | 46.5 |
-| Cold start to first answer (s) | 0.01 | 14.77 | 0.27 | 0.59 | 0.57 | 0.05 | 0.01 | **0.01** |
-| Replace one document (durable) (ms) | 2.100 | **1.943** | 15.285 | 27.668 | 29.460 | 52.887 | 36.340 | 40.287 |
-| Delete one document (durable) (ms) | **1.297** | 1.433 | 10.475 | 9.525 | 8.655 | 28.569 | 9.039 | 9.716 |
+| Cold start to first answer (s) | 0.01 | 14.52 | 0.27 | 0.59 | 0.56 | 0.05 | 0.01 | **0.01** |
+| Replace one document (durable) (ms) | 1.981 | **1.899** | 15.102 | 26.904 | 29.426 | 52.834 | 36.123 | 42.071 |
+| Delete one document (durable) (ms) | **1.194** | 1.393 | 10.422 | 8.671 | 8.802 | 28.845 | 9.764 | 9.482 |
 | Install size (MiB) | 5.0 | 5.0 | **0.0** | 6.3 | 6.3 | 16.0 | 5.5 | 5.5 |
 | Install distributions (count) | 65 | 65 | **0** | 2 | 2 | 1 |  |  |
 
@@ -735,10 +735,10 @@ WARM ingest modes. Verdicts above use `warm` (lexical-only ingest with the docum
 
 | Metric | warm (feeds verdicts) | warm-eager (reference) | eager / warm |
 |---|---|---|---|
-| QPS (single thread) (QPS) | 1,330 | 588 | 0.44x |
-| p50 latency (us) | 702 | 1,642 | 2.34x |
-| p99 latency (us) | 1,631 | 3,125 | 1.92x |
-| Ingest/build time (s) | 4.22 | 50.97 | 12.07x |
+| QPS (single thread) (QPS) | 1,334 | 593 | 0.44x |
+| p50 latency (us) | 700 | 1,628 | 2.32x |
+| p99 latency (us) | 1,621 | 3,103 | 1.91x |
+| Ingest/build time (s) | 4.13 | 48.23 | 11.67x |
 | Peak RSS, serving (MiB) | 88 | 264 | 2.99x |
 | On-disk size (MiB) | 82.8 | 104.4 | 1.26x |
 
@@ -746,7 +746,7 @@ The two QPS intervals do not overlap although both rows run the same lexical sea
 
 ### beir:fiqa (57,600 documents, 500 queries), ids contract
 
-Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1017-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-fiqa-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-fiqa-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1018-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-fiqa-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-fiqa-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **ids contract: top-100 (id, score)**. Every verdict in this section is the `warm-lexical-api` row (WARM (lexical-only API search_lexical; reference)) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5; Apache Lucene 10.6.0 (JVM); tantivy-py 0.27.0 (CPython binding); tantivy 0.27.0 (native Rust, pruning collector); tantivy 0.27.0 (native Rust, exhaustive collector with Count); LanceDB FTS; DuckDB fts.
 
@@ -756,16 +756,16 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|
 | nDCG@10 | 0.2654 | SQLite FTS5 0.2678 | 0.99x [0.95, 1.03] (paired per-query bootstrap, 500 queries); paired difference -0.0024 [-0.0135, +0.0074] | **TIE** |
 | recall@100 | 0.5422 | SQLite FTS5 0.5546 | 0.98x [0.95, 1.01] (paired per-query bootstrap, 500 queries); paired difference -0.0123 [-0.0303, +0.0036] | **TIE** |
-| QPS (single thread) (QPS) | 1,561 | Apache Lucene 10.6.0 (JVM) 1,706 | 0.92x [0.90, 0.93] (paired bootstrap, 10 rounds) | **LOSS** |
-| p50 latency (us) | 587 | Apache Lucene 10.6.0 (JVM) 532 | 0.91x [0.90, 0.92] (paired bootstrap, 10 rounds) | **LOSS** |
-| p99 latency (us) | 1,513 | Apache Lucene 10.6.0 (JVM) 1,602 | 1.06x [1.02, 1.15] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 3.39 | SQLite FTS5 2.56 | 0.76x [0.75, 0.77] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| QPS (single thread) (QPS) | 1,580 | Apache Lucene 10.6.0 (JVM) 1,702 | 0.93x [0.92, 0.94] (paired bootstrap, 10 rounds) | **LOSS** |
+| p50 latency (us) | 580 | Apache Lucene 10.6.0 (JVM) 533 | 0.92x [0.90, 0.94] (paired bootstrap, 10 rounds) | **LOSS** |
+| p99 latency (us) | 1,491 | Apache Lucene 10.6.0 (JVM) 1,604 | 1.08x [1.04, 1.15] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 3.36 | SQLite FTS5 2.51 | 0.75x [0.73, 0.78] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, build (MiB) | 124 | SQLite FTS5 147 | 1.18x [1.18, 1.18] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 38 | tantivy-py 0.27.0 (CPython binding) 54 | 1.43x [1.43, 1.44] (paired bootstrap, 10 rounds) | **WIN** |
+| Peak RSS, serving (MiB) | 38 | tantivy-py 0.27.0 (CPython binding) 54 | 1.43x [1.43, 1.43] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 25.4 | Apache Lucene 10.6.0 (JVM) 12.1 | 0.48x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.04 | 3.55x [3.47, 3.65] (paired bootstrap, 10 rounds) | **WIN** |
-| Replace one document (durable) (ms) | 2.081 | SQLite FTS5 7.342 | 3.53x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 1.400 | SQLite FTS5 5.514 | 3.94x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.04 | 3.58x [3.43, 3.64] (paired bootstrap, 10 rounds) | **WIN** |
+| Replace one document (durable) (ms) | 2.025 | SQLite FTS5 7.395 | 3.65x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 1.308 | SQLite FTS5 5.349 | 4.09x (no interval) | **n/v** |
 | Install size (MiB) | 5.0 | tantivy 0.27.0 (native Rust, pruning collector) 5.5 | 1.10x (no interval) | **n/v** |
 | Install distributions (count) | 65 | tantivy-py 0.27.0 (CPython binding) 1 | 0.02x (no interval) | **n/v** |
 
@@ -775,16 +775,16 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | 0.2654 | **0.2678** | 0.2657 | 0.2643 | 0.2643 | 0.2643 | 0.2675 | 0.2330 |
 | recall@100 | 0.5422 | **0.5546** | 0.5445 | 0.5406 | 0.5406 | 0.5406 | 0.5541 | 0.5295 |
-| QPS (single thread) (QPS) | 1,561 | 7 | **1,706** | 678 | 445 | 935 | 186 | 23 |
-| p50 latency (us) | 587 | 133,436 | **532** | 1,473 | 1,814 | 1,055 | 5,197 | 43,628 |
-| p99 latency (us) | **1,513** | 261,775 | 1,602 | 2,574 | 6,937 | 2,105 | 7,353 | 51,162 |
-| Ingest/build time (s) | 3.39 | **2.56** | 5.34 | 3.83 | 3.56 | 3.56 | 3.35 | 9.00 |
-| Peak RSS, build (MiB) | **124** | 147 | 602 | 172 | 154 | 154 | 421 | 560 |
-| Peak RSS, serving (MiB) | **38** | 76 | 149 | 54 | 90 | 90 | 206 | 237 |
-| On-disk size (MiB) | 25.4 | 27.1 | **12.1** | 17.4 | 17.2 | 17.2 | 32.4 | 144.8 |
-| Cold start to first answer (s) | **0.01** | 0.27 | 0.78 | 0.04 | 1.02 | 1.01 | 1.26 | 0.20 |
-| Replace one document (durable) (ms) | **2.081** | 7.342 | 25.438 | 53.171 | 36.780 | 40.404 | n/c | n/c |
-| Delete one document (durable) (ms) | **1.400** | 5.514 | 7.667 | 28.516 | 9.410 | 9.757 | n/c | n/c |
+| QPS (single thread) (QPS) | 1,580 | 7 | **1,702** | 680 | 452 | 942 | 182 | 23 |
+| p50 latency (us) | 580 | 133,095 | **533** | 1,470 | 1,799 | 1,047 | 5,335 | 42,731 |
+| p99 latency (us) | **1,491** | 260,778 | 1,604 | 2,571 | 6,829 | 2,090 | 7,415 | 50,016 |
+| Ingest/build time (s) | 3.36 | **2.51** | 5.20 | 3.74 | 3.54 | 3.53 | 3.28 | 9.10 |
+| Peak RSS, build (MiB) | **124** | 147 | 591 | 172 | 154 | 154 | 412 | 542 |
+| Peak RSS, serving (MiB) | **38** | 76 | 145 | 54 | 91 | 91 | 206 | 235 |
+| On-disk size (MiB) | 25.4 | 27.1 | **12.1** | 17.4 | 17.2 | 17.2 | 32.7 | 144.8 |
+| Cold start to first answer (s) | **0.01** | 0.27 | 0.78 | 0.04 | 1.01 | 1.02 | 1.24 | 0.20 |
+| Replace one document (durable) (ms) | **2.025** | 7.395 | 25.700 | 52.671 | 35.898 | 38.854 | n/c | n/c |
+| Delete one document (durable) (ms) | **1.308** | 5.349 | 7.517 | 27.478 | 9.268 | 9.319 | n/c | n/c |
 | Install size (MiB) | 5.0 | **0.0** | 6.3 | 16.0 | 5.5 | 5.5 | 347.9 | 52.6 |
 | Install distributions (count) | 65 | **0** | 2 | 1 |  |  | 16 | 1 |
 
@@ -808,7 +808,7 @@ Commit contract of one durable replace or delete, per system (rows compare only 
 
 ### beir:fiqa (57,600 documents, 500 queries), documents contract
 
-Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-fiqa-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-fiqa-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-fiqa-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-fiqa-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **documents contract: top-100 hits with stored text and metadata**. Every verdict in this section is the `warm` row (WARM) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5 (documents contract: docstore table read per hit); Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit); Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields); tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit); tantivy 0.27.0 (native Rust, pruning collector, documents contract); tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract).
 
@@ -818,17 +818,17 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|
 | nDCG@10 | 0.2654 | SQLite FTS5 (documents contract: docstore table read per hit) 0.2678 | 0.99x [0.95, 1.03] (paired per-query bootstrap, 500 queries); paired difference -0.0024 [-0.0135, +0.0074] | **TIE** |
 | recall@100 | 0.5422 | SQLite FTS5 (documents contract: docstore table read per hit) 0.5546 | 0.98x [0.95, 1.01] (paired per-query bootstrap, 500 queries); paired difference -0.0123 [-0.0303, +0.0036] | **TIE** |
-| QPS (single thread) (QPS) | 1,874 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,618 | 1.16x [1.12, 1.18] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 496 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 568 | 1.15x [1.10, 1.16] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 1,184 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,508 | 1.27x [1.18, 1.35] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 2.84 | SQLite FTS5 (documents contract: docstore table read per hit) 2.17 | 0.76x [0.75, 0.77] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| QPS (single thread) (QPS) | 1,878 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,647 | 1.14x [1.13, 1.18] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 494 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 555 | 1.12x [1.11, 1.16] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 1,187 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,436 | 1.21x [1.17, 1.32] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 2.82 | SQLite FTS5 (documents contract: docstore table read per hit) 2.13 | 0.76x [0.75, 0.76] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, build (MiB) | 221 | SQLite FTS5 (documents contract: docstore table read per hit) 144 | 0.65x [0.65, 0.65] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 89 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 105 | 1.18x [1.18, 1.18] (paired bootstrap, 10 rounds) | **WIN** |
+| Peak RSS, serving (MiB) | 89 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 105 | 1.18x [1.17, 1.18] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 82.8 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 41.2 | 0.50x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.01 | 0.56x [0.54, 0.58] (paired bootstrap, 10 rounds) | **LOSS** |
-| Replace one document (durable) (ms) | 1.289 | SQLite FTS5 (documents contract: docstore table read per hit) 9.942 | 7.71x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 0.441 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 6.114 | 13.85x (no interval) | **n/v** |
-| Install size (MiB) | 5.7 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 6.2 | 1.08x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.01 | 0.53x [0.52, 0.57] (paired bootstrap, 10 rounds) | **LOSS** |
+| Replace one document (durable) (ms) | 1.069 | SQLite FTS5 (documents contract: docstore table read per hit) 7.160 | 6.70x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.308 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 4.795 | 15.56x (no interval) | **n/v** |
+| Install size (MiB) | 5.8 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 6.2 | 1.08x (no interval) | **n/v** |
 | Install distributions (count) | 67 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 1 | 0.01x (no interval) | **n/v** |
 
 <details><summary>All systems</summary>
@@ -837,17 +837,17 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | 0.2654 | 0.2654 | **0.2678** | 0.2657 | 0.2657 | 0.2643 | 0.2643 | 0.2643 |
 | recall@100 | 0.5422 | 0.5422 | **0.5546** | 0.5445 | 0.5445 | 0.5406 | 0.5406 | 0.5406 |
-| QPS (single thread) (QPS) | **1,874** | 646 | 10 | 388 | 1,618 | 465 | 468 | 1,118 |
-| p50 latency (us) | **496** | 1,497 | 98,836 | 2,535 | 568 | 2,153 | 1,759 | 874 |
-| p99 latency (us) | **1,184** | 3,066 | 211,731 | 3,441 | 1,508 | 2,935 | 6,334 | 1,641 |
-| Ingest/build time (s) | 2.84 | 28.32 | **2.17** | 4.69 | 4.43 | 2.86 | 2.79 | 2.72 |
-| Peak RSS, build (MiB) | 221 | 291 | **144** | 540 | 676 | 170 | 157 | 157 |
-| Peak RSS, serving (MiB) | **89** | 263 | 146 | 165 | 179 | 105 | 244 | 244 |
+| QPS (single thread) (QPS) | **1,878** | 658 | 10 | 389 | 1,647 | 470 | 474 | 1,174 |
+| p50 latency (us) | **494** | 1,476 | 98,543 | 2,532 | 555 | 2,127 | 1,739 | 834 |
+| p99 latency (us) | **1,187** | 2,999 | 210,038 | 3,434 | 1,436 | 2,911 | 6,278 | 1,566 |
+| Ingest/build time (s) | 2.82 | 27.88 | **2.13** | 4.57 | 4.37 | 3.02 | 2.77 | 2.76 |
+| Peak RSS, build (MiB) | 221 | 290 | **144** | 539 | 670 | 170 | 157 | 157 |
+| Peak RSS, serving (MiB) | **89** | 263 | 145 | 163 | 182 | 105 | 244 | 244 |
 | On-disk size (MiB) | 82.8 | 104.2 | 72.2 | **41.2** | 54.6 | 46.5 | 46.5 | 46.5 |
-| Cold start to first answer (s) | 0.01 | 11.82 | 0.20 | 0.40 | 0.39 | 0.04 | 0.01 | **0.01** |
-| Replace one document (durable) (ms) | 1.289 | **1.175** | 9.942 | 18.057 | 20.777 | 40.606 | 33.597 | 30.622 |
-| Delete one document (durable) (ms) | **0.441** | 0.941 | 8.426 | 6.114 | 6.208 | 20.147 | 7.166 | 6.957 |
-| Install size (MiB) | 5.7 | 5.7 | **0.0** | 6.3 | 6.3 | 16.9 | 6.2 | 6.2 |
+| Cold start to first answer (s) | 0.01 | 11.73 | 0.20 | 0.39 | 0.37 | 0.04 | 0.01 | **0.01** |
+| Replace one document (durable) (ms) | 1.069 | **0.960** | 7.160 | 15.012 | 16.473 | 29.547 | 24.754 | 20.620 |
+| Delete one document (durable) (ms) | **0.308** | 0.810 | 5.429 | 4.812 | 4.829 | 15.064 | 4.980 | 4.795 |
+| Install size (MiB) | 5.8 | 5.8 | **0.0** | 6.3 | 6.3 | 16.9 | 6.2 | 6.2 |
 | Install distributions (count) | 67 | 67 | **0** | 2 | 2 | 1 |  |  |
 
 n/c: not comparable, the system's durable-operation contract differs from WARM's (see the commit contracts below).
@@ -872,18 +872,18 @@ WARM ingest modes. Verdicts above use `warm` (lexical-only ingest with the docum
 
 | Metric | warm (feeds verdicts) | warm-eager (reference) | eager / warm |
 |---|---|---|---|
-| QPS (single thread) (QPS) | 1,874 | 646 | 0.34x |
-| p50 latency (us) | 496 | 1,497 | 3.02x |
-| p99 latency (us) | 1,184 | 3,066 | 2.59x |
-| Ingest/build time (s) | 2.84 | 28.32 | 9.96x |
-| Peak RSS, serving (MiB) | 89 | 263 | 2.96x |
+| QPS (single thread) (QPS) | 1,878 | 658 | 0.35x |
+| p50 latency (us) | 494 | 1,476 | 2.99x |
+| p99 latency (us) | 1,187 | 2,999 | 2.53x |
+| Ingest/build time (s) | 2.82 | 27.88 | 9.88x |
+| Peak RSS, serving (MiB) | 89 | 263 | 2.95x |
 | On-disk size (MiB) | 82.8 | 104.2 | 1.26x |
 
 The two QPS intervals do not overlap although both rows run the same lexical search over the same index: the variance between ingest modes is unexplained, so neither figure alone is the engine's speed.
 
 ### beir:fiqa (57,600 documents, 500 queries), ids contract
 
-Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-fiqa-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-fiqa-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-fiqa-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-fiqa-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **ids contract: top-100 (id, score)**. Every verdict in this section is the `warm-lexical-api` row (WARM (lexical-only API search_lexical; reference)) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5; Apache Lucene 10.6.0 (JVM); tantivy-py 0.27.0 (CPython binding); tantivy 0.27.0 (native Rust, pruning collector); tantivy 0.27.0 (native Rust, exhaustive collector with Count); LanceDB FTS; DuckDB fts.
 
@@ -893,17 +893,17 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|
 | nDCG@10 | 0.2654 | SQLite FTS5 0.2678 | 0.99x [0.95, 1.03] (paired per-query bootstrap, 500 queries); paired difference -0.0024 [-0.0135, +0.0074] | **TIE** |
 | recall@100 | 0.5422 | SQLite FTS5 0.5546 | 0.98x [0.95, 1.01] (paired per-query bootstrap, 500 queries); paired difference -0.0123 [-0.0303, +0.0036] | **TIE** |
-| QPS (single thread) (QPS) | 2,184 | Apache Lucene 10.6.0 (JVM) 1,842 | 1.19x [1.16, 1.22] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 416 | Apache Lucene 10.6.0 (JVM) 490 | 1.18x [1.15, 1.20] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 1,109 | Apache Lucene 10.6.0 (JVM) 1,388 | 1.25x [1.18, 1.28] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 2.45 | SQLite FTS5 1.92 | 0.78x [0.75, 0.80] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, build (MiB) | 125 | SQLite FTS5 144 | 1.15x [1.15, 1.16] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 39 | tantivy-py 0.27.0 (CPython binding) 52 | 1.36x [1.36, 1.37] (paired bootstrap, 10 rounds) | **WIN** |
+| QPS (single thread) (QPS) | 2,203 | Apache Lucene 10.6.0 (JVM) 1,838 | 1.20x [1.17, 1.21] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 416 | Apache Lucene 10.6.0 (JVM) 493 | 1.19x [1.16, 1.19] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 1,099 | Apache Lucene 10.6.0 (JVM) 1,318 | 1.20x [1.15, 1.27] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 2.42 | SQLite FTS5 1.90 | 0.78x [0.78, 0.79] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| Peak RSS, build (MiB) | 125 | SQLite FTS5 144 | 1.15x [1.15, 1.15] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| Peak RSS, serving (MiB) | 39 | tantivy-py 0.27.0 (CPython binding) 52 | 1.36x [1.35, 1.37] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 25.4 | Apache Lucene 10.6.0 (JVM) 12.1 | 0.48x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.03 | 3.40x [3.22, 3.46] (paired bootstrap, 10 rounds) | **WIN** |
-| Replace one document (durable) (ms) | 1.231 | SQLite FTS5 4.675 | 3.80x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 0.432 | SQLite FTS5 4.155 | 9.62x (no interval) | **n/v** |
-| Install size (MiB) | 5.7 | tantivy 0.27.0 (native Rust, pruning collector) 6.2 | 1.08x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.03 | 3.30x [3.07, 3.40] (paired bootstrap, 10 rounds) | **WIN** |
+| Replace one document (durable) (ms) | 1.056 | SQLite FTS5 3.483 | 3.30x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.295 | SQLite FTS5 2.974 | 10.09x (no interval) | **n/v** |
+| Install size (MiB) | 5.8 | tantivy 0.27.0 (native Rust, pruning collector) 6.2 | 1.08x (no interval) | **n/v** |
 | Install distributions (count) | 67 | tantivy-py 0.27.0 (CPython binding) 1 | 0.01x (no interval) | **n/v** |
 
 <details><summary>All systems</summary>
@@ -912,17 +912,17 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | 0.2654 | **0.2678** | 0.2657 | 0.2643 | 0.2643 | 0.2643 | 0.2675 | 0.2330 |
 | recall@100 | 0.5422 | **0.5546** | 0.5445 | 0.5406 | 0.5406 | 0.5406 | 0.5541 | 0.5295 |
-| QPS (single thread) (QPS) | **2,184** | 10 | 1,842 | 919 | 506 | 1,377 | 270 | 28 |
-| p50 latency (us) | **416** | 99,193 | 490 | 1,088 | 1,590 | 710 | 3,579 | 36,138 |
-| p99 latency (us) | **1,109** | 212,749 | 1,388 | 1,855 | 6,191 | 1,468 | 5,387 | 42,704 |
-| Ingest/build time (s) | 2.45 | **1.92** | 3.92 | 2.79 | 2.68 | 2.72 | 2.93 | 6.24 |
-| Peak RSS, build (MiB) | **125** | 144 | 505 | 170 | 155 | 155 | 410 | 555 |
-| Peak RSS, serving (MiB) | **39** | 74 | 137 | 52 | 91 | 91 | 209 | 223 |
-| On-disk size (MiB) | 25.4 | 27.1 | **12.1** | 17.4 | 17.2 | 17.2 | 33.6 | 144.8 |
-| Cold start to first answer (s) | **0.01** | 0.20 | 0.54 | 0.03 | 0.93 | 0.92 | 0.96 | 0.16 |
-| Replace one document (durable) (ms) | **1.231** | 4.675 | 17.407 | 38.934 | 27.434 | 26.420 | n/c | n/c |
-| Delete one document (durable) (ms) | **0.432** | 4.155 | 5.576 | 19.219 | 6.516 | 6.805 | n/c | n/c |
-| Install size (MiB) | 5.7 | **0.0** | 6.3 | 16.9 | 6.2 | 6.2 | 386.8 | 58.2 |
+| QPS (single thread) (QPS) | **2,203** | 10 | 1,838 | 926 | 512 | 1,421 | 278 | 28 |
+| p50 latency (us) | **416** | 98,467 | 493 | 1,085 | 1,583 | 688 | 3,446 | 35,765 |
+| p99 latency (us) | **1,099** | 211,396 | 1,318 | 1,847 | 6,112 | 1,400 | 5,144 | 42,215 |
+| Ingest/build time (s) | 2.42 | **1.90** | 3.80 | 2.77 | 2.73 | 2.73 | 2.96 | 6.23 |
+| Peak RSS, build (MiB) | **125** | 144 | 498 | 170 | 155 | 155 | 416 | 539 |
+| Peak RSS, serving (MiB) | **39** | 74 | 143 | 52 | 91 | 91 | 210 | 223 |
+| On-disk size (MiB) | 25.4 | 27.1 | **12.1** | 17.4 | 17.2 | 17.2 | 33.1 | 144.8 |
+| Cold start to first answer (s) | **0.01** | 0.20 | 0.52 | 0.03 | 0.94 | 0.93 | 0.96 | 0.16 |
+| Replace one document (durable) (ms) | **1.056** | 3.483 | 14.795 | 29.783 | 19.840 | 19.645 | n/c | n/c |
+| Delete one document (durable) (ms) | **0.295** | 2.974 | 4.333 | 14.741 | 4.995 | 5.017 | n/c | n/c |
+| Install size (MiB) | 5.8 | **0.0** | 6.3 | 16.9 | 6.2 | 6.2 | 386.8 | 58.2 |
 | Install distributions (count) | 67 | **0** | 2 | 1 |  |  | 16 | 1 |
 
 n/c: not comparable, the system's durable-operation contract differs from WARM's (see the commit contracts below).
@@ -945,7 +945,7 @@ Commit contract of one durable replace or delete, per system (rows compare only 
 
 ### LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract
 
-Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1017-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-memory-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-memory-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1018-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-memory-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-memory-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **documents contract: top-100 hits with stored text and metadata**. Every verdict in this section is the `warm` row (WARM) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5 (documents contract: docstore table read per hit); Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit); Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields); tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit); tantivy 0.27.0 (native Rust, pruning collector, documents contract); tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract).
 
@@ -955,16 +955,16 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|
 | nDCG@10 | 0.4561 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 0.4627 | 0.99x [0.91, 1.04] (paired per-query bootstrap, 100 queries); paired difference -0.0065 [-0.0393, +0.0180] | **TIE** |
 | recall@100 | 0.8203 | SQLite FTS5 (documents contract: docstore table read per hit) 0.8392 | 0.98x [0.91, 1.03] (paired per-query bootstrap, 100 queries); paired difference -0.0188 [-0.0782, +0.0253] | **TIE** |
-| QPS (single thread) (QPS) | 2,308 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 999 | 2.31x [2.17, 2.39] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 414 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 975 | 2.36x [2.21, 2.46] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 647 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 1,375 | 2.13x [2.02, 2.27] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 3.14 | SQLite FTS5 (documents contract: docstore table read per hit) 2.01 | 0.64x [0.63, 0.65] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| QPS (single thread) (QPS) | 2,271 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 1,025 | 2.22x [2.08, 2.32] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 418 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 948 | 2.27x [2.14, 2.36] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 655 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 1,384 | 2.11x [2.02, 2.17] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 3.11 | SQLite FTS5 (documents contract: docstore table read per hit) 2.00 | 0.64x [0.64, 0.65] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, build (MiB) | 149 | SQLite FTS5 (documents contract: docstore table read per hit) 121 | 0.81x [0.81, 0.81] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, serving (MiB) | 81 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 68 | 0.84x [0.84, 0.84] (paired bootstrap, 10 rounds) | **LOSS** |
 | On-disk size (MiB) | 110.9 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 35.6 | 0.32x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.01 | 0.57x [0.55, 0.60] (paired bootstrap, 10 rounds) | **LOSS** |
-| Replace one document (durable) (ms) | 7.922 | SQLite FTS5 (documents contract: docstore table read per hit) 19.754 | 2.49x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 1.021 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 8.965 | 8.78x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.01 | 0.56x [0.55, 0.57] (paired bootstrap, 10 rounds) | **LOSS** |
+| Replace one document (durable) (ms) | 7.268 | SQLite FTS5 (documents contract: docstore table read per hit) 19.963 | 2.75x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 1.023 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 8.104 | 7.92x (no interval) | **n/v** |
 | Install size (MiB) | 5.0 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 5.5 | 1.10x (no interval) | **n/v** |
 | Install distributions (count) | 65 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 1 | 0.02x (no interval) | **n/v** |
 
@@ -974,16 +974,16 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | 0.4561 | 0.4561 | 0.4489 | **0.4627** | 0.4627 | 0.4532 | 0.4532 | 0.4532 |
 | recall@100 | 0.8203 | 0.8203 | **0.8392** | 0.8237 | 0.8237 | 0.8203 | 0.8203 | 0.8203 |
-| QPS (single thread) (QPS) | **2,308** | 914 | 24 | 149 | 785 | 377 | 709 | 999 |
-| p50 latency (us) | **414** | 1,044 | 34,007 | 6,648 | 1,226 | 2,625 | 1,289 | 975 |
-| p99 latency (us) | **647** | 1,641 | 142,834 | 7,722 | 2,039 | 3,180 | 3,122 | 1,375 |
-| Ingest/build time (s) | 3.14 | 29.48 | **2.01** | 5.61 | 5.62 | 3.26 | 3.20 | 3.19 |
-| Peak RSS, build (MiB) | 149 | 140 | **121** | 435 | 617 | 205 | 156 | 156 |
-| Peak RSS, serving (MiB) | 81 | 93 | 97 | 140 | 173 | **68** | 109 | 109 |
+| QPS (single thread) (QPS) | **2,271** | 936 | 24 | 150 | 785 | 381 | 729 | 1,025 |
+| p50 latency (us) | **418** | 1,016 | 33,719 | 6,619 | 1,225 | 2,595 | 1,253 | 948 |
+| p99 latency (us) | **655** | 1,597 | 143,054 | 7,717 | 2,080 | 3,133 | 3,001 | 1,384 |
+| Ingest/build time (s) | 3.11 | 28.23 | **2.00** | 5.49 | 5.50 | 3.24 | 3.17 | 3.16 |
+| Peak RSS, build (MiB) | 149 | 140 | **121** | 436 | 610 | 205 | 156 | 156 |
+| Peak RSS, serving (MiB) | 81 | 93 | 97 | 138 | 173 | **68** | 109 | 109 |
 | On-disk size (MiB) | 110.9 | 79.3 | 63.1 | **35.6** | 55.2 | 37.5 | 37.5 | 37.5 |
-| Cold start to first answer (s) | 0.01 | 3.75 | 0.08 | 0.59 | 0.57 | 0.05 | 0.01 | **0.01** |
-| Replace one document (durable) (ms) | 7.922 | **7.151** | 19.754 | 30.915 | 34.104 | 310.961 | 46.285 | 42.685 |
-| Delete one document (durable) (ms) | **1.021** | 2.343 | 12.047 | 8.965 | 9.049 | 336.312 | 11.625 | 10.808 |
+| Cold start to first answer (s) | 0.01 | 3.67 | 0.08 | 0.57 | 0.56 | 0.05 | 0.01 | **0.01** |
+| Replace one document (durable) (ms) | 7.268 | **6.693** | 19.963 | 28.618 | 31.954 | 323.342 | 42.040 | 39.143 |
+| Delete one document (durable) (ms) | **1.023** | 2.316 | 10.397 | 8.104 | 8.274 | 333.387 | 10.288 | 9.919 |
 | Install size (MiB) | 5.0 | 5.0 | **0.0** | 6.3 | 6.3 | 16.0 | 5.5 | 5.5 |
 | Install distributions (count) | 65 | 65 | **0** | 2 | 2 | 1 |  |  |
 
@@ -1009,10 +1009,10 @@ WARM ingest modes. Verdicts above use `warm` (lexical-only ingest with the docum
 
 | Metric | warm (feeds verdicts) | warm-eager (reference) | eager / warm |
 |---|---|---|---|
-| QPS (single thread) (QPS) | 2,308 | 914 | 0.40x |
-| p50 latency (us) | 414 | 1,044 | 2.52x |
-| p99 latency (us) | 647 | 1,641 | 2.54x |
-| Ingest/build time (s) | 3.14 | 29.48 | 9.38x |
+| QPS (single thread) (QPS) | 2,271 | 936 | 0.41x |
+| p50 latency (us) | 418 | 1,016 | 2.43x |
+| p99 latency (us) | 655 | 1,597 | 2.44x |
+| Ingest/build time (s) | 3.11 | 28.23 | 9.08x |
 | Peak RSS, serving (MiB) | 81 | 93 | 1.15x |
 | On-disk size (MiB) | 110.9 | 79.3 | 0.72x |
 
@@ -1020,7 +1020,7 @@ The two QPS intervals do not overlap although both rows run the same lexical sea
 
 ### LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract
 
-Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1017-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-memory-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-memory-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1018-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-memory-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-memory-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **ids contract: top-100 (id, score)**. Every verdict in this section is the `warm-lexical-api` row (WARM (lexical-only API search_lexical; reference)) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5; Apache Lucene 10.6.0 (JVM); tantivy-py 0.27.0 (CPython binding); tantivy 0.27.0 (native Rust, pruning collector); tantivy 0.27.0 (native Rust, exhaustive collector with Count); LanceDB FTS; DuckDB fts.
 
@@ -1030,16 +1030,16 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|
 | nDCG@10 | 0.4561 | Apache Lucene 10.6.0 (JVM) 0.4627 | 0.99x [0.91, 1.04] (paired per-query bootstrap, 100 queries); paired difference -0.0065 [-0.0393, +0.0180] | **TIE** |
 | recall@100 | 0.8203 | LanceDB FTS 0.8448 | 0.97x [0.91, 1.02] (paired per-query bootstrap, 100 queries); paired difference -0.0245 [-0.0800, +0.0175] | **TIE** |
-| QPS (single thread) (QPS) | 8,803 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 3,907 | 2.25x [2.22, 2.30] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 105 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 237 | 2.25x [2.22, 2.30] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 238 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 559 | 2.34x [2.24, 2.45] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 1.93 | SQLite FTS5 1.65 | 0.85x [0.85, 0.87] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| QPS (single thread) (QPS) | 8,782 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 3,930 | 2.23x [2.20, 2.27] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 106 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 236 | 2.23x [2.18, 2.28] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 227 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 555 | 2.44x [2.37, 2.56] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 1.92 | SQLite FTS5 1.66 | 0.86x [0.80, 0.87] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, build (MiB) | 113 | SQLite FTS5 121 | 1.07x [1.07, 1.07] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 32 | tantivy 0.27.0 (native Rust, pruning collector) 24 | 0.75x [0.75, 0.75] (paired bootstrap, 10 rounds) | **LOSS** |
+| Peak RSS, serving (MiB) | 32 | tantivy 0.27.0 (native Rust, pruning collector) 25 | 0.76x [0.76, 0.76] (paired bootstrap, 10 rounds) | **LOSS** |
 | On-disk size (MiB) | 24.0 | Apache Lucene 10.6.0 (JVM) 10.3 | 0.43x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.04 | 3.44x [3.29, 3.55] (paired bootstrap, 10 rounds) | **WIN** |
-| Replace one document (durable) (ms) | 8.061 | SQLite FTS5 10.925 | 1.36x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 1.124 | SQLite FTS5 5.696 | 5.07x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.04 | 3.35x [3.22, 3.44] (paired bootstrap, 10 rounds) | **WIN** |
+| Replace one document (durable) (ms) | 7.507 | SQLite FTS5 10.950 | 1.46x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.977 | SQLite FTS5 5.553 | 5.68x (no interval) | **n/v** |
 | Install size (MiB) | 5.0 | tantivy 0.27.0 (native Rust, pruning collector) 5.5 | 1.10x (no interval) | **n/v** |
 | Install distributions (count) | 65 | tantivy-py 0.27.0 (CPython binding) 1 | 0.02x (no interval) | **n/v** |
 
@@ -1047,18 +1047,18 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 
 | Metric | WARM (lexical-only API search_lexical; reference) | SQLite FTS5 | Apache Lucene 10.6.0 (JVM) | tantivy-py 0.27.0 (CPython binding) | tantivy 0.27.0 (native Rust, pruning collector) | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | LanceDB FTS | DuckDB fts |
 |---|---|---|---|---|---|---|---|---|
-| nDCG@10 | 0.4561 | 0.4489 | **0.4627** | 0.4532 | 0.4532 | 0.4532 | 0.4440 | 0.3887 |
+| nDCG@10 | 0.4561 | 0.4489 | **0.4627** | 0.4532 | 0.4532 | 0.4532 | 0.4440 | 0.3910 |
 | recall@100 | 0.8203 | 0.8392 | 0.8237 | 0.8203 | 0.8203 | 0.8203 | **0.8448** | 0.8378 |
-| QPS (single thread) (QPS) | **8,803** | 24 | 3,366 | 2,121 | 1,526 | 3,907 | 229 | 30 |
-| p50 latency (us) | **105** | 33,218 | 261 | 449 | 534 | 237 | 4,313 | 33,805 |
-| p99 latency (us) | **238** | 142,092 | 945 | 830 | 2,306 | 559 | 5,459 | 37,022 |
-| Ingest/build time (s) | 1.93 | **1.65** | 4.66 | 3.14 | 3.01 | 3.02 | 5.12 | 9.42 |
-| Peak RSS, build (MiB) | **113** | 121 | 429 | 205 | 139 | 139 | 447 | 559 |
-| Peak RSS, serving (MiB) | 32 | 42 | 133 | 33 | **24** | 24 | 180 | 186 |
-| On-disk size (MiB) | 24.0 | 19.3 | **10.3** | 13.7 | 13.7 | 13.7 | 31.2 | 56.3 |
-| Cold start to first answer (s) | **0.01** | 0.08 | 0.59 | 0.04 | 0.06 | 0.06 | 1.24 | 0.18 |
-| Replace one document (durable) (ms) | **8.061** | 10.925 | 29.562 | 138.045 | 40.517 | 41.365 | n/c | n/c |
-| Delete one document (durable) (ms) | **1.124** | 5.696 | 8.911 | 145.049 | 10.186 | 10.481 | n/c | n/c |
+| QPS (single thread) (QPS) | **8,782** | 24 | 3,398 | 2,100 | 1,537 | 3,930 | 233 | 30 |
+| p50 latency (us) | **106** | 32,898 | 259 | 457 | 529 | 236 | 4,254 | 33,301 |
+| p99 latency (us) | **227** | 141,891 | 944 | 833 | 2,281 | 555 | 5,358 | 36,455 |
+| Ingest/build time (s) | 1.92 | **1.66** | 4.60 | 3.09 | 3.02 | 3.00 | 5.04 | 9.43 |
+| Peak RSS, build (MiB) | **113** | 121 | 431 | 205 | 139 | 139 | 447 | 646 |
+| Peak RSS, serving (MiB) | 32 | 42 | 127 | 33 | **25** | 25 | 180 | 188 |
+| On-disk size (MiB) | 24.0 | 19.3 | **10.3** | 13.7 | 13.7 | 13.7 | 30.9 | 56.3 |
+| Cold start to first answer (s) | **0.01** | 0.08 | 0.58 | 0.04 | 0.06 | 0.06 | 1.23 | 0.18 |
+| Replace one document (durable) (ms) | **7.507** | 10.950 | 27.421 | 138.884 | 39.148 | 38.327 | n/c | n/c |
+| Delete one document (durable) (ms) | **0.977** | 5.553 | 8.042 | 135.340 | 9.472 | 9.498 | n/c | n/c |
 | Install size (MiB) | 5.0 | **0.0** | 6.3 | 16.0 | 5.5 | 5.5 | 347.9 | 52.6 |
 | Install distributions (count) | 65 | **0** | 2 | 1 |  |  | 16 | 1 |
 
@@ -1082,7 +1082,7 @@ Commit contract of one durable replace or delete, per system (rows compare only 
 
 ### LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), documents contract
 
-Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-memory-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-memory-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-memory-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-memory-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **documents contract: top-100 hits with stored text and metadata**. Every verdict in this section is the `warm` row (WARM) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5 (documents contract: docstore table read per hit); Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit); Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields); tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit); tantivy 0.27.0 (native Rust, pruning collector, documents contract); tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract).
 
@@ -1092,17 +1092,17 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|
 | nDCG@10 | 0.4561 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 0.4627 | 0.99x [0.91, 1.04] (paired per-query bootstrap, 100 queries); paired difference -0.0065 [-0.0393, +0.0180] | **TIE** |
 | recall@100 | 0.8203 | SQLite FTS5 (documents contract: docstore table read per hit) 0.8392 | 0.98x [0.91, 1.03] (paired per-query bootstrap, 100 queries); paired difference -0.0188 [-0.0782, +0.0253] | **TIE** |
-| QPS (single thread) (QPS) | 2,893 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 1,412 | 2.05x [1.86, 2.20] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 331 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 686 | 2.07x [1.86, 2.24] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 516 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 997 | 1.93x [1.78, 2.04] (paired bootstrap, 10 rounds) | **WIN** |
+| QPS (single thread) (QPS) | 3,006 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 1,506 | 2.00x [1.94, 2.14] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 314 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 648 | 2.06x [2.00, 2.22] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 497 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 942 | 1.90x [1.82, 1.98] (paired bootstrap, 10 rounds) | **WIN** |
 | Ingest/build time (s) | 2.15 | SQLite FTS5 (documents contract: docstore table read per hit) 1.39 | 0.64x [0.64, 0.65] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, build (MiB) | 150 | SQLite FTS5 (documents contract: docstore table read per hit) 118 | 0.78x [0.78, 0.79] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 81 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 66 | 0.82x [0.81, 0.82] (paired bootstrap, 10 rounds) | **LOSS** |
+| Peak RSS, build (MiB) | 150 | SQLite FTS5 (documents contract: docstore table read per hit) 118 | 0.79x [0.78, 0.79] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| Peak RSS, serving (MiB) | 81 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 66 | 0.81x [0.81, 0.82] (paired bootstrap, 10 rounds) | **LOSS** |
 | On-disk size (MiB) | 110.9 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 35.6 | 0.32x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.01 | 0.50x [0.48, 0.54] (paired bootstrap, 10 rounds) | **LOSS** |
-| Replace one document (durable) (ms) | 5.027 | SQLite FTS5 (documents contract: docstore table read per hit) 9.518 | 1.89x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 0.399 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 5.451 | 13.66x (no interval) | **n/v** |
-| Install size (MiB) | 5.7 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 6.2 | 1.08x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.01 | 0.51x [0.48, 0.52] (paired bootstrap, 10 rounds) | **LOSS** |
+| Replace one document (durable) (ms) | 4.811 | SQLite FTS5 (documents contract: docstore table read per hit) 7.646 | 1.59x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.356 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 4.270 | 12.01x (no interval) | **n/v** |
+| Install size (MiB) | 5.8 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 6.2 | 1.08x (no interval) | **n/v** |
 | Install distributions (count) | 67 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 1 | 0.01x (no interval) | **n/v** |
 
 <details><summary>All systems</summary>
@@ -1111,17 +1111,17 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | 0.4561 | 0.4561 | 0.4489 | **0.4627** | 0.4627 | 0.4532 | 0.4532 | 0.4532 |
 | recall@100 | 0.8203 | 0.8203 | **0.8392** | 0.8237 | 0.8237 | 0.8203 | 0.8203 | 0.8203 |
-| QPS (single thread) (QPS) | **2,893** | 1,280 | 30 | 187 | 1,140 | 491 | 930 | 1,412 |
-| p50 latency (us) | **331** | 734 | 26,760 | 5,360 | 848 | 2,016 | 971 | 686 |
-| p99 latency (us) | **516** | 1,360 | 107,960 | 6,096 | 1,399 | 2,360 | 2,569 | 997 |
-| Ingest/build time (s) | 2.15 | 18.08 | **1.39** | 4.14 | 4.03 | 2.49 | 2.38 | 2.38 |
-| Peak RSS, build (MiB) | 150 | 141 | **118** | 439 | 554 | 203 | 155 | 154 |
-| Peak RSS, serving (MiB) | 81 | 92 | 95 | 144 | 181 | **66** | 110 | 110 |
+| QPS (single thread) (QPS) | **3,006** | 1,302 | 31 | 185 | 1,345 | 492 | 937 | 1,506 |
+| p50 latency (us) | **314** | 718 | 26,626 | 5,382 | 701 | 2,009 | 957 | 648 |
+| p99 latency (us) | **497** | 1,331 | 107,806 | 6,161 | 1,207 | 2,399 | 2,581 | 942 |
+| Ingest/build time (s) | 2.15 | 17.53 | **1.39** | 4.12 | 3.95 | 2.47 | 2.44 | 2.43 |
+| Peak RSS, build (MiB) | 150 | 141 | **118** | 440 | 551 | 203 | 154 | 156 |
+| Peak RSS, serving (MiB) | 81 | 92 | 95 | 145 | 175 | **66** | 110 | 110 |
 | On-disk size (MiB) | 110.9 | 79.3 | 63.1 | **35.6** | 55.2 | 37.5 | 37.5 | 37.5 |
-| Cold start to first answer (s) | 0.01 | 3.09 | 0.06 | 0.39 | 0.37 | 0.04 | 0.01 | **0.01** |
-| Replace one document (durable) (ms) | 5.027 | **4.599** | 9.518 | 19.537 | 22.057 | 113.258 | 31.611 | 29.250 |
-| Delete one document (durable) (ms) | **0.399** | 1.502 | 7.562 | 5.451 | 5.721 | 122.958 | 6.913 | 7.101 |
-| Install size (MiB) | 5.7 | 5.7 | **0.0** | 6.3 | 6.3 | 16.9 | 6.2 | 6.2 |
+| Cold start to first answer (s) | 0.01 | 3.04 | 0.06 | 0.39 | 0.36 | 0.04 | 0.01 | **0.01** |
+| Replace one document (durable) (ms) | 4.811 | **4.349** | 7.646 | 18.774 | 20.163 | 116.430 | 24.600 | 24.540 |
+| Delete one document (durable) (ms) | **0.356** | 1.386 | 5.793 | 4.270 | 4.653 | 122.691 | 6.057 | 5.721 |
+| Install size (MiB) | 5.8 | 5.8 | **0.0** | 6.3 | 6.3 | 16.9 | 6.2 | 6.2 |
 | Install distributions (count) | 67 | 67 | **0** | 2 | 2 | 1 |  |  |
 
 n/c: not comparable, the system's durable-operation contract differs from WARM's (see the commit contracts below).
@@ -1146,10 +1146,10 @@ WARM ingest modes. Verdicts above use `warm` (lexical-only ingest with the docum
 
 | Metric | warm (feeds verdicts) | warm-eager (reference) | eager / warm |
 |---|---|---|---|
-| QPS (single thread) (QPS) | 2,893 | 1,280 | 0.44x |
-| p50 latency (us) | 331 | 734 | 2.22x |
-| p99 latency (us) | 516 | 1,360 | 2.63x |
-| Ingest/build time (s) | 2.15 | 18.08 | 8.39x |
+| QPS (single thread) (QPS) | 3,006 | 1,302 | 0.43x |
+| p50 latency (us) | 314 | 718 | 2.28x |
+| p99 latency (us) | 497 | 1,331 | 2.68x |
+| Ingest/build time (s) | 2.15 | 17.53 | 8.16x |
 | Peak RSS, serving (MiB) | 81 | 92 | 1.14x |
 | On-disk size (MiB) | 110.9 | 79.3 | 0.72x |
 
@@ -1157,7 +1157,7 @@ The two QPS intervals do not overlap although both rows run the same lexical sea
 
 ### LongMemEval-dev session corpus (search speed only, not memory QA) (4,559 documents, 100 queries), ids contract
 
-Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-memory-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-memory-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-memory-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-memory-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **ids contract: top-100 (id, score)**. Every verdict in this section is the `warm-lexical-api` row (WARM (lexical-only API search_lexical; reference)) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5; Apache Lucene 10.6.0 (JVM); tantivy-py 0.27.0 (CPython binding); tantivy 0.27.0 (native Rust, pruning collector); tantivy 0.27.0 (native Rust, exhaustive collector with Count); LanceDB FTS; DuckDB fts.
 
@@ -1167,17 +1167,17 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|
 | nDCG@10 | 0.4561 | Apache Lucene 10.6.0 (JVM) 0.4627 | 0.99x [0.91, 1.04] (paired per-query bootstrap, 100 queries); paired difference -0.0065 [-0.0393, +0.0180] | **TIE** |
 | recall@100 | 0.8203 | LanceDB FTS 0.8448 | 0.97x [0.91, 1.02] (paired per-query bootstrap, 100 queries); paired difference -0.0245 [-0.0800, +0.0175] | **TIE** |
-| QPS (single thread) (QPS) | 12,009 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 5,330 | 2.25x [2.21, 2.32] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 77 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 175 | 2.27x [2.23, 2.31] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 166 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 403 | 2.42x [2.32, 2.53] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 1.50 | SQLite FTS5 1.30 | 0.86x [0.86, 0.87] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, build (MiB) | 114 | SQLite FTS5 118 | 1.04x [1.04, 1.04] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 33 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 25 | 0.77x [0.76, 0.77] (paired bootstrap, 10 rounds) | **LOSS** |
+| QPS (single thread) (QPS) | 12,243 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 5,439 | 2.25x [2.23, 2.28] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 76 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 171 | 2.26x [2.23, 2.28] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 161 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 388 | 2.41x [2.31, 2.48] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 1.44 | SQLite FTS5 1.25 | 0.87x [0.86, 0.87] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| Peak RSS, build (MiB) | 114 | SQLite FTS5 118 | 1.04x [1.03, 1.04] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| Peak RSS, serving (MiB) | 33 | tantivy 0.27.0 (native Rust, pruning collector) 25 | 0.77x [0.76, 0.77] (paired bootstrap, 10 rounds) | **LOSS** |
 | On-disk size (MiB) | 24.0 | Apache Lucene 10.6.0 (JVM) 10.3 | 0.43x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.03 | 2.97x [2.72, 3.13] (paired bootstrap, 10 rounds) | **WIN** |
-| Replace one document (durable) (ms) | 5.080 | SQLite FTS5 4.747 | 0.93x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 0.414 | SQLite FTS5 3.880 | 9.38x (no interval) | **n/v** |
-| Install size (MiB) | 5.7 | tantivy 0.27.0 (native Rust, pruning collector) 6.2 | 1.08x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.03 | 3.05x [2.88, 3.16] (paired bootstrap, 10 rounds) | **WIN** |
+| Replace one document (durable) (ms) | 4.771 | SQLite FTS5 3.765 | 0.79x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.318 | SQLite FTS5 2.915 | 9.17x (no interval) | **n/v** |
+| Install size (MiB) | 5.8 | tantivy 0.27.0 (native Rust, pruning collector) 6.2 | 1.08x (no interval) | **n/v** |
 | Install distributions (count) | 67 | tantivy-py 0.27.0 (CPython binding) 1 | 0.01x (no interval) | **n/v** |
 
 <details><summary>All systems</summary>
@@ -1186,17 +1186,17 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | 0.4561 | 0.4489 | **0.4627** | 0.4532 | 0.4532 | 0.4532 | 0.4440 | 0.3910 |
 | recall@100 | 0.8203 | 0.8392 | 0.8237 | 0.8203 | 0.8203 | 0.8203 | **0.8448** | 0.8378 |
-| QPS (single thread) (QPS) | **12,009** | 31 | 4,013 | 2,868 | 1,734 | 5,330 | 368 | 34 |
-| p50 latency (us) | **77** | 26,106 | 221 | 331 | 466 | 175 | 2,688 | 30,697 |
-| p99 latency (us) | **166** | 107,387 | 687 | 603 | 2,070 | 403 | 3,465 | 33,451 |
-| Ingest/build time (s) | 1.50 | **1.30** | 3.36 | 2.42 | 2.33 | 2.34 | 3.93 | 6.70 |
-| Peak RSS, build (MiB) | **114** | 118 | 424 | 203 | 140 | 140 | 451 | 557 |
-| Peak RSS, serving (MiB) | 33 | 39 | 127 | 32 | 25 | **25** | 184 | 175 |
-| On-disk size (MiB) | 24.0 | 19.3 | **10.3** | 13.7 | 13.7 | 13.7 | 32.3 | 56.3 |
-| Cold start to first answer (s) | **0.01** | 0.06 | 0.40 | 0.03 | 0.05 | 0.05 | 0.96 | 0.15 |
-| Replace one document (durable) (ms) | 5.080 | **4.747** | 20.148 | 61.765 | 27.608 | 28.033 | n/c | n/c |
-| Delete one document (durable) (ms) | **0.414** | 3.880 | 5.276 | 60.210 | 6.603 | 6.405 | n/c | n/c |
-| Install size (MiB) | 5.7 | **0.0** | 6.3 | 16.9 | 6.2 | 6.2 | 386.8 | 58.2 |
+| QPS (single thread) (QPS) | **12,243** | 31 | 4,094 | 2,893 | 1,739 | 5,439 | 375 | 34 |
+| p50 latency (us) | **76** | 26,084 | 220 | 330 | 465 | 171 | 2,631 | 30,615 |
+| p99 latency (us) | **161** | 107,252 | 606 | 598 | 2,065 | 388 | 3,304 | 32,790 |
+| Ingest/build time (s) | 1.44 | **1.25** | 3.34 | 2.42 | 2.37 | 2.38 | 3.89 | 6.58 |
+| Peak RSS, build (MiB) | **114** | 118 | 422 | 203 | 138 | 139 | 433 | 563 |
+| Peak RSS, serving (MiB) | 33 | 39 | 126 | 32 | **25** | 25 | 184 | 175 |
+| On-disk size (MiB) | 24.0 | 19.3 | **10.3** | 13.7 | 13.7 | 13.7 | 31.8 | 56.3 |
+| Cold start to first answer (s) | **0.01** | 0.06 | 0.38 | 0.03 | 0.05 | 0.05 | 0.95 | 0.15 |
+| Replace one document (durable) (ms) | 4.771 | **3.765** | 17.882 | 59.687 | 22.958 | 22.779 | n/c | n/c |
+| Delete one document (durable) (ms) | **0.318** | 2.915 | 4.333 | 59.166 | 5.402 | 5.408 | n/c | n/c |
+| Install size (MiB) | 5.8 | **0.0** | 6.3 | 16.9 | 6.2 | 6.2 | 386.8 | 58.2 |
 | Install distributions (count) | 67 | **0** | 2 | 1 |  |  | 16 | 1 |
 
 n/c: not comparable, the system's durable-operation contract differs from WARM's (see the commit contracts below).
@@ -1445,7 +1445,7 @@ Commit contract of one durable replace or delete, per system (rows compare only 
 
 ### beir:nfcorpus (3,633 documents, 324 queries), documents contract
 
-Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1017-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-nfcorpus-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-nfcorpus-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1018-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-nfcorpus-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-nfcorpus-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **documents contract: top-100 hits with stored text and metadata**. Every verdict in this section is the `warm` row (WARM) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5 (documents contract: docstore table read per hit); Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit); Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields); tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit); tantivy 0.27.0 (native Rust, pruning collector, documents contract); tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract).
 
@@ -1455,16 +1455,16 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|
 | nDCG@10 | 0.2916 | SQLite FTS5 (documents contract: docstore table read per hit) 0.2914 | 1.00x [0.99, 1.01] (paired per-query bootstrap, 324 queries); paired difference +0.0002 [-0.0038, +0.0041] | **TIE** |
 | recall@100 | 0.2274 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 0.2276 | 1.00x [0.98, 1.02] (paired per-query bootstrap, 324 queries); paired difference -0.0001 [-0.0038, +0.0050] | **TIE** |
-| QPS (single thread) (QPS) | 11,016 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 7,135 | 1.54x [1.48, 1.62] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 114 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 145 | 1.28x [1.21, 1.35] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 182 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 315 | 1.73x [1.65, 1.79] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 0.41 | SQLite FTS5 (documents contract: docstore table read per hit) 0.29 | 0.70x [0.68, 0.72] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| QPS (single thread) (QPS) | 11,141 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 7,417 | 1.50x [1.42, 1.58] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 112 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 137 | 1.22x [1.16, 1.30] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 174 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 312 | 1.80x [1.71, 1.87] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 0.41 | SQLite FTS5 (documents contract: docstore table read per hit) 0.28 | 0.69x [0.67, 0.70] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, build (MiB) | 54 | SQLite FTS5 (documents contract: docstore table read per hit) 35 | 0.65x [0.65, 0.65] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 23 | SQLite FTS5 (documents contract: docstore table read per hit) 49 | 2.12x [2.12, 2.13] (paired bootstrap, 10 rounds) | **WIN** |
+| Peak RSS, serving (MiB) | 23 | SQLite FTS5 (documents contract: docstore table read per hit) 49 | 2.13x [2.12, 2.13] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 16.3 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 4.8 | 0.30x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.01 | 0.71x [0.69, 0.72] (paired bootstrap, 10 rounds) | **LOSS** |
-| Replace one document (durable) (ms) | 2.714 | SQLite FTS5 (documents contract: docstore table read per hit) 12.233 | 4.51x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 1.001 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 7.322 | 7.31x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.01 | 0.72x [0.70, 0.73] (paired bootstrap, 10 rounds) | **LOSS** |
+| Replace one document (durable) (ms) | 2.666 | SQLite FTS5 (documents contract: docstore table read per hit) 10.938 | 4.10x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.978 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 7.002 | 7.16x (no interval) | **n/v** |
 | Install size (MiB) | 5.0 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 5.5 | 1.10x (no interval) | **n/v** |
 | Install distributions (count) | 65 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 1 | 0.02x (no interval) | **n/v** |
 
@@ -1474,16 +1474,16 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | **0.2916** | 0.2916 | 0.2914 | 0.2897 | 0.2897 | 0.2903 | 0.2903 | 0.2903 |
 | recall@100 | 0.2274 | 0.2274 | 0.2271 | **0.2276** | 0.2276 | 0.2269 | 0.2269 | 0.2269 |
-| QPS (single thread) (QPS) | **11,016** | 4,769 | 374 | 571 | 7,135 | 1,350 | 5,608 | 6,588 |
-| p50 latency (us) | **114** | 259 | 1,063 | 2,474 | 145 | 999 | 194 | 180 |
-| p99 latency (us) | **182** | 409 | 9,210 | 3,280 | 1,007 | 1,270 | 437 | 315 |
-| Ingest/build time (s) | 0.41 | 4.12 | **0.29** | 1.43 | 1.35 | 0.48 | 0.46 | 0.46 |
-| Peak RSS, build (MiB) | 54 | 83 | **35** | 174 | 194 | 61 | 39 | 39 |
-| Peak RSS, serving (MiB) | **23** | 36 | 49 | 125 | 149 | 51 | 84 | 84 |
+| QPS (single thread) (QPS) | **11,141** | 5,129 | 374 | 574 | 7,417 | 1,347 | 5,694 | 6,561 |
+| p50 latency (us) | **112** | 245 | 1,059 | 2,467 | 137 | 998 | 195 | 182 |
+| p99 latency (us) | **174** | 370 | 9,197 | 3,237 | 971 | 1,261 | 434 | 312 |
+| Ingest/build time (s) | 0.41 | 3.96 | **0.28** | 1.40 | 1.32 | 0.47 | 0.46 | 0.46 |
+| Peak RSS, build (MiB) | 54 | 83 | **35** | 175 | 194 | 62 | 39 | 39 |
+| Peak RSS, serving (MiB) | **23** | 36 | 49 | 127 | 146 | 51 | 85 | 85 |
 | On-disk size (MiB) | 16.3 | 9.6 | 9.3 | **4.8** | 7.0 | 5.3 | 5.3 | 5.3 |
-| Cold start to first answer (s) | 0.01 | 0.16 | 0.05 | 0.56 | 0.55 | 0.04 | 0.01 | **0.01** |
-| Replace one document (durable) (ms) | **2.714** | 2.767 | 12.233 | 25.755 | 26.778 | 70.433 | 38.275 | 38.313 |
-| Delete one document (durable) (ms) | **1.001** | 1.514 | 11.648 | 7.656 | 7.322 | 66.336 | 9.520 | 9.736 |
+| Cold start to first answer (s) | 0.01 | 0.16 | 0.05 | 0.56 | 0.54 | 0.04 | 0.01 | **0.01** |
+| Replace one document (durable) (ms) | 2.666 | **2.462** | 10.938 | 24.871 | 26.191 | 70.112 | 36.833 | 36.293 |
+| Delete one document (durable) (ms) | **0.978** | 1.507 | 10.625 | 7.002 | 7.206 | 66.056 | 9.634 | 9.507 |
 | Install size (MiB) | 5.0 | 5.0 | **0.0** | 6.3 | 6.3 | 16.0 | 5.5 | 5.5 |
 | Install distributions (count) | 65 | 65 | **0** | 2 | 2 | 1 |  |  |
 
@@ -1509,10 +1509,10 @@ WARM ingest modes. Verdicts above use `warm` (lexical-only ingest with the docum
 
 | Metric | warm (feeds verdicts) | warm-eager (reference) | eager / warm |
 |---|---|---|---|
-| QPS (single thread) (QPS) | 11,016 | 4,769 | 0.43x |
-| p50 latency (us) | 114 | 259 | 2.27x |
-| p99 latency (us) | 182 | 409 | 2.25x |
-| Ingest/build time (s) | 0.41 | 4.12 | 9.96x |
+| QPS (single thread) (QPS) | 11,141 | 5,129 | 0.46x |
+| p50 latency (us) | 112 | 245 | 2.18x |
+| p99 latency (us) | 174 | 370 | 2.13x |
+| Ingest/build time (s) | 0.41 | 3.96 | 9.67x |
 | Peak RSS, serving (MiB) | 23 | 36 | 1.57x |
 | On-disk size (MiB) | 16.3 | 9.6 | 0.59x |
 
@@ -1520,7 +1520,7 @@ The two QPS intervals do not overlap although both rows run the same lexical sea
 
 ### beir:nfcorpus (3,633 documents, 324 queries), ids contract
 
-Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1017-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-nfcorpus-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-nfcorpus-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1018-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-nfcorpus-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-nfcorpus-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **ids contract: top-100 (id, score)**. Every verdict in this section is the `warm-lexical-api` row (WARM (lexical-only API search_lexical; reference)) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5; Apache Lucene 10.6.0 (JVM); tantivy-py 0.27.0 (CPython binding); tantivy 0.27.0 (native Rust, pruning collector); tantivy 0.27.0 (native Rust, exhaustive collector with Count); LanceDB FTS; DuckDB fts.
 
@@ -1530,16 +1530,16 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|
 | nDCG@10 | 0.2916 | LanceDB FTS 0.2956 | 0.99x [0.96, 1.01] (paired per-query bootstrap, 324 queries); paired difference -0.0040 [-0.0118, +0.0039] | **TIE** |
 | recall@100 | 0.2274 | Apache Lucene 10.6.0 (JVM) 0.2276 | 1.00x [0.98, 1.02] (paired per-query bootstrap, 324 queries); paired difference -0.0001 [-0.0038, +0.0050] | **TIE** |
-| QPS (single thread) (QPS) | 30,868 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 22,335 | 1.38x [1.36, 1.40] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 25 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 30 | 1.21x [1.17, 1.24] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 90 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 142 | 1.57x [1.52, 1.61] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 0.35 | SQLite FTS5 0.23 | 0.67x [0.67, 0.68] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, build (MiB) | 40 | SQLite FTS5 35 | 0.88x [0.88, 0.88] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 14 | SQLite FTS5 31 | 2.20x [2.20, 2.21] (paired bootstrap, 10 rounds) | **WIN** |
+| QPS (single thread) (QPS) | 31,086 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 22,519 | 1.38x [1.36, 1.41] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 25 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 30 | 1.20x [1.18, 1.23] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 92 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 141 | 1.53x [1.47, 1.61] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 0.34 | SQLite FTS5 0.23 | 0.68x [0.66, 0.69] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| Peak RSS, build (MiB) | 40 | SQLite FTS5 35 | 0.87x [0.87, 0.87] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| Peak RSS, serving (MiB) | 14 | SQLite FTS5 31 | 2.22x [2.21, 2.23] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 5.3 | Apache Lucene 10.6.0 (JVM) 1.5 | 0.28x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.04 | 5.78x [5.67, 6.10] (paired bootstrap, 10 rounds) | **WIN** |
-| Replace one document (durable) (ms) | 2.941 | SQLite FTS5 6.863 | 2.33x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 0.981 | SQLite FTS5 6.086 | 6.20x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.04 | 5.83x [5.70, 6.03] (paired bootstrap, 10 rounds) | **WIN** |
+| Replace one document (durable) (ms) | 2.615 | SQLite FTS5 6.458 | 2.47x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 1.002 | SQLite FTS5 5.849 | 5.84x (no interval) | **n/v** |
 | Install size (MiB) | 5.0 | tantivy 0.27.0 (native Rust, pruning collector) 5.5 | 1.10x (no interval) | **n/v** |
 | Install distributions (count) | 65 | tantivy-py 0.27.0 (CPython binding) 1 | 0.02x (no interval) | **n/v** |
 
@@ -1549,16 +1549,16 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | 0.2916 | 0.2914 | 0.2897 | 0.2903 | 0.2903 | 0.2903 | **0.2956** | 0.2875 |
 | recall@100 | 0.2274 | 0.2271 | **0.2276** | 0.2269 | 0.2269 | 0.2269 | 0.2272 | 0.2247 |
-| QPS (single thread) (QPS) | **30,868** | 396 | 19,904 | 6,201 | 14,654 | 22,335 | 274 | 58 |
-| p50 latency (us) | **25** | 854 | 37 | 182 | 40 | 30 | 3,668 | 17,597 |
-| p99 latency (us) | **90** | 8,963 | 175 | 334 | 263 | 142 | 4,643 | 22,392 |
-| Ingest/build time (s) | 0.35 | **0.23** | 1.23 | 0.45 | 0.45 | 0.45 | 1.75 | 1.46 |
-| Peak RSS, build (MiB) | 40 | **35** | 162 | 62 | 37 | 37 | 217 | 236 |
-| Peak RSS, serving (MiB) | **14** | 31 | 138 | 36 | 40 | 40 | 184 | 165 |
+| QPS (single thread) (QPS) | **31,086** | 397 | 20,133 | 6,182 | 14,748 | 22,519 | 272 | 59 |
+| p50 latency (us) | **25** | 854 | 36 | 185 | 40 | 30 | 3,699 | 17,269 |
+| p99 latency (us) | **92** | 8,912 | 169 | 328 | 264 | 141 | 4,472 | 22,186 |
+| Ingest/build time (s) | 0.34 | **0.23** | 1.22 | 0.46 | 0.44 | 0.44 | 1.69 | 1.42 |
+| Peak RSS, build (MiB) | 40 | **35** | 166 | 62 | 37 | 37 | 219 | 225 |
+| Peak RSS, serving (MiB) | **14** | 31 | 138 | 36 | 40 | 40 | 185 | 165 |
 | On-disk size (MiB) | 5.3 | 4.0 | **1.5** | 2.0 | 2.0 | 2.0 | 4.7 | 10.5 |
-| Cold start to first answer (s) | **0.01** | 0.05 | 0.58 | 0.04 | 0.06 | 0.06 | 1.22 | 0.17 |
-| Replace one document (durable) (ms) | **2.941** | 6.863 | 26.032 | 58.097 | 38.808 | 38.365 | n/c | n/c |
-| Delete one document (durable) (ms) | **0.981** | 6.086 | 8.324 | 34.627 | 9.603 | 10.102 | n/c | n/c |
+| Cold start to first answer (s) | **0.01** | 0.05 | 0.57 | 0.04 | 0.06 | 0.06 | 1.26 | 0.16 |
+| Replace one document (durable) (ms) | **2.615** | 6.458 | 25.225 | 55.686 | 36.362 | 35.629 | n/c | n/c |
+| Delete one document (durable) (ms) | **1.002** | 5.849 | 7.952 | 33.830 | 9.200 | 9.334 | n/c | n/c |
 | Install size (MiB) | 5.0 | **0.0** | 6.3 | 16.0 | 5.5 | 5.5 | 347.9 | 52.6 |
 | Install distributions (count) | 65 | **0** | 2 | 1 |  |  | 16 | 1 |
 
@@ -1582,7 +1582,7 @@ Commit contract of one durable replace or delete, per system (rows compare only 
 
 ### beir:nfcorpus (3,633 documents, 324 queries), documents contract
 
-Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-nfcorpus-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-nfcorpus-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-nfcorpus-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-nfcorpus-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **documents contract: top-100 hits with stored text and metadata**. Every verdict in this section is the `warm` row (WARM) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5 (documents contract: docstore table read per hit); Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit); Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields); tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit); tantivy 0.27.0 (native Rust, pruning collector, documents contract); tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract).
 
@@ -1592,17 +1592,17 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|
 | nDCG@10 | 0.2916 | SQLite FTS5 (documents contract: docstore table read per hit) 0.2914 | 1.00x [0.99, 1.01] (paired per-query bootstrap, 324 queries); paired difference +0.0002 [-0.0038, +0.0041] | **TIE** |
 | recall@100 | 0.2274 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 0.2276 | 1.00x [0.98, 1.02] (paired per-query bootstrap, 324 queries); paired difference -0.0001 [-0.0038, +0.0050] | **TIE** |
-| QPS (single thread) (QPS) | 16,134 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 10,260 | 1.57x [1.46, 1.69] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 76 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 96 | 1.27x [1.18, 1.41] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 120 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 213 | 1.77x [1.70, 1.92] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 0.31 | SQLite FTS5 (documents contract: docstore table read per hit) 0.20 | 0.65x [0.63, 0.69] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, build (MiB) | 54 | SQLite FTS5 (documents contract: docstore table read per hit) 33 | 0.60x [0.60, 0.61] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 24 | SQLite FTS5 (documents contract: docstore table read per hit) 47 | 1.98x [1.98, 1.99] (paired bootstrap, 10 rounds) | **WIN** |
+| QPS (single thread) (QPS) | 16,744 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 10,557 | 1.59x [1.48, 1.68] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 72 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 94 | 1.29x [1.17, 1.40] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 116 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 213 | 1.84x [1.78, 1.91] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 0.30 | SQLite FTS5 (documents contract: docstore table read per hit) 0.20 | 0.66x [0.65, 0.67] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| Peak RSS, build (MiB) | 54 | SQLite FTS5 (documents contract: docstore table read per hit) 33 | 0.60x [0.60, 0.60] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| Peak RSS, serving (MiB) | 24 | SQLite FTS5 (documents contract: docstore table read per hit) 47 | 1.98x [1.97, 1.99] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 16.3 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 4.8 | 0.30x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 0.00 | 0.63x [0.60, 0.68] (paired bootstrap, 10 rounds) | **LOSS** |
-| Replace one document (durable) (ms) | 1.707 | SQLite FTS5 (documents contract: docstore table read per hit) 8.708 | 5.10x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 0.407 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 4.672 | 11.49x (no interval) | **n/v** |
-| Install size (MiB) | 5.7 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 6.2 | 1.08x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.00 | 0.62x [0.61, 0.64] (paired bootstrap, 10 rounds) | **LOSS** |
+| Replace one document (durable) (ms) | 1.587 | SQLite FTS5 (documents contract: docstore table read per hit) 6.516 | 4.11x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.310 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 3.914 | 12.64x (no interval) | **n/v** |
+| Install size (MiB) | 5.8 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 6.2 | 1.08x (no interval) | **n/v** |
 | Install distributions (count) | 67 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 1 | 0.01x (no interval) | **n/v** |
 
 <details><summary>All systems</summary>
@@ -1611,17 +1611,17 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | **0.2916** | 0.2916 | 0.2914 | 0.2897 | 0.2897 | 0.2903 | 0.2903 | 0.2903 |
 | recall@100 | 0.2274 | 0.2274 | 0.2271 | **0.2276** | 0.2276 | 0.2269 | 0.2269 | 0.2269 |
-| QPS (single thread) (QPS) | **16,134** | 8,207 | 513 | 697 | 10,260 | 1,643 | 7,984 | 9,481 |
-| p50 latency (us) | **76** | 142 | 737 | 2,036 | 96 | 822 | 133 | 126 |
-| p99 latency (us) | **120** | 253 | 6,957 | 2,615 | 620 | 1,040 | 340 | 213 |
-| Ingest/build time (s) | 0.31 | 2.20 | **0.20** | 0.95 | 0.88 | 0.36 | 0.34 | 0.35 |
-| Peak RSS, build (MiB) | 54 | 83 | **33** | 167 | 166 | 60 | 40 | 40 |
-| Peak RSS, serving (MiB) | **24** | 37 | 47 | 132 | 167 | 50 | 85 | 85 |
+| QPS (single thread) (QPS) | **16,744** | 8,357 | 514 | 695 | 10,557 | 1,646 | 7,783 | 9,467 |
+| p50 latency (us) | **72** | 139 | 735 | 2,041 | 94 | 821 | 135 | 126 |
+| p99 latency (us) | **116** | 252 | 6,922 | 2,670 | 607 | 1,036 | 346 | 213 |
+| Ingest/build time (s) | 0.30 | 2.26 | **0.20** | 0.94 | 0.88 | 0.35 | 0.34 | 0.34 |
+| Peak RSS, build (MiB) | 54 | 83 | **33** | 167 | 166 | 60 | 40 | 39 |
+| Peak RSS, serving (MiB) | **24** | 37 | 47 | 130 | 164 | 50 | 85 | 85 |
 | On-disk size (MiB) | 16.3 | 9.5 | 9.3 | **4.8** | 7.0 | 5.3 | 5.3 | 5.3 |
-| Cold start to first answer (s) | 0.01 | 0.12 | 0.03 | 0.37 | 0.36 | 0.03 | **0.00** | 0.00 |
-| Replace one document (durable) (ms) | 1.707 | **1.615** | 8.708 | 17.781 | 17.470 | 43.516 | 25.913 | 26.864 |
-| Delete one document (durable) (ms) | **0.407** | 0.746 | 8.515 | 5.311 | 4.672 | 29.990 | 6.855 | 6.970 |
-| Install size (MiB) | 5.7 | 5.7 | **0.0** | 6.3 | 6.3 | 16.9 | 6.2 | 6.2 |
+| Cold start to first answer (s) | 0.01 | 0.12 | 0.04 | 0.38 | 0.36 | 0.03 | 0.00 | **0.00** |
+| Replace one document (durable) (ms) | 1.587 | **1.406** | 6.516 | 15.278 | 15.275 | 37.492 | 23.938 | 24.387 |
+| Delete one document (durable) (ms) | **0.310** | 0.637 | 6.171 | 4.124 | 3.914 | 28.776 | 5.801 | 5.891 |
+| Install size (MiB) | 5.8 | 5.8 | **0.0** | 6.3 | 6.3 | 16.9 | 6.2 | 6.2 |
 | Install distributions (count) | 67 | 67 | **0** | 2 | 2 | 1 |  |  |
 
 n/c: not comparable, the system's durable-operation contract differs from WARM's (see the commit contracts below).
@@ -1646,10 +1646,10 @@ WARM ingest modes. Verdicts above use `warm` (lexical-only ingest with the docum
 
 | Metric | warm (feeds verdicts) | warm-eager (reference) | eager / warm |
 |---|---|---|---|
-| QPS (single thread) (QPS) | 16,134 | 8,207 | 0.51x |
-| p50 latency (us) | 76 | 142 | 1.88x |
-| p99 latency (us) | 120 | 253 | 2.10x |
-| Ingest/build time (s) | 0.31 | 2.20 | 7.11x |
+| QPS (single thread) (QPS) | 16,744 | 8,357 | 0.50x |
+| p50 latency (us) | 72 | 139 | 1.92x |
+| p99 latency (us) | 116 | 252 | 2.17x |
+| Ingest/build time (s) | 0.30 | 2.26 | 7.48x |
 | Peak RSS, serving (MiB) | 24 | 37 | 1.56x |
 | On-disk size (MiB) | 16.3 | 9.5 | 0.58x |
 
@@ -1657,7 +1657,7 @@ The two QPS intervals do not overlap although both rows run the same lexical sea
 
 ### beir:nfcorpus (3,633 documents, 324 queries), ids contract
 
-Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-nfcorpus-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-nfcorpus-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-nfcorpus-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-nfcorpus-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **ids contract: top-100 (id, score)**. Every verdict in this section is the `warm-lexical-api` row (WARM (lexical-only API search_lexical; reference)) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5; Apache Lucene 10.6.0 (JVM); tantivy-py 0.27.0 (CPython binding); tantivy 0.27.0 (native Rust, pruning collector); tantivy 0.27.0 (native Rust, exhaustive collector with Count); LanceDB FTS; DuckDB fts.
 
@@ -1667,17 +1667,17 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|
 | nDCG@10 | 0.2916 | LanceDB FTS 0.2956 | 0.99x [0.96, 1.01] (paired per-query bootstrap, 324 queries); paired difference -0.0040 [-0.0118, +0.0039] | **TIE** |
 | recall@100 | 0.2274 | Apache Lucene 10.6.0 (JVM) 0.2276 | 1.00x [0.98, 1.02] (paired per-query bootstrap, 324 queries); paired difference -0.0001 [-0.0038, +0.0050] | **TIE** |
-| QPS (single thread) (QPS) | 41,327 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 27,209 | 1.52x [1.51, 1.54] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 19 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 27 | 1.44x [1.42, 1.46] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 69 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 109 | 1.58x [1.54, 1.66] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 0.24 | SQLite FTS5 0.17 | 0.71x [0.70, 0.71] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| QPS (single thread) (QPS) | 41,844 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 27,458 | 1.52x [1.52, 1.53] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 18 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 27 | 1.45x [1.42, 1.47] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 69 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 108 | 1.57x [1.52, 1.62] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 0.24 | SQLite FTS5 0.17 | 0.70x [0.70, 0.71] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, build (MiB) | 41 | SQLite FTS5 33 | 0.80x [0.80, 0.80] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 15 | SQLite FTS5 29 | 1.96x [1.95, 1.98] (paired bootstrap, 10 rounds) | **WIN** |
+| Peak RSS, serving (MiB) | 15 | SQLite FTS5 29 | 1.96x [1.94, 1.98] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 5.3 | Apache Lucene 10.6.0 (JVM) 1.5 | 0.28x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.03 | 5.20x [5.11, 5.46] (paired bootstrap, 10 rounds) | **WIN** |
-| Replace one document (durable) (ms) | 1.807 | SQLite FTS5 4.588 | 2.54x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 0.390 | SQLite FTS5 4.250 | 10.90x (no interval) | **n/v** |
-| Install size (MiB) | 5.7 | tantivy 0.27.0 (native Rust, pruning collector) 6.2 | 1.08x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.03 | 5.25x [5.07, 5.40] (paired bootstrap, 10 rounds) | **WIN** |
+| Replace one document (durable) (ms) | 1.608 | SQLite FTS5 3.723 | 2.31x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.316 | SQLite FTS5 3.279 | 10.39x (no interval) | **n/v** |
+| Install size (MiB) | 5.8 | tantivy 0.27.0 (native Rust, pruning collector) 6.2 | 1.08x (no interval) | **n/v** |
 | Install distributions (count) | 67 | tantivy-py 0.27.0 (CPython binding) 1 | 0.01x (no interval) | **n/v** |
 
 <details><summary>All systems</summary>
@@ -1686,17 +1686,17 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | 0.2916 | 0.2914 | 0.2897 | 0.2903 | 0.2903 | 0.2903 | **0.2956** | 0.2875 |
 | recall@100 | 0.2274 | 0.2271 | **0.2276** | 0.2269 | 0.2269 | 0.2269 | 0.2272 | 0.2247 |
-| QPS (single thread) (QPS) | **41,327** | 543 | 24,748 | 8,014 | 17,398 | 27,209 | 455 | 84 |
-| p50 latency (us) | **19** | 588 | 30 | 144 | 35 | 27 | 2,235 | 11,851 |
-| p99 latency (us) | **69** | 6,759 | 146 | 249 | 240 | 109 | 2,723 | 16,282 |
-| Ingest/build time (s) | 0.24 | **0.17** | 0.87 | 0.35 | 0.34 | 0.34 | 1.37 | 1.05 |
-| Peak RSS, build (MiB) | 41 | **33** | 165 | 60 | 38 | 38 | 222 | 218 |
-| Peak RSS, serving (MiB) | **15** | 29 | 143 | 34 | 41 | 41 | 189 | 150 |
+| QPS (single thread) (QPS) | **41,844** | 544 | 25,216 | 8,031 | 17,418 | 27,458 | 458 | 87 |
+| p50 latency (us) | **18** | 590 | 29 | 144 | 35 | 27 | 2,225 | 11,559 |
+| p99 latency (us) | **69** | 6,760 | 140 | 250 | 243 | 108 | 2,716 | 15,814 |
+| Ingest/build time (s) | 0.24 | **0.17** | 0.85 | 0.35 | 0.34 | 0.34 | 1.32 | 1.04 |
+| Peak RSS, build (MiB) | 41 | **33** | 161 | 60 | 38 | 38 | 223 | 223 |
+| Peak RSS, serving (MiB) | **15** | 29 | 141 | 34 | 41 | 41 | 189 | 151 |
 | On-disk size (MiB) | 5.3 | 4.0 | **1.5** | 2.0 | 2.0 | 2.0 | 4.7 | 10.5 |
-| Cold start to first answer (s) | **0.01** | 0.04 | 0.39 | 0.03 | 0.05 | 0.05 | 0.97 | 0.13 |
-| Replace one document (durable) (ms) | **1.807** | 4.588 | 17.467 | 37.887 | 26.319 | 27.646 | n/c | n/c |
-| Delete one document (durable) (ms) | **0.390** | 4.250 | 5.210 | 24.599 | 6.744 | 6.989 | n/c | n/c |
-| Install size (MiB) | 5.7 | **0.0** | 6.3 | 16.9 | 6.2 | 6.2 | 386.8 | 58.2 |
+| Cold start to first answer (s) | **0.01** | 0.03 | 0.39 | 0.03 | 0.05 | 0.05 | 0.97 | 0.13 |
+| Replace one document (durable) (ms) | **1.608** | 3.723 | 14.327 | 34.077 | 21.454 | 20.994 | n/c | n/c |
+| Delete one document (durable) (ms) | **0.316** | 3.279 | 4.300 | 22.275 | 5.124 | 5.152 | n/c | n/c |
+| Install size (MiB) | 5.8 | **0.0** | 6.3 | 16.9 | 6.2 | 6.2 | 386.8 | 58.2 |
 | Install distributions (count) | 67 | **0** | 2 | 1 |  |  | 16 | 1 |
 
 n/c: not comparable, the system's durable-operation contract differs from WARM's (see the commit contracts below).
@@ -1719,7 +1719,7 @@ Commit contract of one durable replace or delete, per system (rows compare only 
 
 ### beir:scifact (5,183 documents, 809 queries), documents contract
 
-Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1017-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-scifact-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-scifact-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1018-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-scifact-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-scifact-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **documents contract: top-100 hits with stored text and metadata**. Every verdict in this section is the `warm` row (WARM) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5 (documents contract: docstore table read per hit); Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit); Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields); tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit); tantivy 0.27.0 (native Rust, pruning collector, documents contract); tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract).
 
@@ -1729,16 +1729,16 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|
 | nDCG@10 | 0.7027 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 0.7022 | 1.00x [0.99, 1.01] (paired per-query bootstrap, 809 queries); paired difference +0.0005 [-0.0056, +0.0071] | **TIE** |
 | recall@100 | 0.9264 | SQLite FTS5 (documents contract: docstore table read per hit) 0.9322 | 0.99x [0.98, 1.00] (paired per-query bootstrap, 809 queries); paired difference -0.0058 [-0.0161, +0.0031] | **TIE** |
-| QPS (single thread) (QPS) | 5,527 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 3,180 | 1.74x [1.70, 1.79] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 179 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 285 | 1.59x [1.57, 1.66] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 250 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 510 | 2.04x [1.97, 2.08] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 0.61 | SQLite FTS5 (documents contract: docstore table read per hit) 0.40 | 0.65x [0.65, 0.69] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| QPS (single thread) (QPS) | 5,660 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 3,246 | 1.74x [1.71, 1.80] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 176 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 278 | 1.58x [1.55, 1.65] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 240 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 502 | 2.09x [1.99, 2.17] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 0.58 | SQLite FTS5 (documents contract: docstore table read per hit) 0.40 | 0.68x [0.58, 0.69] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, build (MiB) | 57 | SQLite FTS5 (documents contract: docstore table read per hit) 39 | 0.69x [0.69, 0.69] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 42 | SQLite FTS5 (documents contract: docstore table read per hit) 102 | 2.43x [2.43, 2.43] (paired bootstrap, 10 rounds) | **WIN** |
+| Peak RSS, serving (MiB) | 42 | SQLite FTS5 (documents contract: docstore table read per hit) 102 | 2.44x [2.44, 2.44] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 22.1 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 6.6 | 0.30x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 0.01 | 0.63x [0.62, 0.65] (paired bootstrap, 10 rounds) | **LOSS** |
-| Replace one document (durable) (ms) | 2.771 | SQLite FTS5 (documents contract: docstore table read per hit) 10.865 | 3.92x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 0.920 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 7.731 | 8.40x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.01 | 0.62x [0.60, 0.65] (paired bootstrap, 10 rounds) | **LOSS** |
+| Replace one document (durable) (ms) | 2.493 | SQLite FTS5 (documents contract: docstore table read per hit) 10.877 | 4.36x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.893 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 7.483 | 8.38x (no interval) | **n/v** |
 | Install size (MiB) | 5.0 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 5.5 | 1.10x (no interval) | **n/v** |
 | Install distributions (count) | 65 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 1 | 0.02x (no interval) | **n/v** |
 
@@ -1748,16 +1748,16 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | **0.7027** | 0.7027 | 0.7009 | 0.7022 | 0.7022 | 0.7011 | 0.7011 | 0.7011 |
 | recall@100 | 0.9264 | 0.9264 | **0.9322** | 0.9295 | 0.9295 | 0.9283 | 0.9283 | 0.9283 |
-| QPS (single thread) (QPS) | **5,527** | 2,189 | 72 | 327 | 3,180 | 758 | 1,810 | 2,821 |
-| p50 latency (us) | **179** | 455 | 13,546 | 3,022 | 285 | 1,387 | 507 | 352 |
-| p99 latency (us) | **250** | 636 | 26,571 | 3,745 | 1,245 | 1,634 | 1,289 | 510 |
-| Ingest/build time (s) | 0.61 | 5.71 | **0.40** | 1.72 | 1.59 | 0.64 | 0.62 | 0.62 |
-| Peak RSS, build (MiB) | 57 | 88 | **39** | 200 | 240 | 69 | 47 | 47 |
-| Peak RSS, serving (MiB) | **42** | 47 | 102 | 129 | 136 | 102 | 269 | 269 |
+| QPS (single thread) (QPS) | **5,660** | 2,275 | 72 | 328 | 3,246 | 767 | 1,831 | 2,830 |
+| p50 latency (us) | **176** | 437 | 13,503 | 3,019 | 278 | 1,371 | 501 | 350 |
+| p99 latency (us) | **240** | 607 | 26,446 | 3,736 | 1,270 | 1,611 | 1,271 | 502 |
+| Ingest/build time (s) | 0.58 | 5.35 | **0.40** | 1.70 | 1.57 | 0.62 | 0.61 | 0.61 |
+| Peak RSS, build (MiB) | 57 | 88 | **39** | 197 | 242 | 70 | 47 | 47 |
+| Peak RSS, serving (MiB) | **42** | 47 | 102 | 125 | 135 | 102 | 269 | 269 |
 | On-disk size (MiB) | 22.1 | 13.2 | 12.5 | **6.6** | 9.4 | 7.2 | 7.2 | 7.2 |
-| Cold start to first answer (s) | 0.01 | 0.24 | 0.05 | 0.58 | 0.57 | 0.04 | **0.01** | 0.01 |
-| Replace one document (durable) (ms) | 2.771 | **2.465** | 10.865 | 26.518 | 27.485 | 86.821 | 40.831 | 39.020 |
-| Delete one document (durable) (ms) | **0.920** | 1.815 | 11.046 | 8.314 | 7.731 | 81.717 | 10.765 | 10.026 |
+| Cold start to first answer (s) | 0.01 | 0.23 | 0.05 | 0.56 | 0.55 | 0.04 | 0.01 | **0.01** |
+| Replace one document (durable) (ms) | 2.493 | **2.411** | 10.877 | 25.039 | 27.070 | 86.940 | 36.546 | 36.855 |
+| Delete one document (durable) (ms) | **0.893** | 1.653 | 10.345 | 7.490 | 7.483 | 81.634 | 9.776 | 9.526 |
 | Install size (MiB) | 5.0 | 5.0 | **0.0** | 6.3 | 6.3 | 16.0 | 5.5 | 5.5 |
 | Install distributions (count) | 65 | 65 | **0** | 2 | 2 | 1 |  |  |
 
@@ -1783,10 +1783,10 @@ WARM ingest modes. Verdicts above use `warm` (lexical-only ingest with the docum
 
 | Metric | warm (feeds verdicts) | warm-eager (reference) | eager / warm |
 |---|---|---|---|
-| QPS (single thread) (QPS) | 5,527 | 2,189 | 0.40x |
-| p50 latency (us) | 179 | 455 | 2.55x |
-| p99 latency (us) | 250 | 636 | 2.54x |
-| Ingest/build time (s) | 0.61 | 5.71 | 9.31x |
+| QPS (single thread) (QPS) | 5,660 | 2,275 | 0.40x |
+| p50 latency (us) | 176 | 437 | 2.49x |
+| p99 latency (us) | 240 | 607 | 2.53x |
+| Ingest/build time (s) | 0.58 | 5.35 | 9.16x |
 | Peak RSS, serving (MiB) | 42 | 47 | 1.13x |
 | On-disk size (MiB) | 22.1 | 13.2 | 0.60x |
 
@@ -1794,7 +1794,7 @@ The two QPS intervals do not overlap although both rows run the same lexical sea
 
 ### beir:scifact (5,183 documents, 809 queries), ids contract
 
-Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1017-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-scifact-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-scifact-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-aarch64-neoverse-n1-8c-31g` (Neoverse-N1, 8 logical cores, 31 GiB, Linux 7.0.0-1018-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-scifact-linux-aarch64-neoverse-n1-8c-31g.json](../../benchmarks/results/competitive/standard-text-beir-scifact-linux-aarch64-neoverse-n1-8c-31g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **ids contract: top-100 (id, score)**. Every verdict in this section is the `warm-lexical-api` row (WARM (lexical-only API search_lexical; reference)) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5; Apache Lucene 10.6.0 (JVM); tantivy-py 0.27.0 (CPython binding); tantivy 0.27.0 (native Rust, pruning collector); tantivy 0.27.0 (native Rust, exhaustive collector with Count); LanceDB FTS; DuckDB fts.
 
@@ -1804,16 +1804,16 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|
 | nDCG@10 | 0.7027 | Apache Lucene 10.6.0 (JVM) 0.7022 | 1.00x [0.99, 1.01] (paired per-query bootstrap, 809 queries); paired difference +0.0005 [-0.0056, +0.0071] | **TIE** |
 | recall@100 | 0.9264 | SQLite FTS5 0.9322 | 0.99x [0.98, 1.00] (paired per-query bootstrap, 809 queries); paired difference -0.0058 [-0.0161, +0.0031] | **TIE** |
-| QPS (single thread) (QPS) | 10,653 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 5,526 | 1.93x [1.91, 1.95] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 92 | Apache Lucene 10.6.0 (JVM) 159 | 1.73x [1.71, 1.76] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 153 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 322 | 2.10x [1.99, 2.18] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 0.50 | SQLite FTS5 0.35 | 0.70x [0.69, 1.02] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| QPS (single thread) (QPS) | 10,854 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 5,542 | 1.96x [1.92, 1.98] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 90 | Apache Lucene 10.6.0 (JVM) 159 | 1.76x [1.73, 1.80] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 148 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 317 | 2.13x [2.08, 2.20] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 0.49 | SQLite FTS5 0.34 | 0.69x [0.68, 1.12] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, build (MiB) | 48 | SQLite FTS5 39 | 0.81x [0.81, 0.81] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 22 | SQLite FTS5 53 | 2.47x [2.46, 2.48] (paired bootstrap, 10 rounds) | **WIN** |
+| Peak RSS, serving (MiB) | 21 | SQLite FTS5 53 | 2.48x [2.48, 2.49] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 7.2 | Apache Lucene 10.6.0 (JVM) 2.0 | 0.28x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.04 | 4.95x [4.79, 5.15] (paired bootstrap, 10 rounds) | **WIN** |
-| Replace one document (durable) (ms) | 2.748 | SQLite FTS5 6.360 | 2.31x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 0.969 | SQLite FTS5 5.415 | 5.59x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.04 | 4.90x [4.79, 5.09] (paired bootstrap, 10 rounds) | **WIN** |
+| Replace one document (durable) (ms) | 2.512 | SQLite FTS5 6.344 | 2.53x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.854 | SQLite FTS5 5.539 | 6.48x (no interval) | **n/v** |
 | Install size (MiB) | 5.0 | tantivy 0.27.0 (native Rust, pruning collector) 5.5 | 1.10x (no interval) | **n/v** |
 | Install distributions (count) | 65 | tantivy-py 0.27.0 (CPython binding) 1 | 0.02x (no interval) | **n/v** |
 
@@ -1823,16 +1823,16 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | **0.7027** | 0.7009 | 0.7022 | 0.7011 | 0.7011 | 0.7011 | 0.6989 | 0.6817 |
 | recall@100 | 0.9264 | **0.9322** | 0.9295 | 0.9283 | 0.9283 | 0.9283 | 0.9289 | 0.9202 |
-| QPS (single thread) (QPS) | **10,653** | 73 | 5,484 | 2,605 | 2,704 | 5,526 | 228 | 44 |
-| p50 latency (us) | **92** | 13,381 | 159 | 380 | 324 | 178 | 4,347 | 22,829 |
-| p99 latency (us) | **153** | 26,421 | 1,052 | 550 | 1,089 | 322 | 5,482 | 27,042 |
-| Ingest/build time (s) | 0.50 | **0.35** | 1.62 | 0.61 | 0.60 | 0.60 | 1.99 | 1.84 |
-| Peak RSS, build (MiB) | 48 | **39** | 184 | 70 | 45 | 45 | 229 | 233 |
-| Peak RSS, serving (MiB) | **22** | 53 | 138 | 60 | 128 | 127 | 213 | 218 |
-| On-disk size (MiB) | 7.2 | 5.9 | **2.0** | 2.6 | 2.6 | 2.6 | 6.3 | 14.0 |
-| Cold start to first answer (s) | **0.01** | 0.05 | 0.59 | 0.04 | 0.06 | 0.06 | 1.21 | 0.17 |
-| Replace one document (durable) (ms) | **2.748** | 6.360 | 26.009 | 60.537 | 37.480 | 37.665 | n/c | n/c |
-| Delete one document (durable) (ms) | **0.969** | 5.415 | 8.319 | 37.721 | 9.950 | 9.691 | n/c | n/c |
+| QPS (single thread) (QPS) | **10,854** | 73 | 5,493 | 2,602 | 2,733 | 5,542 | 237 | 43 |
+| p50 latency (us) | **90** | 13,359 | 159 | 381 | 321 | 177 | 4,196 | 23,372 |
+| p99 latency (us) | **148** | 26,287 | 1,017 | 545 | 1,078 | 317 | 5,071 | 27,935 |
+| Ingest/build time (s) | 0.49 | **0.34** | 1.54 | 0.61 | 0.59 | 0.58 | 1.94 | 1.83 |
+| Peak RSS, build (MiB) | 48 | **39** | 185 | 70 | 45 | 45 | 229 | 231 |
+| Peak RSS, serving (MiB) | **21** | 53 | 140 | 60 | 128 | 128 | 213 | 219 |
+| On-disk size (MiB) | 7.2 | 5.9 | **2.0** | 2.6 | 2.6 | 2.6 | 6.2 | 14.0 |
+| Cold start to first answer (s) | **0.01** | 0.05 | 0.59 | 0.04 | 0.06 | 0.06 | 1.22 | 0.17 |
+| Replace one document (durable) (ms) | **2.512** | 6.344 | 25.507 | 55.920 | 37.450 | 36.716 | n/c | n/c |
+| Delete one document (durable) (ms) | **0.854** | 5.539 | 7.842 | 37.428 | 9.844 | 9.710 | n/c | n/c |
 | Install size (MiB) | 5.0 | **0.0** | 6.3 | 16.0 | 5.5 | 5.5 | 347.9 | 52.6 |
 | Install distributions (count) | 65 | **0** | 2 | 1 |  |  | 16 | 1 |
 
@@ -1856,7 +1856,7 @@ Commit contract of one durable replace or delete, per system (rows compare only 
 
 ### beir:scifact (5,183 documents, 809 queries), documents contract
 
-Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-scifact-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-scifact-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-scifact-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-scifact-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **documents contract: top-100 hits with stored text and metadata**. Every verdict in this section is the `warm` row (WARM) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5 (documents contract: docstore table read per hit); Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit); Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields); tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit); tantivy 0.27.0 (native Rust, pruning collector, documents contract); tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract).
 
@@ -1866,17 +1866,17 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|
 | nDCG@10 | 0.7027 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 0.7022 | 1.00x [0.99, 1.01] (paired per-query bootstrap, 809 queries); paired difference +0.0005 [-0.0056, +0.0071] | **TIE** |
 | recall@100 | 0.9264 | SQLite FTS5 (documents contract: docstore table read per hit) 0.9322 | 0.99x [0.98, 1.00] (paired per-query bootstrap, 809 queries); paired difference -0.0058 [-0.0161, +0.0031] | **TIE** |
-| QPS (single thread) (QPS) | 7,565 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 4,102 | 1.84x [1.73, 1.99] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 131 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 230 | 1.75x [1.60, 1.86] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 181 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 358 | 1.97x [1.91, 2.11] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 0.43 | SQLite FTS5 (documents contract: docstore table read per hit) 0.30 | 0.70x [0.69, 0.71] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| QPS (single thread) (QPS) | 7,933 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 4,303 | 1.84x [1.75, 1.91] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 125 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 216 | 1.73x [1.62, 1.79] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 173 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 347 | 2.01x [1.97, 2.05] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 0.43 | SQLite FTS5 (documents contract: docstore table read per hit) 0.29 | 0.68x [0.65, 0.71] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, build (MiB) | 57 | SQLite FTS5 (documents contract: docstore table read per hit) 36 | 0.63x [0.63, 0.63] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 42 | SQLite FTS5 (documents contract: docstore table read per hit) 100 | 2.36x [2.34, 2.36] (paired bootstrap, 10 rounds) | **WIN** |
+| Peak RSS, serving (MiB) | 42 | SQLite FTS5 (documents contract: docstore table read per hit) 100 | 2.35x [2.34, 2.36] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 22.1 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 6.6 | 0.30x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.00 | 0.55x [0.53, 0.59] (paired bootstrap, 10 rounds) | **LOSS** |
-| Replace one document (durable) (ms) | 1.656 | SQLite FTS5 (documents contract: docstore table read per hit) 7.981 | 4.82x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 0.405 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 4.995 | 12.32x (no interval) | **n/v** |
-| Install size (MiB) | 5.7 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 6.2 | 1.08x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 0.00 | 0.54x [0.53, 0.57] (paired bootstrap, 10 rounds) | **LOSS** |
+| Replace one document (durable) (ms) | 1.529 | SQLite FTS5 (documents contract: docstore table read per hit) 6.234 | 4.08x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.313 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 3.837 | 12.25x (no interval) | **n/v** |
+| Install size (MiB) | 5.8 | tantivy 0.27.0 (native Rust, pruning collector, documents contract) 6.2 | 1.08x (no interval) | **n/v** |
 | Install distributions (count) | 67 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 1 | 0.01x (no interval) | **n/v** |
 
 <details><summary>All systems</summary>
@@ -1885,17 +1885,17 @@ Timing boundary (where each query is timed): WARM: native Rust API call in the e
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | **0.7027** | 0.7027 | 0.7009 | 0.7022 | 0.7022 | 0.7011 | 0.7011 | 0.7011 |
 | recall@100 | 0.9264 | 0.9264 | **0.9322** | 0.9295 | 0.9295 | 0.9283 | 0.9283 | 0.9283 |
-| QPS (single thread) (QPS) | **7,565** | 2,976 | 95 | 469 | 4,102 | 922 | 2,284 | 3,942 |
-| p50 latency (us) | **131** | 334 | 10,208 | 2,112 | 230 | 1,151 | 399 | 251 |
-| p99 latency (us) | **181** | 500 | 21,233 | 2,610 | 905 | 1,334 | 1,120 | 358 |
-| Ingest/build time (s) | 0.43 | 3.15 | **0.30** | 1.20 | 1.04 | 0.49 | 0.46 | 0.47 |
-| Peak RSS, build (MiB) | 57 | 89 | **36** | 172 | 191 | 68 | 48 | 48 |
-| Peak RSS, serving (MiB) | **42** | 48 | 100 | 136 | 138 | 101 | 270 | 270 |
+| QPS (single thread) (QPS) | **7,933** | 3,214 | 95 | 470 | 4,303 | 931 | 2,288 | 4,087 |
+| p50 latency (us) | **125** | 309 | 10,142 | 2,110 | 216 | 1,139 | 398 | 242 |
+| p99 latency (us) | **173** | 471 | 21,171 | 2,578 | 798 | 1,314 | 1,121 | 347 |
+| Ingest/build time (s) | 0.43 | 3.20 | **0.29** | 1.12 | 1.04 | 0.47 | 0.46 | 0.46 |
+| Peak RSS, build (MiB) | 57 | 89 | **36** | 167 | 192 | 68 | 48 | 48 |
+| Peak RSS, serving (MiB) | **42** | 48 | 100 | 137 | 138 | 101 | 270 | 270 |
 | On-disk size (MiB) | 22.1 | 13.1 | 12.5 | **6.6** | 9.4 | 7.2 | 7.2 | 7.2 |
-| Cold start to first answer (s) | 0.01 | 0.19 | 0.04 | 0.39 | 0.37 | 0.04 | 0.00 | **0.00** |
-| Replace one document (durable) (ms) | 1.656 | **1.506** | 7.981 | 17.369 | 17.305 | 45.743 | 27.639 | 27.663 |
-| Delete one document (durable) (ms) | **0.405** | 0.749 | 7.431 | 5.089 | 4.995 | 35.826 | 6.754 | 6.873 |
-| Install size (MiB) | 5.7 | 5.7 | **0.0** | 6.3 | 6.3 | 16.9 | 6.2 | 6.2 |
+| Cold start to first answer (s) | 0.01 | 0.18 | 0.04 | 0.38 | 0.36 | 0.03 | 0.00 | **0.00** |
+| Replace one document (durable) (ms) | 1.529 | **1.438** | 6.234 | 14.754 | 16.028 | 41.143 | 21.538 | 21.740 |
+| Delete one document (durable) (ms) | **0.313** | 0.686 | 5.917 | 3.837 | 3.839 | 33.581 | 5.353 | 5.078 |
+| Install size (MiB) | 5.8 | 5.8 | **0.0** | 6.3 | 6.3 | 16.9 | 6.2 | 6.2 |
 | Install distributions (count) | 67 | 67 | **0** | 2 | 2 | 1 |  |  |
 
 n/c: not comparable, the system's durable-operation contract differs from WARM's (see the commit contracts below).
@@ -1920,10 +1920,10 @@ WARM ingest modes. Verdicts above use `warm` (lexical-only ingest with the docum
 
 | Metric | warm (feeds verdicts) | warm-eager (reference) | eager / warm |
 |---|---|---|---|
-| QPS (single thread) (QPS) | 7,565 | 2,976 | 0.39x |
-| p50 latency (us) | 131 | 334 | 2.55x |
-| p99 latency (us) | 181 | 500 | 2.76x |
-| Ingest/build time (s) | 0.43 | 3.15 | 7.32x |
+| QPS (single thread) (QPS) | 7,933 | 3,214 | 0.41x |
+| p50 latency (us) | 125 | 309 | 2.47x |
+| p99 latency (us) | 173 | 471 | 2.72x |
+| Ingest/build time (s) | 0.43 | 3.20 | 7.50x |
 | Peak RSS, serving (MiB) | 42 | 48 | 1.13x |
 | On-disk size (MiB) | 22.1 | 13.1 | 0.59x |
 
@@ -1931,7 +1931,7 @@ The two QPS intervals do not overlap although both rows run the same lexical sea
 
 ### beir:scifact (5,183 documents, 809 queries), ids contract
 
-Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `aaf1bdcb56`, 2026-11-29. Raw results: [standard-text-beir-scifact-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-scifact-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
+Suite `standard`, hardware class `linux-x86_64-intel-xeon-2-60ghz-8c-16g` (Intel(R) Xeon(R) CPU @ 2.60GHz, 8 logical cores, 16 GiB, Linux 6.8.0-1074-gcp), commit `7db3d7f050`, 2026-11-29. Raw results: [standard-text-beir-scifact-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json](../../benchmarks/results/competitive/standard-text-beir-scifact-linux-x86_64-intel-xeon-2-60ghz-8c-16g.json). 10 process rounds and 3 build runs per system. Advantage intervals: a 99.69% percentile bootstrap of the factor (ratio of medians; Bonferroni family of 16 verdict metrics), rounds resampled in pairs where both rows ran in the same interleaved rounds and independently otherwise; nDCG@10 and recall@100 by a paired per-query bootstrap at the same level. A WIN or LOSS needs that bootstrap with at least 8 observations on each side; with fewer the bracket is the min-max range and the row is a measured ratio with no verdict (n/v). Each bracket names its kind. This file has fewer than 8 build runs: those rows carry no verdict.
 
 Timing contract: **ids contract: top-100 (id, score)**. Every verdict in this section is the `warm-lexical-api` row (WARM (lexical-only API search_lexical; reference)) against the fastest comparator of this contract, named in the Best other column. Comparators in this contract: SQLite FTS5; Apache Lucene 10.6.0 (JVM); tantivy-py 0.27.0 (CPython binding); tantivy 0.27.0 (native Rust, pruning collector); tantivy 0.27.0 (native Rust, exhaustive collector with Count); LanceDB FTS; DuckDB fts.
 
@@ -1941,17 +1941,17 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|
 | nDCG@10 | 0.7027 | Apache Lucene 10.6.0 (JVM) 0.7022 | 1.00x [0.99, 1.01] (paired per-query bootstrap, 809 queries); paired difference +0.0005 [-0.0056, +0.0071] | **TIE** |
 | recall@100 | 0.9264 | SQLite FTS5 0.9322 | 0.99x [0.98, 1.00] (paired per-query bootstrap, 809 queries); paired difference -0.0058 [-0.0161, +0.0031] | **TIE** |
-| QPS (single thread) (QPS) | 14,490 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 7,303 | 1.98x [1.97, 2.05] (paired bootstrap, 10 rounds) | **WIN** |
-| p50 latency (us) | 68 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 134 | 1.98x [1.96, 2.04] (paired bootstrap, 10 rounds) | **WIN** |
-| p99 latency (us) | 108 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 232 | 2.14x [2.09, 2.27] (paired bootstrap, 10 rounds) | **WIN** |
-| Ingest/build time (s) | 0.35 | SQLite FTS5 0.26 | 0.75x [0.70, 0.77] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
+| QPS (single thread) (QPS) | 14,848 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 7,426 | 2.00x [1.98, 2.03] (paired bootstrap, 10 rounds) | **WIN** |
+| p50 latency (us) | 66 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 132 | 1.99x [1.98, 2.03] (paired bootstrap, 10 rounds) | **WIN** |
+| p99 latency (us) | 103 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 227 | 2.20x [2.16, 2.26] (paired bootstrap, 10 rounds) | **WIN** |
+| Ingest/build time (s) | 0.34 | SQLite FTS5 0.25 | 0.74x [0.73, 0.77] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
 | Peak RSS, build (MiB) | 49 | SQLite FTS5 36 | 0.74x [0.73, 0.74] (min-max range, 3 and 3 observations: too few for a verdict) | **n/v** |
-| Peak RSS, serving (MiB) | 22 | SQLite FTS5 51 | 2.31x [2.30, 2.33] (paired bootstrap, 10 rounds) | **WIN** |
+| Peak RSS, serving (MiB) | 22 | SQLite FTS5 51 | 2.32x [2.29, 2.33] (paired bootstrap, 10 rounds) | **WIN** |
 | On-disk size (MiB) | 7.2 | Apache Lucene 10.6.0 (JVM) 2.0 | 0.28x (no interval) | **LOSS** |
-| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.03 | 4.40x [4.17, 4.49] (paired bootstrap, 10 rounds) | **WIN** |
-| Replace one document (durable) (ms) | 1.670 | SQLite FTS5 4.550 | 2.73x (no interval) | **n/v** |
-| Delete one document (durable) (ms) | 0.420 | SQLite FTS5 4.153 | 9.88x (no interval) | **n/v** |
-| Install size (MiB) | 5.7 | tantivy 0.27.0 (native Rust, pruning collector) 6.2 | 1.08x (no interval) | **n/v** |
+| Cold start to first answer (s) | 0.01 | tantivy-py 0.27.0 (CPython binding) 0.03 | 4.38x [4.20, 4.47] (paired bootstrap, 10 rounds) | **WIN** |
+| Replace one document (durable) (ms) | 1.585 | SQLite FTS5 3.744 | 2.36x (no interval) | **n/v** |
+| Delete one document (durable) (ms) | 0.341 | SQLite FTS5 3.338 | 9.78x (no interval) | **n/v** |
+| Install size (MiB) | 5.8 | tantivy 0.27.0 (native Rust, pruning collector) 6.2 | 1.08x (no interval) | **n/v** |
 | Install distributions (count) | 67 | tantivy-py 0.27.0 (CPython binding) 1 | 0.01x (no interval) | **n/v** |
 
 <details><summary>All systems</summary>
@@ -1960,17 +1960,17 @@ Timing boundary (where each query is timed): WARM (lexical-only API search_lexic
 |---|---|---|---|---|---|---|---|---|
 | nDCG@10 | **0.7027** | 0.7009 | 0.7022 | 0.7011 | 0.7011 | 0.7011 | 0.6989 | 0.6817 |
 | recall@100 | 0.9264 | **0.9322** | 0.9295 | 0.9283 | 0.9283 | 0.9283 | 0.9289 | 0.9202 |
-| QPS (single thread) (QPS) | **14,490** | 96 | 6,446 | 3,441 | 3,093 | 7,303 | 371 | 58 |
-| p50 latency (us) | **68** | 10,082 | 139 | 288 | 285 | 134 | 2,661 | 17,421 |
-| p99 latency (us) | **108** | 21,159 | 747 | 405 | 1,000 | 232 | 3,310 | 20,543 |
-| Ingest/build time (s) | 0.35 | **0.26** | 1.01 | 0.47 | 0.45 | 0.45 | 1.51 | 1.34 |
-| Peak RSS, build (MiB) | 49 | **36** | 169 | 68 | 46 | 46 | 233 | 231 |
-| Peak RSS, serving (MiB) | **22** | 51 | 139 | 59 | 128 | 128 | 217 | 202 |
-| On-disk size (MiB) | 7.2 | 5.9 | **2.0** | 2.6 | 2.6 | 2.6 | 6.3 | 14.0 |
-| Cold start to first answer (s) | **0.01** | 0.04 | 0.41 | 0.03 | 0.06 | 0.06 | 0.98 | 0.14 |
-| Replace one document (durable) (ms) | **1.670** | 4.550 | 17.215 | 41.661 | 26.233 | 26.443 | n/c | n/c |
-| Delete one document (durable) (ms) | **0.420** | 4.153 | 5.666 | 28.180 | 6.423 | 6.499 | n/c | n/c |
-| Install size (MiB) | 5.7 | **0.0** | 6.3 | 16.9 | 6.2 | 6.2 | 386.8 | 58.2 |
+| QPS (single thread) (QPS) | **14,848** | 96 | 6,672 | 3,446 | 3,104 | 7,426 | 386 | 60 |
+| p50 latency (us) | **66** | 10,010 | 134 | 287 | 285 | 132 | 2,575 | 16,828 |
+| p99 latency (us) | **103** | 21,048 | 692 | 403 | 999 | 227 | 3,162 | 19,618 |
+| Ingest/build time (s) | 0.34 | **0.25** | 0.97 | 0.51 | 0.46 | 0.45 | 1.48 | 1.34 |
+| Peak RSS, build (MiB) | 49 | **36** | 171 | 68 | 46 | 46 | 236 | 233 |
+| Peak RSS, serving (MiB) | **22** | 51 | 140 | 59 | 128 | 128 | 217 | 201 |
+| On-disk size (MiB) | 7.2 | 5.9 | **2.0** | 2.6 | 2.6 | 2.6 | 6.2 | 14.0 |
+| Cold start to first answer (s) | **0.01** | 0.04 | 0.40 | 0.03 | 0.06 | 0.06 | 0.95 | 0.13 |
+| Replace one document (durable) (ms) | **1.585** | 3.744 | 15.563 | 37.372 | 21.659 | 21.483 | n/c | n/c |
+| Delete one document (durable) (ms) | **0.341** | 3.338 | 4.832 | 27.345 | 5.424 | 5.012 | n/c | n/c |
+| Install size (MiB) | 5.8 | **0.0** | 6.3 | 16.9 | 6.2 | 6.2 | 386.8 | 58.2 |
 | Install distributions (count) | 67 | **0** | 2 | 1 |  |  | 16 | 1 |
 
 n/c: not comparable, the system's durable-operation contract differs from WARM's (see the commit contracts below).
@@ -2162,7 +2162,7 @@ The hybrid rows compare nDCG@10 on the same 10 queries Vectra's BM25 row ran; WA
 
 | System | Pinned version(s) |
 |---|---|
-| WARM | writerslogic-warm 0.7.5, commit 58a816b6aedf787f25f2497ecc35972a6bea9ebd; writerslogic-warm 0.6.8, commit d69407e589876654ee2a9276f64a8bea36c82318; writerslogic-warm 0.7.6, commit aaf1bdcb566e8d2f8368403abbf051d6d8754fcb |
+| WARM | writerslogic-warm 0.7.5, commit 58a816b6aedf787f25f2497ecc35972a6bea9ebd; writerslogic-warm 0.6.8, commit d69407e589876654ee2a9276f64a8bea36c82318; writerslogic-warm 0.7.7, commit 7db3d7f05009dc41ff71801dbebaaab48cf92f0e |
 | hnswlib | hnswlib 0.8.0, python 3.13.18; hnswlib 0.8.0, python 3.13.15 |
 | hnswlib (native C++) | hnswlib 0.8.0, source sdist headers (the bytes the Python binding compiles), compiler g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0, flags -O3 -march=native -fopenmp -std=c++14 (hnswlib 0.8.0 setup.py, Linux); hnswlib 0.8.0, source sdist headers (the bytes the Python binding compiles), compiler g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, flags -O3 -march=native -fopenmp -std=c++14 (hnswlib 0.8.0 setup.py, Linux) |
 | FAISS HNSW | faiss-cpu 1.16.0, python 3.13.18 |
@@ -2175,11 +2175,11 @@ The hybrid rows compare nDCG@10 on the same 10 queries Vectra's BM25 row ran; WA
 | LanceDB | lancedb 0.40.0, python 3.13.18 |
 | Chroma | chromadb 1.5.9, python 3.13.18 |
 | DuckDB vss | duckdb 1.5.6, python 3.13.18 |
-| WARM (lexical-only API search_lexical; reference) | writerslogic-warm 0.7.5, commit 58a816b6aedf787f25f2497ecc35972a6bea9ebd; writerslogic-warm 0.7.6, commit aaf1bdcb566e8d2f8368403abbf051d6d8754fcb |
+| WARM (lexical-only API search_lexical; reference) | writerslogic-warm 0.7.5, commit 58a816b6aedf787f25f2497ecc35972a6bea9ebd; writerslogic-warm 0.7.7, commit 7db3d7f05009dc41ff71801dbebaaab48cf92f0e |
 | Apache Lucene (JVM) | lucene 10.6.0, jvm openjdk version "21.0.13.1" 2026-11-17 |
 | tantivy 0.27.0 (native Rust, pruning collector) | tantivy 0.27.0, rustc rustc 1.100.0 (0ef1bc386 2026-11-09) |
 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) | tantivy 0.27.0, rustc rustc 1.100.0 (0ef1bc386 2026-11-09) |
-| WARM (eager hypervectors, informational) | writerslogic-warm 0.7.6, commit aaf1bdcb566e8d2f8368403abbf051d6d8754fcb |
+| WARM (eager hypervectors, informational) | writerslogic-warm 0.7.7, commit 7db3d7f05009dc41ff71801dbebaaab48cf92f0e |
 | SQLite FTS5 (documents contract: docstore table read per hit) | python-sqlite3 3.53.1 |
 | Apache Lucene (JVM, documents contract: stored fields read per hit) | lucene 10.6.0, jvm openjdk version "21.0.13.1" 2026-11-17 |
 | Apache Lucene (JVM, documents contract: payload in doc values instead of stored fields) | lucene 10.6.0, jvm openjdk version "21.0.13.1" 2026-11-17 |
