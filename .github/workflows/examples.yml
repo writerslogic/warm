@@ -39,15 +39,15 @@ jobs:
       - name: Format and lint the example crate
         run: |
           cargo fmt --manifest-path examples/quickstart/rust/Cargo.toml -- --check
-          cargo clippy --manifest-path examples/quickstart/rust/Cargo.toml -- -D warnings
+          cargo clippy --locked --manifest-path examples/quickstart/rust/Cargo.toml -- -D warnings
       - name: Run the quickstart
-        run: cargo run --release --manifest-path examples/quickstart/rust/Cargo.toml | tee "$RUNNER_TEMP/rust.out"
+        run: cargo run --locked --release --manifest-path examples/quickstart/rust/Cargo.toml | tee "$RUNNER_TEMP/rust.out"
       - name: Result table matches the one in the docs
         run: awk '/^query /,/^top-1 correct/' "$RUNNER_TEMP/rust.out" | diff - examples/quickstart/expected-search.txt
       - name: Holographic demo output matches the docs
-        run: cargo run --release --manifest-path examples/quickstart/rust/Cargo.toml --bin holographic | diff - examples/quickstart/expected-holographic.txt
+        run: cargo run --locked --release --manifest-path examples/quickstart/rust/Cargo.toml --bin holographic | diff - examples/quickstart/expected-holographic.txt
       - name: Memory API demo output matches the docs
-        run: cargo run --release --manifest-path examples/quickstart/rust/Cargo.toml --bin memory | diff - examples/quickstart/expected-memory.txt
+        run: cargo run --locked --release --manifest-path examples/quickstart/rust/Cargo.toml --bin memory | diff - examples/quickstart/expected-memory.txt
 
   quickstart-node:
     runs-on: ubuntu-latest
@@ -84,8 +84,15 @@ jobs:
             examples/external-embeddings.mjs; do
             node "$example"
           done
-      - name: README Node snippet runs
-        run: python3 scripts/check-readme-snippets.py js
+      - name: README and quickstart Node snippets run against the packed package
+        run: |
+          set -euo pipefail
+          consumer="$RUNNER_TEMP/consumer"
+          mkdir -p "$consumer"
+          tarball=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" --json | jq -r '.[0].filename')
+          echo '{"private": true}' > "$consumer/package.json"
+          npm install --prefix "$consumer" --ignore-scripts --omit=optional --no-audit "$RUNNER_TEMP/$tarball"
+          WARM_JS_CONSUMER_DIR="$consumer" python3 scripts/check-readme-snippets.py js
 
   quickstart-python:
     runs-on: ubuntu-latest

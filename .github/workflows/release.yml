@@ -321,17 +321,21 @@ jobs:
         run: |
           set -euo pipefail
           cd tarballs
-          # A rerun after a partial publish skips versions the registry already has.
-          publish() {
-            local spec
-            spec=$(tar -xzOf "$1" package/package.json | node -e 'const p=JSON.parse(require("fs").readFileSync(0,"utf8"));process.stdout.write(p.name+"@"+p.version)')
-            if npm view "$spec" version >/dev/null 2>&1; then
-              echo "skip $spec: already published"
+          # A rerun after a partial publish skips a version the registry already has, but only when
+          # its bytes are this tarball's (same check as npm-packages.yml).
+          publish_tarball() {
+            local tarball="$1" package version integrity existing
+            package=$(tar -xzOf "$tarball" package/package.json | jq -r .name)
+            version=$(tar -xzOf "$tarball" package/package.json | jq -r .version)
+            integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
+            if existing=$(npm view "${package}@${version}" dist.integrity 2>/dev/null); then
+              [ "$existing" = "$integrity" ] || { echo "::error::Published ${package}@${version} differs from this tarball"; exit 1; }
+              echo "Already published matching ${package}@${version}"
             else
-              npm publish "$1" --provenance --access public
+              npm publish "$tarball" --provenance --access public
             fi
           }
-          publish "$(ls warm-memory-[0-9]*.tgz)"
+          publish_tarball "$(ls warm-memory-[0-9]*.tgz)"
 
   verify-published:
     name: install the published packages and search

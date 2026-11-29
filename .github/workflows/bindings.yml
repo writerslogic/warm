@@ -53,10 +53,10 @@ jobs:
           dotnet-version: "8.0.x"
 
       - name: C crate tests
-        run: cargo test --manifest-path bindings/c/Cargo.toml
+        run: cargo test --locked --manifest-path bindings/c/Cargo.toml
 
       - name: Build release library
-        run: cargo build --release --manifest-path bindings/c/Cargo.toml
+        run: cargo build --locked --release --manifest-path bindings/c/Cargo.toml
 
       - name: C program (shared and static)
         if: runner.os != 'Windows'

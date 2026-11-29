@@ -44,5 +44,5 @@ done
 rustup target add "${triples[@]}"
 
 cd "$crate"
-cargo ndk "${args[@]}" --platform "$platform" -o "$kotlin_dir/android/src/main/jniLibs" build --release --lib
+cargo ndk "${args[@]}" --platform "$platform" -o "$kotlin_dir/android/src/main/jniLibs" build --locked --release --lib
 ls -l "$kotlin_dir"/android/src/main/jniLibs/*/libwarm_mobile.so

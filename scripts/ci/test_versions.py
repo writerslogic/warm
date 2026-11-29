@@ -50,6 +50,21 @@ class VersionTests(unittest.TestCase):
         )
         (self.tree / "src").mkdir()
         (self.tree / "src/lib.rs").write_text("")
+        # The standalone crates that take warm-rust by path, each with its own lockfile.
+        for crate in ("bindings/c", "bindings/uniffi", "examples/quickstart/rust", "benchmarks/competitive/sbg_fuzz"):
+            directory = self.tree / crate
+            (directory / "src").mkdir(parents=True)
+            (directory / "src/lib.rs").write_text("")
+            up = "/".join([".."] * len(pathlib.Path(crate).parts))
+            (directory / "Cargo.toml").write_text(
+                f'[package]\nname = "standalone"\nversion = "0.0.0"\nedition = "2021"\n\n'
+                f'[dependencies]\nwarm-rust = {{ path = "{up}" }}\n\n[workspace]\n'
+            )
+            subprocess.run(
+                ["cargo", "generate-lockfile", "--offline", "--manifest-path", str(directory / "Cargo.toml")],
+                check=True,
+                capture_output=True,
+            )
 
     def run_script(self, name: str, *args: str) -> subprocess.CompletedProcess:
         env = os.environ.copy()
@@ -62,6 +77,17 @@ class VersionTests(unittest.TestCase):
             text=True,
             timeout=30,
         )
+
+    def test_a_stale_standalone_lockfile_is_reported_and_the_bump_refreshes_it(self) -> None:
+        lock = self.tree / "bindings/c/Cargo.lock"
+        current = tomllib.loads((self.tree / "Cargo.toml").read_text())["package"]["version"]
+        lock.write_text(lock.read_text().replace(f'version = "{current}"', 'version = "0.0.1"'))
+        result = self.run_script("check-versions.py")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("bindings/c/Cargo.lock records local warm-rust ['0.0.1']", result.stdout + result.stderr)
+        result = self.run_script("bump-version.py", "1.2.3")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('name = "warm-rust"\nversion = "1.2.3"', lock.read_text())
 
     def test_bump_keeps_the_contract_and_package_versions_consistent(self) -> None:
         path = self.tree / "docs/server/openapi.json"

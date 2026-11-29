@@ -3,7 +3,10 @@
 
 """Runs the README code blocks marked `quickstart-check` so the README cannot rot.
 
-A fenced block opened with ```js quickstart-check is run with Node from the repository root.
+A fenced block opened with ```js quickstart-check, and a docs/quickstart.md block marked
+`<!-- quickstart-check: js -->`, is run with Node as CommonJS. With WARM_JS_CONSUMER_DIR set (a
+directory where the packed warm-memory tarball is installed) it runs there, so only the published
+package name can resolve; otherwise it runs from the repository root.
 A block opened with ```rust quickstart-check is a complete program (its own `fn main`); it is
 written verbatim as a bin of the quickstart crate (examples/quickstart/rust) and run with cargo.
 `cargo test` also compiles and runs it as a doctest of README.md (src/lib.rs).
@@ -72,10 +75,11 @@ def check_includes() -> int:
 
 
 def run_js(body: str) -> None:
-    with tempfile.NamedTemporaryFile("w", suffix=".cjs", dir=ROOT, delete=False) as handle:
+    where = Path(os.environ.get("WARM_JS_CONSUMER_DIR") or ROOT)
+    with tempfile.NamedTemporaryFile("w", suffix=".cjs", dir=where, delete=False) as handle:
         handle.write(body)
     try:
-        subprocess.run(["node", handle.name], cwd=ROOT, check=True)
+        subprocess.run(["node", handle.name], cwd=where, check=True)
     finally:
         Path(handle.name).unlink()
 
@@ -87,7 +91,7 @@ def run_rust(body: str) -> None:
     target.write_text(body)
     try:
         subprocess.run(
-            ["cargo", "run", "--release", "--manifest-path", str(crate / "Cargo.toml"), "--bin", "readme_snippet"],
+            ["cargo", "run", "--locked", "--release", "--manifest-path", str(crate / "Cargo.toml"), "--bin", "readme_snippet"],
             cwd=ROOT,
             check=True,
         )
@@ -197,7 +201,11 @@ def main() -> int:
     found = 0
     for language, runner in (("js", run_js), ("rust", run_rust)):
         if which in (language, "all"):
-            for body in blocks(text, language):
+            bodies = blocks(text, language)
+            if language == "js":
+                quickstart = (ROOT / "docs" / "quickstart.md").read_text()
+                bodies += [body for spec, lang, body in doc_blocks(quickstart) if spec == lang == "js"]
+            for body in bodies:
                 found += 1
                 runner(body)
     if found == 0:

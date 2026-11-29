@@ -87,7 +87,7 @@ jobs:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target-bindings
         working-directory: bindings/go
         run: |
-          cargo build --release --manifest-path ../c/Cargo.toml
+          cargo build --locked --release --manifest-path ../c/Cargo.toml
           mkdir -p "lib/$(go env GOOS)_$(go env GOARCH)"
           cp "$CARGO_TARGET_DIR/release/libwriterslogic_warm_c.a" "lib/$(go env GOOS)_$(go env GOARCH)/"
           go build ./...

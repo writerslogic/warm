@@ -47,14 +47,19 @@ With the `security` feature a new store is encrypted by default; see
 npm install warm-memory
 ```
 
+<!-- quickstart-check: js -->
 ```js
 const { WarmMemorySystem } = require('warm-memory')
 const { DocumentMemory } = require('warm-memory/semantic')
 
-const memory = new DocumentMemory(new WarmMemorySystem(4096, './store'))
-await memory.ingest([{ id: 'udhr-14', text: 'Everyone has the right to seek and to enjoy asylum from persecution.' }])
-const [hit] = await memory.search('asylum from persecution')
-console.log(hit.documentId, hit.startByte, hit.endByte, hit.score, hit.text)
+async function main() {
+  const memory = new DocumentMemory(new WarmMemorySystem(4096, './store'))
+  await memory.ingest([{ id: 'udhr-14', text: 'Everyone has the right to seek and to enjoy asylum from persecution.' }])
+  const [hit] = await memory.search('asylum from persecution')
+  console.log(hit.documentId, hit.startByte, hit.endByte, hit.score, hit.text)
+  await memory.flush()
+}
+main().catch(error => { console.error(error); process.exit(1) })
 ```
 
 ## Python and JavaScript clients
