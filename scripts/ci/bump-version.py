@@ -23,6 +23,9 @@ def dump(path: pathlib.Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
+STANDALONE_CRATES = ("bindings/c", "bindings/uniffi", "examples/quickstart/rust", "benchmarks/competitive/sbg_fuzz")
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 1 or not SEMVER.match(argv[0]):
         print(__doc__, file=sys.stderr)
@@ -73,6 +76,13 @@ def main(argv: list[str]) -> int:
         path.write_text(engine.sub(lambda m: f"{m.group(1)}{m.group(2)}{version}", path.read_text()))
 
     subprocess.run(["cargo", "update", "--workspace", "--offline"], cwd=ROOT, check=True)
+    # Standalone crates that take warm-rust by path keep their own lockfile; their CI builds use
+    # --locked, so refresh the local package's entry here.
+    for crate in STANDALONE_CRATES:
+        subprocess.run(
+            ["cargo", "update", "-p", "warm-rust", "--offline", "--manifest-path", str(ROOT / crate / "Cargo.toml")],
+            check=True,
+        )
     return subprocess.run([sys.executable, str(ROOT / "scripts/ci/check-versions.py")]).returncode
 
 

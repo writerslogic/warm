@@ -20,7 +20,7 @@ if [ "$(uname -s)" = Darwin ]; then
   export CARGO_PROFILE_RELEASE_STRIP="${CARGO_PROFILE_RELEASE_STRIP:-none}"
 fi
 host_target="$target/jvm-host"
-(cd "$crate" && cargo build ${flags[@]+"${flags[@]}"} --lib --target "$host" --target-dir "$host_target")
+(cd "$crate" && cargo build --locked ${flags[@]+"${flags[@]}"} --lib --target "$host" --target-dir "$host_target")
 
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) platform=darwin-aarch64; file=libwarm_mobile.dylib ;;

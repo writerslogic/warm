@@ -126,6 +126,14 @@ def main() -> int:
         problems.append("native package.json must bundle its bindings, not declare platform optionalDependencies")
     if package["version"] != cargo:
         problems.append(f"package.json is {package['version']}, Cargo.toml is {cargo}")
+    for crate in ("bindings/c", "bindings/uniffi", "examples/quickstart/rust", "benchmarks/competitive/sbg_fuzz"):
+        locked = [
+            entry["version"]
+            for entry in tomllib.loads((ROOT / crate / "Cargo.lock").read_text()).get("package", [])
+            if entry["name"] == "warm-rust" and "source" not in entry
+        ]
+        if locked != [cargo]:
+            problems.append(f"{crate}/Cargo.lock records local warm-rust {locked}, Cargo.toml is {cargo}")
     locked_packages = lock.get("packages", {})
     locked_root = locked_packages.get("", {})
     for label, entry in (("package-lock.json", lock), ("package-lock.json root package", locked_root)):
