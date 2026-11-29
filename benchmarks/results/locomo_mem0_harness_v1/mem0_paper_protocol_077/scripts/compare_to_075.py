@@ -1,7 +1,11 @@
-import json,sys,collections
+import collections
+import json
+import statistics
 O='/Volumes/C/warm-cleanup/repo2/benchmarks/results/locomo_mem0_harness_v1/mem0_paper_protocol_075/predictions.jsonl'
 N='/Volumes/C/warm-cleanup/mem077-out/locomo_out/predictions.jsonl'
-L=lambda p:{(r['sample_id'],r['qa_index']):r for r in map(json.loads,open(p))}
+def L(p):
+    with open(p) as f:
+        return {(r['sample_id'],r['qa_index']):r for r in map(json.loads,f)}
 o,n=L(O),L(N); assert o.keys()==n.keys()
 print(list(next(iter(o.values())).keys()))
 F=lambda r:(r['retrieved_a'],r['retrieved_b'],r['prompt_tokens_local'],r['context_tokens'])
@@ -21,7 +25,8 @@ res['questions_up']=up;res['questions_down']=dn
 same=[k for k in o if k not in set(diff)]
 res['same_prompt_J']=[round(100*sum(sum(d[k]['judge']) for k in same)/5/len(same),2) for d in (o,n)]
 print(json.dumps(res,indent=0)[:1800])
-json.dump(res,open('/Volumes/C/warm-cleanup/mem077-out/locomo_comp.json','w'),indent=1)
+with open('/Volumes/C/warm-cleanup/mem077-out/locomo_comp.json','w') as f:
+    json.dump(res,f,indent=1)
 sd=0;od=0;td=0
 for k in diff:
     a=o[k];b=n[k]
@@ -30,5 +35,4 @@ for k in diff:
     elif a['retrieved_a']+a['retrieved_b']!=b['retrieved_a']+b['retrieved_b']: od+=1
     else: td+=1
 print('set differs',sd,'order only',od,'same ids, tokens differ',td)
-import statistics
 print('mean overlap', statistics.mean(len(set(o[k]['retrieved_a']+o[k]['retrieved_b'])&set(n[k]['retrieved_a']+n[k]['retrieved_b']))/len(set(o[k]['retrieved_a']+o[k]['retrieved_b'])) for k in diff))
