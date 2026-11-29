@@ -17,6 +17,7 @@ the env var named by WARM_EMBED_API_KEY_ENV; point it at stub_llm.py to run for 
 existing warm-server (WARM_HOST, which must allow --max-top-k of at least the harness top-k, default 200) or one started from WARM_SERVER_BIN.
 """
 
+import pathlib
 import asyncio
 import time
 import hashlib
@@ -44,6 +45,7 @@ def _post(url, body, headers, timeout=300):
             if e.code not in (429, 500, 502, 503, 504) or attempt == 5:
                 raise
             time.sleep(2 ** attempt)
+    raise RuntimeError('unreachable: the final attempt returns or raises')
 
 
 class WarmClient:
@@ -54,10 +56,11 @@ class WarmClient:
         self.host = (os.environ.get('WARM_HOST') or '').rstrip('/')
         if not self.host:
             self.dir = tempfile.mkdtemp(prefix='locomo-warm-')
-            self.proc = subprocess.Popen([os.environ['WARM_SERVER_BIN'], '--no-auth', '--bind', '127.0.0.1:0', '--data-dir',
-                                          os.path.join(self.dir, 'data'), '--input-dim', str(EMBED_DIM), '--max-top-k', os.environ.get('WARM_MAX_TOP_K', '200'),
-                                          '--max-queue', os.environ.get('WARM_MAX_QUEUE', '1000')],
-                                         stdout=subprocess.PIPE, stderr=open(os.path.join(self.dir, 'server.log'), 'wb'))
+            with open(os.path.join(self.dir, 'server.log'), 'wb') as server_log:
+                self.proc = subprocess.Popen([os.environ['WARM_SERVER_BIN'], '--no-auth', '--bind', '127.0.0.1:0', '--data-dir',
+                                              os.path.join(self.dir, 'data'), '--input-dim', str(EMBED_DIM), '--max-top-k', os.environ.get('WARM_MAX_TOP_K', '200'),
+                                              '--max-queue', os.environ.get('WARM_MAX_QUEUE', '1000')],
+                                             stdout=subprocess.PIPE, stderr=server_log)
             m = re.search(r'listening on (\S+)', self.proc.stdout.readline().decode())
             if not m:
                 raise RuntimeError('warm-server did not start')
@@ -106,7 +109,7 @@ class WarmClient:
             idx = self.index[user_id] = context_shapes.TenantIndex()
             path = os.path.join(self.index_dir or '', f'{user_id}.jsonl')
             if self.index_dir and os.path.exists(path):
-                for line in open(path):
+                for line in pathlib.Path(path).read_text().splitlines(True):
                     fid, text, epoch = json.loads(line)
                     idx.add(fid, text, epoch)
         return idx

@@ -1,8 +1,9 @@
-import json, glob, os, re, hashlib, sqlite3, subprocess, urllib.request, time, shutil, tempfile
+import pathlib
+import json, glob, os, re, hashlib, sqlite3, urllib.request, time
 import numpy as np
 H = os.path.expanduser('~')
 ROOT = '$WARM_BENCH_DATA'
-DATA = json.load(open(f'{ROOT}/locomo10.json'))
+DATA = json.loads(pathlib.Path(f'{ROOT}/locomo10.json').read_text())
 CACHE = f'{ROOT}/../memeval-20261112/locomo/cache.sqlite'
 CATS = {1: 'multi-hop', 2: 'temporal', 3: 'open-domain', 4: 'single-hop'}
 
@@ -32,7 +33,7 @@ def load_questions():
 def stored():
     res = {}
     for f in glob.glob(H + '/pilot-out/all/predicted_all/conv*_q*.json'):
-        e = json.load(open(f)); res[e['question_id']] = e
+        e = json.loads(pathlib.Path(f).read_text()); res[e['question_id']] = e
     return res
 
 def digest(*parts):
@@ -57,7 +58,8 @@ def parse_date(s):
     from datetime import datetime, timezone
     for fmt in ("%I:%M %p on %d %B, %Y", "%I:%M %p on %d %b, %Y"):
         try: return int(datetime.strptime(s, fmt).replace(tzinfo=timezone.utc).timestamp())
-        except ValueError: pass
+        except ValueError: pass  # not this format; try the next
+    return None
 
 def turn_table(ci):
     """Per-conversation: list of dicts in ingestion order with the exact fact id the harness client assigned."""
@@ -70,7 +72,7 @@ def turn_table(ci):
             p = None
             for fmt in ("%I:%M %p on %d %B, %Y", "%I:%M %p on %d %b, %Y"):
                 try: p = datetime.strptime(d, fmt); break
-                except ValueError: pass
+                except ValueError: pass  # not this format; try the next
             sess.append(((0, p) if p else (1, datetime(2000, 1, int(k.split('_')[1]))), k))
     sess.sort(key=lambda x: x[0])
     uid = f'locomo_{ci}_{RUN}'; out = []

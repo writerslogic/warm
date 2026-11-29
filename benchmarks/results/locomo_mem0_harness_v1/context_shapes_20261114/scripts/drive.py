@@ -6,8 +6,9 @@ OUT, STORE, IDX, SLOG = f'{W}/{phase}', f'{W}/{phase}-store', f'{W}/{phase}-inde
 def log(m): print(time.strftime('%H:%M:%S'), m, flush=True)
 for d in (OUT, STORE, IDX): shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
 open(SLOG, 'w').close()
-srv = subprocess.Popen(['$WARM_BENCH_TARGET/locomo/release/pilot-memsrv', '--no-auth', '--bind', '127.0.0.1:0', '--data-dir', STORE + '/data', '--input-dim', '1536',
-                        '--max-top-k', maxk, '--max-queue', '1000'], stdout=subprocess.PIPE, stderr=open(SLOG, 'ab'), env={'HOME': H, 'PATH': os.environ['PATH']})
+with open(SLOG, 'ab') as slog:
+    srv = subprocess.Popen(['$WARM_BENCH_TARGET/locomo/release/pilot-memsrv', '--no-auth', '--bind', '127.0.0.1:0', '--data-dir', STORE + '/data', '--input-dim', '1536',
+                            '--max-top-k', maxk, '--max-queue', '1000'], stdout=subprocess.PIPE, stderr=slog, env={'HOME': H, 'PATH': os.environ['PATH']})
 m = re.search(r'listening on (\S+)', srv.stdout.readline().decode()); assert m, 'server did not start'
 threading.Thread(target=lambda: [None for _ in srv.stdout], daemon=True).start()
 host = f'http://{m.group(1)}'; log('server ' + host + f' max-top-k {maxk} context {context}')
@@ -16,13 +17,16 @@ env = {'HOME': H, 'PATH': os.environ['PATH'], 'PILOT_WORKERS': '16', 'PYTHONUNBU
 w = []
 for p in 'openai tqdm httpx numpy tiktoken aiohttp aiolimiter python-dotenv pydantic requests'.split(): w += ['--with', p]
 base = ['uv', 'run', '--no-project'] + w + ['python', '-I']
-def run(args, logf): return subprocess.run(base + args, cwd=P, env=env, stdout=open(logf, 'ab'), stderr=subprocess.STDOUT).returncode
+def run(args, logf):
+    with open(logf, 'ab') as out:
+        return subprocess.run(base + args, cwd=P, env=env, stdout=out, stderr=subprocess.STDOUT).returncode
 try:
     log('ingest only'); rc = run(['run_ctx.py', phase, cap, dataset, OUT, '--max-questions', '0'], f'{W}/{phase}-ingest.log'); log(f'ingest rc={rc}')
     if rc: sys.exit(rc)
     assert not glob.glob(OUT + '/**/_progress_*', recursive=True) or True
-    rc = subprocess.run(['uv', 'run', '--no-project', '--with', 'numpy', '--with', 'openai', 'python', '-I', 'gate_ctx.py', OUT, SLOG, convs, f'{P}/{phase}-ingest-gate.txt'], cwd=P,
-                        env={'HOME': H, 'PATH': os.environ['PATH'], 'WARM_HOST': host}, stdout=open(f'{W}/{phase}-gate.log', 'ab'), stderr=subprocess.STDOUT).returncode
+    with open(f'{W}/{phase}-gate.log', 'ab') as gate_log:
+        rc = subprocess.run(['uv', 'run', '--no-project', '--with', 'numpy', '--with', 'openai', 'python', '-I', 'gate_ctx.py', OUT, SLOG, convs, f'{P}/{phase}-ingest-gate.txt'], cwd=P,
+                            env={'HOME': H, 'PATH': os.environ['PATH'], 'WARM_HOST': host}, stdout=gate_log, stderr=subprocess.STDOUT).returncode
     log(f'gate rc={rc}')
     if rc: sys.exit(rc)
     log('answer and judge'); rc = run(['run_ctx.py', phase, cap, dataset, OUT] + extra, f'{W}/{phase}-answer.log'); log(f'answer rc={rc}')

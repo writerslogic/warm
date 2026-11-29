@@ -3,9 +3,10 @@ Usage: select_builds.py <screening-results.json> [--md out.md]
 Prints one line of `system:build` tokens (the builds that are best at any of recall 0.90/0.95/0.99 for that
 system; hnswlib and hnswlib-cpp share the union because they serve the same index files) for `warm-bench run --builds`.
 Score of a build at a recall level = mean QPS of the fastest sweep row whose recall (over the screening queries) reaches the level."""
+import pathlib
 import json, statistics, sys
 T = (0.90, 0.95, 0.99)
-r = json.load(open(sys.argv[1]))
+r = json.loads(pathlib.Path(sys.argv[1]).read_text())
 md = sys.argv[sys.argv.index("--md") + 1] if "--md" in sys.argv else None
 table, winners = {}, {}
 for s, entry in r["systems"].items():
@@ -35,6 +36,6 @@ for s, bs in table.items():
         lines.append(f"| {s} | {b} | {f(v[0.90])} | {f(v[0.95])} | {f(v[0.99])} | {v['max_recall']:.4f} | {v['rows']} | {v['last_param']} | {'yes' if b in winners[s] else ''} |")
 text = "\n".join(lines)
 if md:
-    open(md, "w").write(text + "\n")
+    pathlib.Path(md).write_text(text + "\n")
 print(text, file=sys.stderr)
 print(" ".join(f"{s}:{b}" for s, bs in winners.items() for b in sorted(bs)))

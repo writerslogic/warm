@@ -1,13 +1,14 @@
 """Pilot driver: WARM behind Mem0's unmodified harness against the real OpenAI API.
 Key: read from the key file into this process's environment only; never printed. Spend guard, usage log and a call cache
 (so calibration answers are reused) wrap the OpenAI SDK; the first quota or billing error stops the process."""
-import hashlib, json, os, re, subprocess, sys, threading, time, runpy
+import pathlib
+import hashlib, json, os, re, subprocess, sys, threading, runpy
 P = '$WARM_BENCH_DATA/context3'; import glob
 SRC = '$WARM_REPO/benchmarks/public/locomo'; GLOBAL_CAP = 47.0
 phase, cap, dataset, outdir, extra = sys.argv[1], float(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5:]
-os.environ['OPENAI_API_KEY'] = open(os.path.expanduser('~/.config/warm-bench/lme2-openai.key')).read().strip()
+os.environ['OPENAI_API_KEY'] = pathlib.Path(os.path.expanduser('~/.config/warm-bench/lme2-openai.key')).read_text().strip()
 names = sorted(os.environ)
-open(f'{P}/{phase}-child-env-names.txt', 'w').write('\n'.join(names) + '\n')
+pathlib.Path(f'{P}/{phase}-child-env-names.txt').write_text('\n'.join(names) + '\n')
 bad = [n for n in names if re.search(r'(KEY|TOKEN|SECRET|PASSWORD)', n) and n != 'OPENAI_API_KEY']
 assert not bad, bad
 os.environ.update({'WARM_EMBED_BASE_URL': 'https://api.openai.com/v1', 'WARM_EMBED_DIM': '1536', 'WARM_MAX_TOP_K': os.environ.get('WARM_MAX_TOP_K', '200'),
@@ -15,11 +16,16 @@ os.environ.update({'WARM_EMBED_BASE_URL': 'https://api.openai.com/v1', 'WARM_EMB
 PRICE = {'in': 1.25, 'cached': 0.125, 'out': 10.0}
 lock = threading.Lock(); spent = [0.0]; CACHE = f'{P}/call-cache-{phase}.jsonl'; USAGE = f'{P}/{phase}-usage.jsonl'
 cache = {}
-prior = sum(json.loads(l)['usd'] for f in glob.glob(f'{P}/*-usage.jsonl') for l in open(f))
+prior = sum(json.loads(l)['usd'] for f in glob.glob(f'{P}/*-usage.jsonl') for l in pathlib.Path(f).read_text().splitlines(True))
 if os.path.exists(CACHE):
-    for l in open(CACHE): r = json.loads(l); cache[r['k']] = r['v']
+    for l in pathlib.Path(CACHE).read_text().splitlines(True): r = json.loads(l); cache[r['k']] = r['v']
+def _append(path, text):
+    with open(path, 'a') as f:
+        f.write(text)
+
+
 def die(msg):
-    open(f'{P}/{phase}-STOPPED.txt', 'w').write(msg + '\n'); print('STOP', msg, file=sys.stderr, flush=True); os._exit(3)
+    pathlib.Path(f'{P}/{phase}-STOPPED.txt').write_text(msg + '\n'); print('STOP', msg, file=sys.stderr, flush=True); os._exit(3)
 real_popen = subprocess.Popen
 def popen(*a, **k):
     env = dict(k.get('env') or os.environ); env.pop('OPENAI_API_KEY', None); k['env'] = env
@@ -49,9 +55,9 @@ async def create(self, **kw):
     kind = 'judge' if 'response_format' in kw else 'answer'
     with lock:
         spent[0] += cost
-        open(USAGE, 'a').write(json.dumps({'kind': kind, 'model_returned': resp.model, 'model_requested': kw.get('model'), 'prompt': u.prompt_tokens, 'cached': cached,
+        _append(USAGE, json.dumps({'kind': kind, 'model_returned': resp.model, 'model_requested': kw.get('model'), 'prompt': u.prompt_tokens, 'cached': cached,
                                            'completion': u.completion_tokens, 'reasoning': rd, 'finish': resp.choices[0].finish_reason, 'usd': round(cost, 6), 'key': key}) + '\n')
-        cache[key] = resp.model_dump_json(); open(CACHE, 'a').write(json.dumps({'k': key, 'v': cache[key]}) + '\n')
+        cache[key] = resp.model_dump_json(); _append(CACHE, json.dumps({'k': key, 'v': cache[key]}) + '\n')
     return resp
 AsyncCompletions.create = create
 sys.path.insert(0, SRC)

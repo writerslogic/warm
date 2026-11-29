@@ -1,9 +1,10 @@
+import pathlib
 import json
-from common import *
-qs = load_questions(); res = stored(); deep = json.load(open('deep1000.json'))
+from common import load_questions, np, stored, turn_table
+qs = load_questions(); res = stored(); deep = json.loads(pathlib.Path('deep1000.json').read_text())
 tt = {ci: turn_table(ci) for ci in range(10)}; f2d = {(ci, t['fid']): t['dia'] for ci in tt for t in tt[ci]}
 setsame = 0; jac = []; diffs = []
-rows = json.load(open('phase0_rows.json'))
+rows = json.loads(pathlib.Path('phase0_rows.json').read_text())
 agree_all = 0; new_all = {}
 for q in qs:
     st = [x['id'] for x in res[q['id']]['retrieval']['search_results']]; nw = [i for i, _ in deep[q['id']][:200]]

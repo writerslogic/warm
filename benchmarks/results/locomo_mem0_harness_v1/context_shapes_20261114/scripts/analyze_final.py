@@ -1,12 +1,13 @@
 """analyze_final.py DIR [DIR...]: paired bootstrap of the new WARM run (results in each DIR/predicted_*/conv*_q*.json) against Mem0's published per-question file and against the earlier WARM run, on the questions present."""
+import pathlib
 import json, glob, sys, os, numpy as np
 B = '$WARM_REPO/benchmarks/results/locomo_mem0_harness_v1'
-m0 = {e['question_id']: e for e in json.load(open(f'{B}/mem0_published/locomo_results.json'))['evaluations']}
-old = {json.loads(l)['question_id']: json.loads(l) for l in open(f'{B}/per_question.jsonl')}
+m0 = {e['question_id']: e for e in json.loads(pathlib.Path(f'{B}/mem0_published/locomo_results.json').read_text())['evaluations']}
+old = {json.loads(l)['question_id']: json.loads(l) for l in pathlib.Path(f'{B}/per_question.jsonl').read_text().splitlines(True)}
 res = {}
 for d in sys.argv[1:]:
     for f in glob.glob(f'{d}/predicted_*/conv*_q*.json'):
-        e = json.load(open(f)); res[e['question_id']] = e
+        e = json.loads(pathlib.Path(f).read_text()); res[e['question_id']] = e
 S = lambda e: e['cutoff_results']['top_200']['score']
 ids = sorted(i for i in res if i in m0)
 rng = np.random.default_rng(0)
@@ -26,4 +27,4 @@ for c in ('multi-hop', 'temporal', 'open-domain', 'single-hop'):
     if s: line(c, s)
 emp = [i for i in ids if res[i]['cutoff_results']['top_200']['generated_answer'].strip() == '']
 print('empty answers new:', len(emp), ' old on same questions:', sum(old[i]['warm_answer'].strip() == '' for i in ids), ' Mem0:', sum(m0[i]['cutoff_results']['top_200']['generated_answer'].strip() == '' for i in ids))
-json.dump({'rows': out, 'empty_new': len(emp), 'empty_ids': emp}, open('final_analysis.json', 'w'), indent=1)
+pathlib.Path('final_analysis.json').write_text(json.dumps({'rows': out, 'empty_new': len(emp), 'empty_ids': emp}, indent=1))

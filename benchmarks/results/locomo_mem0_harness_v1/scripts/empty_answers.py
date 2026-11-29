@@ -1,13 +1,14 @@
 # Post hoc, descriptive: questions where WARM's reader returned no answer (completion cap hit by reasoning). Run in the result directory.
+import pathlib
 import json, collections, numpy as np
-rows = [json.loads(l) for l in open('per_question.jsonl')]
+rows = [json.loads(l) for l in pathlib.Path('per_question.jsonl').read_text().splitlines(True)]
 em = {r['question_id'] for r in rows if not (r['warm_answer'] or '').strip()}
-m0 = json.load(open('mem0_published/locomo_results.json'))['evaluations']
+m0 = json.loads(pathlib.Path('mem0_published/locomo_results.json').read_text())['evaluations']
 print('WARM empty answers', len(em), 'by category', dict(collections.Counter(r['category'] for r in rows if r['question_id'] in em)))
 print('Mem0 empty answers', sum(not (e['cutoff_results']['top_200'].get('generated_answer') or '').strip() for e in m0))
 print('of the WARM-empty questions Mem0 answered correctly', sum(r['mem0_score'] >= .5 for r in rows if r['question_id'] in em))
 print('empty answers by gold-evidence class', dict(collections.Counter(r['gold_evidence_in_top200'] for r in rows if r['question_id'] in em)))
-miss = json.load(open('misses_full.json'))['WARM wrong, Mem0 right']; mm = [m for m in miss if m['cat'] == 'multi-hop']
+miss = json.loads(pathlib.Path('misses_full.json').read_text())['WARM wrong, Mem0 right']; mm = [m for m in miss if m['cat'] == 'multi-hop']
 print('WARM wrong, Mem0 right:', len(miss), 'of which empty', sum(m['id'] in em for m in miss), '| multi-hop', len(mm), 'of which empty', sum(m['id'] in em for m in mm),
       '| partial-retrieval-miss class', sum(m['class'].startswith('some') for m in miss), 'of which empty', sum(m['id'] in em for m in miss if m['class'].startswith('some')))
 rng = np.random.default_rng(0)
