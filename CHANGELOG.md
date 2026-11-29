@@ -5,6 +5,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
+## [0.7.6] - 2026-11-29
+
+### Fixed
+- Run the quickstart Node snippet against the packed package, lock standalone crates, and fix release and docs drift (#571)
+- Reclaim replaced vectors of server collections below the graph threshold (#570)
+- Give the version-script fixture the standalone crates and test that a stale lockfile is caught
+- Run the quickstart Node snippet against the packed package, lock standalone crates, and fix release and docs drift
+
+### Performance
+- Restore small-corpus lexical latency with stored per-slot norms and pre-weighted lists (#568)
+- Persist champion postings in the derived section and serve negated top-k from them (#563)
+
+### Bench
+- Replace the draft Vectra results with a clean run of main (#569)
+- Refresh the text and sift-250k comparison at WARM 0.7.5 (#567)
+- Add quantised-traversal comparators to the paired ANN factor on SIFT-1M (#559)
+- Compare WARM with Vectra from Node (#546)
+- Add the WARM 0.7.5 rerun of the LoCoMo Mem0-paper protocol and its context identity check (#566)
+- Add the pinned WARM 0.7.5 search-benchmark-game results, the PR 554 paired comparison and sweeps, and the 0.7.5 carried-state probe (#565)
+- Add the VIBE same-host comparison with every competitor on its full official grid (#561)
+- Add held-out SBG query sets and a randomized exactness differential (#556)
 ## [0.7.5] - 2026-11-28
 
 ### Added
