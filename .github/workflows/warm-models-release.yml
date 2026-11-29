@@ -43,6 +43,9 @@ jobs:
             version=$(sed -n 's/^version = "\(.*\)"$/\1/p' bindings/embed-models/python/pyproject.toml | head -n 1)
             test "$GITHUB_REF_NAME" = "py-models-v$version"
           fi
+      - name: Lockfile matches the manifest
+        working-directory: bindings/embed-models/python
+        run: uv lock --check --offline
       - name: Build pinned model pack
         run: |
           cargo build --locked --release --features local-embed-download,cli --bin warm-embed
