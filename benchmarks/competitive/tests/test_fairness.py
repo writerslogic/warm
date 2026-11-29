@@ -98,7 +98,7 @@ def ops_file(comparator_class_system):
 def test_durable_rows_exist_only_against_the_same_commit_contract(comparator, rows_present, monkeypatch):
     data = ops_file(comparator)
     monkeypatch.setattr(table, "load_results", lambda: [(Path("x.json"), data)])
-    markdown, cells, _, _ = table.build()
+    markdown, cells, _, _, _ = table.build()
     assert ("Replace one vector (durable)" in markdown.split("<details>")[0]) is rows_present
     assert any(c["metric"] == "replace_ms_per_op" for c in cells) is rows_present
     assert registry.commit_contract(comparator)[0] in markdown  # the contract is printed per system

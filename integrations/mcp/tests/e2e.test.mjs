@@ -467,7 +467,15 @@ describe("stdio", () => {
   });
 
   it("exposes only the configured tools", async () => {
-    const ro = await stdioClient(["--data-dir", freshDir(), "--read-only"]);
+    // A read-only server never creates a store, so make one with a writer first.
+    const roDir = freshDir();
+    const seed = await stdioClient(["--data-dir", roDir]);
+    try {
+      await ok(seed, "remember", { id: "seed", text: "seed" });
+    } finally {
+      await seed.close();
+    }
+    const ro = await stdioClient(["--data-dir", roDir, "--read-only"]);
     try {
       const { tools } = await ro.listTools();
       assert.deepEqual(tools.map((t) => t.name).sort(), ["export", "get", "list", "recall", "search", "stats"]);
