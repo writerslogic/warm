@@ -33,57 +33,57 @@ _Generated from `benchmarks/results/competitive/` by `warm-bench table`; method 
 | beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-47g` | Peak RSS, serving (MiB) | 39 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 92 | 2.34x | W |
 | beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-47g` | On-disk size (MiB) | 25.3 | Apache Lucene 10.6.0 (JVM) 12.1 | 0.48x | L |
 | beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | nDCG@10 | 0.2654 | SQLite FTS5 (documents contract: docstore table read per hit) 0.2678 | 0.99x | T |
-| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 1,380 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,418 | 0.97x | L |
-| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 597 | - | - | - |
-| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 1,583 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,758 | 1.11x | W |
-| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 3.84 | SQLite FTS5 (documents contract: docstore table read per hit) 2.96 | 0.77x | - |
-| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 88 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 106 | 1.21x | W |
-| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 82.7 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 41.2 | 0.50x | L |
+| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 1,330 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,389 | 0.96x | L |
+| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 588 | - | - | - |
+| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 1,631 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,849 | 1.13x | W |
+| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 4.22 | SQLite FTS5 (documents contract: docstore table read per hit) 3.04 | 0.72x | - |
+| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 88 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 106 | 1.20x | W |
+| beir:fiqa (documents) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 82.8 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 41.2 | 0.50x | L |
 | beir:fiqa (ids) | `linux-aarch64-neoverse-n1-8c-31g` | nDCG@10 | 0.2654 | SQLite FTS5 0.2678 | 0.99x | T |
-| beir:fiqa (ids) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 1,623 | Apache Lucene 10.6.0 (JVM) 1,725 | 0.94x | L |
-| beir:fiqa (ids) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 1,462 | Apache Lucene 10.6.0 (JVM) 1,572 | 1.08x | W |
-| beir:fiqa (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 3.16 | SQLite FTS5 2.44 | 0.77x | - |
-| beir:fiqa (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 37 | tantivy-py 0.27.0 (CPython binding) 54 | 1.45x | W |
-| beir:fiqa (ids) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 25.3 | Apache Lucene 10.6.0 (JVM) 12.1 | 0.48x | L |
+| beir:fiqa (ids) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 1,561 | Apache Lucene 10.6.0 (JVM) 1,706 | 0.92x | L |
+| beir:fiqa (ids) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 1,513 | Apache Lucene 10.6.0 (JVM) 1,602 | 1.06x | W |
+| beir:fiqa (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 3.39 | SQLite FTS5 2.56 | 0.76x | - |
+| beir:fiqa (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 38 | tantivy-py 0.27.0 (CPython binding) 54 | 1.43x | W |
+| beir:fiqa (ids) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 25.4 | Apache Lucene 10.6.0 (JVM) 12.1 | 0.48x | L |
 | beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | nDCG@10 | 0.2654 | SQLite FTS5 (documents contract: docstore table read per hit) 0.2678 | 0.99x | T |
-| beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 1,543 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,430 | 1.08x | W |
-| beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 566 | - | - | - |
-| beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 1,518 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,776 | 1.17x | W |
-| beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 3.38 | SQLite FTS5 (documents contract: docstore table read per hit) 2.58 | 0.76x | - |
+| beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 1,874 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,618 | 1.16x | W |
+| beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 646 | - | - | - |
+| beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 1,184 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 1,508 | 1.27x | W |
+| beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 2.84 | SQLite FTS5 (documents contract: docstore table read per hit) 2.17 | 0.76x | - |
 | beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 89 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 105 | 1.18x | W |
-| beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 82.7 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 41.2 | 0.50x | L |
+| beir:fiqa (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 82.8 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 41.2 | 0.50x | L |
 | beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | nDCG@10 | 0.2654 | SQLite FTS5 0.2678 | 0.99x | T |
-| beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 1,844 | Apache Lucene 10.6.0 (JVM) 1,672 | 1.10x | W |
-| beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 1,388 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 1,592 | 1.15x | W |
-| beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 2.87 | SQLite FTS5 2.18 | 0.76x | - |
-| beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 38 | tantivy-py 0.27.0 (CPython binding) 53 | 1.37x | W |
-| beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 25.3 | Apache Lucene 10.6.0 (JVM) 12.1 | 0.48x | L |
+| beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 2,184 | Apache Lucene 10.6.0 (JVM) 1,842 | 1.19x | W |
+| beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 1,109 | Apache Lucene 10.6.0 (JVM) 1,388 | 1.25x | W |
+| beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 2.45 | SQLite FTS5 1.92 | 0.78x | - |
+| beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 39 | tantivy-py 0.27.0 (CPython binding) 52 | 1.36x | W |
+| beir:fiqa (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 25.4 | Apache Lucene 10.6.0 (JVM) 12.1 | 0.48x | L |
 | LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | nDCG@10 | 0.4561 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 0.4627 | 0.99x | T |
-| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 1,712 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 1,077 | 1.59x | W |
-| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 954 | - | - | - |
-| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 912 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 1,327 | 1.46x | W |
-| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 2.66 | SQLite FTS5 (documents contract: docstore table read per hit) 1.96 | 0.74x | - |
-| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 62 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 68 | 1.09x | W |
-| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 93.5 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 35.6 | 0.38x | L |
+| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 2,308 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 999 | 2.31x | W |
+| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 914 | - | - | - |
+| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 647 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 1,375 | 2.13x | W |
+| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 3.14 | SQLite FTS5 (documents contract: docstore table read per hit) 2.01 | 0.64x | - |
+| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 81 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 68 | 0.84x | L |
+| LongMemEval-dev session corpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 110.9 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 35.6 | 0.32x | L |
 | LongMemEval-dev session corpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | nDCG@10 | 0.4561 | Apache Lucene 10.6.0 (JVM) 0.4627 | 0.99x | T |
-| LongMemEval-dev session corpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 3,723 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 3,938 | 0.95x | L |
-| LongMemEval-dev session corpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 554 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 552 | 1.00x | T |
-| LongMemEval-dev session corpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 1.71 | SQLite FTS5 1.61 | 0.94x | - |
-| LongMemEval-dev session corpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 14 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 24 | 1.76x | W |
-| LongMemEval-dev session corpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 6.6 | Apache Lucene 10.6.0 (JVM) 10.3 | 1.56x | W |
+| LongMemEval-dev session corpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 8,803 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 3,907 | 2.25x | W |
+| LongMemEval-dev session corpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 238 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 559 | 2.34x | W |
+| LongMemEval-dev session corpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 1.93 | SQLite FTS5 1.65 | 0.85x | - |
+| LongMemEval-dev session corpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 32 | tantivy 0.27.0 (native Rust, pruning collector) 24 | 0.75x | L |
+| LongMemEval-dev session corpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 24.0 | Apache Lucene 10.6.0 (JVM) 10.3 | 0.43x | L |
 | LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | nDCG@10 | 0.4561 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 0.4627 | 0.99x | T |
-| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 1,516 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 1,073 | 1.41x | W |
-| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 1,033 | - | - | - |
-| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 1,125 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 1,477 | 1.31x | W |
-| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 2.29 | SQLite FTS5 (documents contract: docstore table read per hit) 1.67 | 0.73x | - |
-| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 63 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 66 | 1.05x | W |
-| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 93.5 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 35.6 | 0.38x | L |
+| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 2,893 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 1,412 | 2.05x | W |
+| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 1,280 | - | - | - |
+| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 516 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 997 | 1.93x | W |
+| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 2.15 | SQLite FTS5 (documents contract: docstore table read per hit) 1.39 | 0.64x | - |
+| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 81 | tantivy-py 0.27.0 (CPython binding, documents contract: stored document read per hit) 66 | 0.82x | L |
+| LongMemEval-dev session corpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 110.9 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 35.6 | 0.32x | L |
 | LongMemEval-dev session corpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | nDCG@10 | 0.4561 | Apache Lucene 10.6.0 (JVM) 0.4627 | 0.99x | T |
-| LongMemEval-dev session corpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 3,614 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 4,697 | 0.77x | L |
-| LongMemEval-dev session corpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 608 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 465 | 0.76x | L |
-| LongMemEval-dev session corpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 1.60 | SQLite FTS5 1.52 | 0.95x | - |
-| LongMemEval-dev session corpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 15 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 25 | 1.72x | W |
-| LongMemEval-dev session corpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 6.6 | Apache Lucene 10.6.0 (JVM) 10.3 | 1.56x | W |
+| LongMemEval-dev session corpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 12,009 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 5,330 | 2.25x | W |
+| LongMemEval-dev session corpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 166 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 403 | 2.42x | W |
+| LongMemEval-dev session corpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 1.50 | SQLite FTS5 1.30 | 0.86x | - |
+| LongMemEval-dev session corpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 33 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 25 | 0.77x | L |
+| LongMemEval-dev session corpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 24.0 | Apache Lucene 10.6.0 (JVM) 10.3 | 0.43x | L |
 | msmarco:100k (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-47g` | nDCG@10 | 0.7283 | n/m | n/m | - |
 | msmarco:100k (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-47g` | QPS (single thread) (QPS) | 3,332 | n/m | n/m | - |
 | msmarco:100k (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-47g` | p99 latency (us) | 756 | n/m | n/m | - |
@@ -109,57 +109,57 @@ _Generated from `benchmarks/results/competitive/` by `warm-bench table`; method 
 | msmarco:1m (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-47g` | Peak RSS, serving (MiB) | 182 | Apache Lucene 10.6.0 (JVM) 257 | 1.41x | W |
 | msmarco:1m (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-47g` | On-disk size (MiB) | 160.6 | Apache Lucene 10.6.0 (JVM) 98.5 | 0.61x | L |
 | beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | nDCG@10 | 0.2916 | SQLite FTS5 (documents contract: docstore table read per hit) 0.2914 | 1.00x | T |
-| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 9,039 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 8,116 | 1.11x | W |
-| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 5,284 | - | - | - |
-| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 241 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 299 | 1.24x | W |
-| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 0.39 | SQLite FTS5 (documents contract: docstore table read per hit) 0.28 | 0.72x | - |
-| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 19 | SQLite FTS5 (documents contract: docstore table read per hit) 49 | 2.56x | W |
-| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 12.7 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 4.8 | 0.38x | L |
+| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 11,016 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 7,135 | 1.54x | W |
+| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 4,769 | - | - | - |
+| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 182 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 315 | 1.73x | W |
+| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 0.41 | SQLite FTS5 (documents contract: docstore table read per hit) 0.29 | 0.70x | - |
+| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 23 | SQLite FTS5 (documents contract: docstore table read per hit) 49 | 2.12x | W |
+| beir:nfcorpus (documents) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 16.3 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 4.8 | 0.30x | L |
 | beir:nfcorpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | nDCG@10 | 0.2916 | LanceDB FTS 0.2956 | 0.99x | T |
-| beir:nfcorpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 19,321 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 22,506 | 0.86x | L |
-| beir:nfcorpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 149 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 139 | 0.93x | T |
-| beir:nfcorpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 0.31 | SQLite FTS5 0.22 | 0.72x | - |
-| beir:nfcorpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 10 | SQLite FTS5 31 | 3.15x | W |
-| beir:nfcorpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 1.7 | Apache Lucene 10.6.0 (JVM) 1.5 | 0.90x | L |
+| beir:nfcorpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 30,868 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 22,335 | 1.38x | W |
+| beir:nfcorpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 90 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 142 | 1.57x | W |
+| beir:nfcorpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 0.35 | SQLite FTS5 0.23 | 0.67x | - |
+| beir:nfcorpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 14 | SQLite FTS5 31 | 2.20x | W |
+| beir:nfcorpus (ids) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 5.3 | Apache Lucene 10.6.0 (JVM) 1.5 | 0.28x | L |
 | beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | nDCG@10 | 0.2916 | SQLite FTS5 (documents contract: docstore table read per hit) 0.2914 | 1.00x | T |
-| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 10,311 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 7,916 | 1.30x | W |
-| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 5,780 | - | - | - |
-| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 262 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 271 | 1.03x | T |
-| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 0.36 | SQLite FTS5 (documents contract: docstore table read per hit) 0.25 | 0.69x | - |
-| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 20 | SQLite FTS5 (documents contract: docstore table read per hit) 47 | 2.35x | W |
-| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 12.7 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 4.8 | 0.38x | L |
+| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 16,134 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 10,260 | 1.57x | W |
+| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 8,207 | - | - | - |
+| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 120 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 213 | 1.77x | W |
+| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 0.31 | SQLite FTS5 (documents contract: docstore table read per hit) 0.20 | 0.65x | - |
+| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 24 | SQLite FTS5 (documents contract: docstore table read per hit) 47 | 1.98x | W |
+| beir:nfcorpus (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 16.3 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 4.8 | 0.30x | L |
 | beir:nfcorpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | nDCG@10 | 0.2916 | LanceDB FTS 0.2956 | 0.99x | T |
-| beir:nfcorpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 21,308 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 24,331 | 0.88x | L |
-| beir:nfcorpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 153 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 138 | 0.90x | T |
-| beir:nfcorpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 0.28 | SQLite FTS5 0.21 | 0.74x | - |
-| beir:nfcorpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 11 | SQLite FTS5 29 | 2.66x | W |
-| beir:nfcorpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 1.7 | Apache Lucene 10.6.0 (JVM) 1.5 | 0.90x | L |
+| beir:nfcorpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 41,327 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 27,209 | 1.52x | W |
+| beir:nfcorpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 69 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 109 | 1.58x | W |
+| beir:nfcorpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 0.24 | SQLite FTS5 0.17 | 0.71x | - |
+| beir:nfcorpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 15 | SQLite FTS5 29 | 1.96x | W |
+| beir:nfcorpus (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 5.3 | Apache Lucene 10.6.0 (JVM) 1.5 | 0.28x | L |
 | beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | nDCG@10 | 0.7027 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 0.7022 | 1.00x | T |
-| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 3,575 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 3,465 | 1.03x | T |
-| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 2,384 | - | - | - |
-| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 406 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 492 | 1.21x | W |
-| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 0.55 | SQLite FTS5 (documents contract: docstore table read per hit) 0.39 | 0.71x | - |
-| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 37 | SQLite FTS5 (documents contract: docstore table read per hit) 102 | 2.79x | W |
-| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 17.2 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 6.6 | 0.39x | L |
+| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 5,527 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 3,180 | 1.74x | W |
+| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 2,189 | - | - | - |
+| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 250 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 510 | 2.04x | W |
+| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 0.61 | SQLite FTS5 (documents contract: docstore table read per hit) 0.40 | 0.65x | - |
+| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 42 | SQLite FTS5 (documents contract: docstore table read per hit) 102 | 2.43x | W |
+| beir:scifact (documents) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 22.1 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 6.6 | 0.30x | L |
 | beir:scifact (ids) | `linux-aarch64-neoverse-n1-8c-31g` | nDCG@10 | 0.7027 | Apache Lucene 10.6.0 (JVM) 0.7022 | 1.00x | T |
-| beir:scifact (ids) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 5,252 | Apache Lucene 10.6.0 (JVM) 5,624 | 0.93x | L |
-| beir:scifact (ids) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 312 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 316 | 1.01x | T |
-| beir:scifact (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 0.44 | SQLite FTS5 0.33 | 0.74x | - |
-| beir:scifact (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 16 | SQLite FTS5 53 | 3.31x | W |
-| beir:scifact (ids) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 2.4 | Apache Lucene 10.6.0 (JVM) 2.0 | 0.84x | L |
+| beir:scifact (ids) | `linux-aarch64-neoverse-n1-8c-31g` | QPS (single thread) (QPS) | 10,653 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 5,526 | 1.93x | W |
+| beir:scifact (ids) | `linux-aarch64-neoverse-n1-8c-31g` | p99 latency (us) | 153 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 322 | 2.10x | W |
+| beir:scifact (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Ingest/build time (s) | 0.50 | SQLite FTS5 0.35 | 0.70x | - |
+| beir:scifact (ids) | `linux-aarch64-neoverse-n1-8c-31g` | Peak RSS, serving (MiB) | 22 | SQLite FTS5 53 | 2.47x | W |
+| beir:scifact (ids) | `linux-aarch64-neoverse-n1-8c-31g` | On-disk size (MiB) | 7.2 | Apache Lucene 10.6.0 (JVM) 2.0 | 0.28x | L |
 | beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | nDCG@10 | 0.7027 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 0.7022 | 1.00x | T |
-| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 4,145 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 3,829 | 1.08x | W |
-| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 2,818 | - | - | - |
-| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 381 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 383 | 1.01x | T |
-| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 0.45 | SQLite FTS5 (documents contract: docstore table read per hit) 0.31 | 0.71x | - |
-| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 37 | SQLite FTS5 (documents contract: docstore table read per hit) 100 | 2.67x | W |
-| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 17.2 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 6.6 | 0.39x | L |
+| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 7,565 | Apache Lucene 10.6.0 (JVM, documents contract: payload in doc values instead of stored fields) 4,102 | 1.84x | W |
+| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS), WARM with eager ingest (reference, feeds no verdict) | 2,976 | - | - | - |
+| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 181 | tantivy 0.27.0 (native Rust, exhaustive collector with Count, documents contract) 358 | 1.97x | W |
+| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 0.43 | SQLite FTS5 (documents contract: docstore table read per hit) 0.30 | 0.70x | - |
+| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 42 | SQLite FTS5 (documents contract: docstore table read per hit) 100 | 2.36x | W |
+| beir:scifact (documents) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 22.1 | Apache Lucene 10.6.0 (JVM, documents contract: stored fields read per hit) 6.6 | 0.30x | L |
 | beir:scifact (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | nDCG@10 | 0.7027 | Apache Lucene 10.6.0 (JVM) 0.7022 | 1.00x | T |
-| beir:scifact (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 5,932 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 7,331 | 0.81x | L |
-| beir:scifact (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 302 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 231 | 0.76x | L |
-| beir:scifact (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 0.37 | SQLite FTS5 0.28 | 0.77x | - |
-| beir:scifact (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 17 | SQLite FTS5 51 | 3.02x | W |
-| beir:scifact (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 2.4 | Apache Lucene 10.6.0 (JVM) 2.0 | 0.84x | L |
+| beir:scifact (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | QPS (single thread) (QPS) | 14,490 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 7,303 | 1.98x | W |
+| beir:scifact (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | p99 latency (us) | 108 | tantivy 0.27.0 (native Rust, exhaustive collector with Count) 232 | 2.14x | W |
+| beir:scifact (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Ingest/build time (s) | 0.35 | SQLite FTS5 0.26 | 0.75x | - |
+| beir:scifact (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | Peak RSS, serving (MiB) | 22 | SQLite FTS5 51 | 2.31x | W |
+| beir:scifact (ids) | `linux-x86_64-intel-xeon-2-60ghz-8c-16g` | On-disk size (MiB) | 7.2 | Apache Lucene 10.6.0 (JVM) 2.0 | 0.28x | L |
 | fiqa (JS, vs Vectra 0.15.0) | `gcp-n2-icelake-8c-16g` | nDCG@10 | 0.3919 | Vectra 0.3919 | +0.0000 nDCG | T |
 | fiqa (JS, vs Vectra 0.15.0) | `gcp-n2-icelake-8c-16g` | QPS | 69 | Vectra 31 | 2.25x | W |
 | fiqa (JS, vs Vectra 0.15.0) | `gcp-n2-icelake-8c-16g` | p50 (us) | 14,582 | Vectra 32,727 | 2.24x | W |
