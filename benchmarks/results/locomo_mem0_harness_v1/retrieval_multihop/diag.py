@@ -1,10 +1,11 @@
 # Cause analysis of lost gold turns (descriptive; no candidate method is measured here). Baseline = base200.json; ranks from deep1000.json (k=1000 server, approximate).
+import pathlib
 import json, collections, re
-from common import *
-qs = load_questions(); base = json.load(open('base200.json')); deep = json.load(open('deep1000.json'))
+from common import load_questions, np, turn_table
+qs = load_questions(); base = json.loads(pathlib.Path('base200.json').read_text()); deep = json.loads(pathlib.Path('deep1000.json').read_text())
 tt = {ci: turn_table(ci) for ci in range(10)}
 by_dia = {ci: {t['dia']: t for t in tt[ci]} for ci in tt}; f2t = {ci: {t['fid']: t for t in tt[ci]} for ci in tt}
-rows0 = json.load(open('phase0_rows.json'))
+rows0 = json.loads(pathlib.Path('phase0_rows.json').read_text())
 STOP = set('a an the of to in on at is are was were be been do does did what which who whom when where how why for and or with that this it its his her their they he she her from by as about after before'.split())
 tok = lambda s: {w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in STOP}
 ctr = collections.Counter(); detail = []
@@ -49,5 +50,5 @@ print('all multi-hop gold turns: median words', np.median(gw), 'share short %.2f
 qm = collections.defaultdict(list)
 for d in detail: qm[d['q']].append(d)
 print('partial questions', len(qm), '| every missing turn has adjacent gold present:', sum(all(x['adjacent_gold_present'] for x in v) for v in qm.values()), '| every missing turn has neighbour in top200:', sum(all(x['neighbour_in_top200'] for x in v) for v in qm.values()), '| every missing turn within rank 400:', sum(all((x['rank1000'] or 9999) <= 400 for x in v) for v in qm.values()))
-json.dump(detail, open('diag_missing_gold.json', 'w'), indent=1)
+pathlib.Path('diag_missing_gold.json').write_text(json.dumps(detail, indent=1))
 for d in detail[:6]: print(d['q'], d['dia'], d['rank1000'], d['text'])

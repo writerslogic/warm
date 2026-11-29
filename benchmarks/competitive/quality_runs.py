@@ -15,15 +15,13 @@ Every system runs the same word-set OR queries the reported comparison uses.
 
 import argparse
 import json
-import os
-import shutil
 import statistics
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from warmbench import registry, runner, textdata  # noqa: E402
+from warmbench import runner, textdata
 from warmbench.common import ndcg_at, recall_at  # noqa: E402
 
 THREADS = dict(runner.SINGLE_THREAD)

@@ -77,7 +77,7 @@ def main(config_path):
     Path(RUNS).mkdir(parents=True, exist_ok=True)
     done = Path(RUNS) / f"ga-{cfg['name']}.done"
     done.unlink(missing_ok=True)
-    pop = [norm(g) for g in cfg["seeds"]]; hist = []; best_prev = 0; stale = 0; elites = []
+    pop = [norm(g) for g in cfg["seeds"]]; best_prev = 0; stale = 0; elites = []
     for gi in range(cfg["max_gens"]):
         # next population: elites + mutants + crossovers (deduped), then seeds fill gen 0
         if gi > 0:
