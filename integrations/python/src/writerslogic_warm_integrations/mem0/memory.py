@@ -19,7 +19,10 @@ from writerslogic_warm_integrations.core import And, AsyncWarmBackend, Eq, Filte
 from writerslogic_warm_integrations.core.filters import all_of
 
 from . import _support as s
-from ._support import _UNSET, BUCKET_KEY, History, Settings
+from ._support import BUCKET_KEY, History, Settings
+
+# Distinguishes "argument omitted" from an explicit None in update(expiration_date=...).
+_UNSET = object()
 
 
 def _scope_eq(filters: Mapping[str, Any]) -> Filter:
