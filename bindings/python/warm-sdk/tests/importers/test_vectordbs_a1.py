@@ -121,7 +121,7 @@ def test_chroma_real_reads_never_execute_collection_configuration(tmp_path, monk
     for method in ("_embed", "add", "delete", "update", "upsert", "modify", "query"):
         monkeypatch.setattr(Collection, method, forbidden)
 
-    try:
+    with source:
         assert all(collection._embedding_function is None for collection in source._collections())
         assert source.count() == N + 1
         records = {(record.namespace, record.id): record for record in source.records()}
@@ -135,13 +135,11 @@ def test_chroma_real_reads_never_execute_collection_configuration(tmp_path, monk
         assert records[("other", "x")].vector == pytest.approx(vec(500))
         assert records[("other", "x")].text == "lives elsewhere"
         assert not attempts
-    finally:
-        source.close()
 
 
 @pytest.mark.parametrize("backend", ["chromadb.api.segment.SegmentAPI", "untrusted.module.Backend"])
 def test_chroma_local_backend_ignores_untrusted_environment(tmp_path, monkeypatch, backend):
-    chromadb = pytest.importorskip("chromadb")
+    pytest.importorskip("chromadb")
     from chromadb.api.segment import SegmentAPI
     from chromadb.config import Settings
 
@@ -156,12 +154,10 @@ def test_chroma_local_backend_ignores_untrusted_environment(tmp_path, monkeypatc
 
     monkeypatch.setattr(SegmentAPI, "__init__", forbidden)
     source = ChromaSource(path=tmp_path / "chroma")
-    try:
+    with source:
         assert source._connect().get_settings().chroma_api_impl == "chromadb.api.rust.RustBindingsAPI"
         assert source.count() == N + 1
         assert len(list(source.records())) == N + 1
-    finally:
-        source.close()
 
 
 @pytest.mark.parametrize("field,named", [

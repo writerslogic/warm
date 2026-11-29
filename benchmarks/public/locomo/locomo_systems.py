@@ -62,8 +62,8 @@ class Mem0System:
         os.environ.setdefault('MEM0_TELEMETRY', 'False')
         # mem0ai routes every chat call to OpenRouter when this variable is set, ignoring openai_base_url.
         os.environ.pop('OPENROUTER_API_KEY', None)
-        from mem0 import Memory
         import mem0
+        Memory = mem0.Memory
         self.version = getattr(mem0, '__version__', None) or _dist_version('mem0ai')
         self.workdir = workdir or tempfile.mkdtemp(prefix='locomo-mem0-')
         self.config = {

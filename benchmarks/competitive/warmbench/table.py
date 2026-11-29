@@ -540,7 +540,7 @@ def ingest_mode_lines(sec):
     if registry.WARM not in data["systems"] or registry.WARM_EAGER not in data["systems"]:
         return []
     lines = ["WARM ingest modes. Verdicts above use `warm` (lexical-only ingest with the document text stored). `warm-eager` "
-             "(chunk hypervectors built at ingest) is reported for reference and never feeds a verdict:", "",
+             + "(chunk hypervectors built at ingest) is reported for reference and never feeds a verdict:", "",
              "| Metric | warm (feeds verdicts) | warm-eager (reference) | eager / warm |", "|---|---|---|---|"]
     for key, label, unit, dec in sec["spec"]:
         a, b = metrics.get(key, {}).get(registry.WARM), metrics.get(key, {}).get(registry.WARM_EAGER)
@@ -550,7 +550,7 @@ def ingest_mode_lines(sec):
     qa, qb = metrics.get("qps", {}).get(registry.WARM), metrics.get("qps", {}).get(registry.WARM_EAGER)
     if qa and qb and qa["value"] and qb["value"] and (qb["ci"][0] > qa["ci"][1] or qb["ci"][1] < qa["ci"][0]):
         lines += ["", "The two QPS intervals do not overlap although both rows run the same lexical search over the same index: the variance between ingest modes is unexplained, "
-                  "so neither figure alone is the engine's speed."]
+                  + "so neither figure alone is the engine's speed."]
     return lines + [""]
 
 
@@ -644,7 +644,7 @@ def across_hardware_lines(sections):
         return []
     out = ["## Text verdicts across hardware classes", "",
            "The same campaign (suite `standard`, one pinned core, interleaved rounds; counts in each section) on each hardware class. Each row is that class's own single-thread QPS verdict "
-           "of the WARM reference row of the contract against the fastest comparator of the same contract; the rows are never pooled or compared as absolute values across classes.", "",
+           + "of the WARM reference row of the contract against the fastest comparator of the same contract; the rows are never pooled or compared as absolute values across classes.", "",
            "| Dataset | Contract | Hardware class | WARM QPS | Fastest comparator | Comparator QPS | Advantage | Verdict |", "|---|---|---|---|---|---|---|---|"]
     differ = []
     for (ds, contract), group in rows.items():
