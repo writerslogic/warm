@@ -7,13 +7,13 @@ on:
     branches: [ main ]
     paths:
       - 'bindings/python/warm-sdk/**'
-      - 'src/bin/warm-server.rs'
+      - 'src/bin/warm-server/**'
       - '.github/workflows/importers.yml'
   pull_request:
     branches: [ main ]
     paths:
       - 'bindings/python/warm-sdk/**'
-      - 'src/bin/warm-server.rs'
+      - 'src/bin/warm-server/**'
       - '.github/workflows/importers.yml'
 
 permissions:

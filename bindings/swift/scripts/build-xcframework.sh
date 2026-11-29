@@ -62,12 +62,12 @@ if [ "${#tier2[@]}" -gt 0 ]; then
   rustup target add "${tier2[@]}"
   args=()
   for triple in "${tier2[@]}"; do args+=(--target "$triple"); done
-  cargo build --release --lib "${args[@]}"
+  cargo build --locked --release --lib "${args[@]}"
 fi
 if [ "${#tier3[@]}" -gt 0 ]; then
   rustup toolchain install nightly --profile minimal -c rust-src
   for triple in "${tier3[@]}"; do
-    cargo +nightly build --release --lib -Zbuild-std=std,panic_abort --target "$triple"
+    cargo +nightly build --locked --release --lib -Zbuild-std=std,panic_abort --target "$triple"
   done
 fi
 
@@ -75,7 +75,7 @@ fi
 if [ "${#tier2[@]}" -gt 0 ]; then
   host="$(rustc -vV | sed -n 's/^host: //p')"
   library="$target/$host/release/libwarm_mobile.dylib"
-  [ -f "$library" ] || { cargo build --release --lib --target "$host"; }
+  [ -f "$library" ] || { cargo build --locked --release --lib --target "$host"; }
   LIBRARY="$library" "$crate/scripts/generate-bindings.sh" swift "$work/generated"
 else
   "$crate/scripts/generate-bindings.sh" swift "$work/generated"

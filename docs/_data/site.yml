@@ -52,25 +52,21 @@ runtimes:
   - id: node
     name: JavaScript
     status: available
-    install: |-
-      npm ci --prefix bindings/js/warm-sdk
-      npm run build --prefix bindings/js/warm-sdk
+    install: npm install warm-sdk
     requires: [bindings/js/warm-sdk/package.json, bindings/js/warm-sdk/src/client.ts, bindings/js/warm-sdk/src/types.ts, examples/quickstart/js-client/quickstart.mjs]
     snippets:
       - examples/quickstart/js-client/quickstart.mjs:ingest
       - examples/quickstart/js-client/quickstart.mjs:hit
-    note: Portable warm-sdk 0.2.2 HTTP client. Run warm-server separately and set WARM_URL and WARM_API_KEY. No native or runtime dependencies. The relative import above is for this checkout.
+    note: Portable warm-sdk 0.2.2 HTTP client. Run warm-server separately and set WARM_URL and WARM_API_KEY. No native or runtime dependencies. The example imports this checkout's build by relative path; in a project, `import { WarmClient } from 'warm-sdk'`.
   - id: node-embedded
     name: Embedded Node
     status: available
-    install: |-
-      npm ci --omit=optional
-      npm run build
+    install: npm install warm-memory
     requires: [index.d.ts, examples/quickstart/node/quickstart.mjs]
     snippets:
       - examples/quickstart/node/quickstart.mjs:ingest
       - examples/quickstart/node/quickstart.mjs:hit
-    note: Optional warm-memory engine. Source builds require Rust; the npm package ships prebuilt binaries for eight platforms.
+    note: The embedded engine, `require('warm-memory')` and `require('warm-memory/semantic')`. The npm package ships prebuilt binaries for eight platforms; building from a checkout (`npm ci --omit=optional && npm run build`) requires Rust.
 
 features:
   - title: Hybrid search

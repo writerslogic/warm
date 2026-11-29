@@ -995,7 +995,7 @@ dependencies = [
 
 [[package]]
 name = "warm-rust"
-version = "0.6.8"
+version = "0.7.5"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -1017,6 +1017,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "subtle",
  "tempfile",
  "thiserror",
  "tracing",
