@@ -143,6 +143,22 @@ def test_published_tables_regenerate_byte_for_byte(tmp_path):
         assert (tmp_path / path).read_bytes() == content, f"stale generated file: {path}"
 
 
+@pytest.mark.skipif(not HAVE_RESULTS, reason="no committed competitive results yet")
+def test_readme_headline_is_bound_to_its_cells(tmp_path, monkeypatch):
+    readme = table.README.read_text()
+    start, end = readme.index(table.HEADLINE_START), readme.index(table.HEADLINE_END)
+    headline = readme[start:end]
+    assert table.main(check=True) == 0
+    # Swapping the two engines' figures keeps every number present but must fail the check.
+    qps = re.search(r"WARM ([\d,]+) QPS against (.+?) ([\d,]+),", headline)
+    assert qps, headline
+    swapped = readme.replace(qps.group(0), f"WARM {qps.group(3)} QPS against {qps.group(2)} {qps.group(1)},", 1)
+    copy = tmp_path / "README.md"
+    copy.write_text(swapped)
+    monkeypatch.setattr(table, "README", copy)
+    assert table.main(check=True) == 1
+
+
 def fake_ann(warm_qps, other_qps, spread=0.01, rounds=10):
     def serve(qps):
         return {"configs": [{"params": {"ef": 64}, "recall_at_10": 0.96,
@@ -237,7 +253,7 @@ def test_server_operation_verdicts_require_matching_recorded_classes(kind, class
             entry.update(build_runs=[{"ingest_s": 1, "peak_rss_bytes": 2**20, "disk_bytes": 2**20}],
                          serve_rounds=[{"passes_ns": [[1000, 2000]], "peak_rss_bytes": 2**20, "cold_start_s": 1}])
     monkeypatch.setattr(table, "load_results", lambda: [(Path("server.json"), data)])
-    markdown, cells, _, gaps = table.build()
+    markdown, cells, _, gaps, _ = table.build()
     sec = table.section(Path("server.json"), data)
     _, tally = table.render_section(sec, [])
     operation_keys = {"replace_ms_per_op", "delete_ms_per_op"}

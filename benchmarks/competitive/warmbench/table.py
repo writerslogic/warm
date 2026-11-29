@@ -22,6 +22,9 @@ CELLS = DOCS / "comparison.cells.json"
 BLOCK = ROOT / "benchmarks/competitive/README-block.md"
 README = ROOT / "README.md"
 START, END = "<!-- BENCH:START -->", "<!-- BENCH:END -->"
+# The README's prose headline: generated from the cells below so a swapped engine, unit or stale figure is caught.
+HEADLINE_START, HEADLINE_END = "<!-- BENCH-HEADLINE:START -->", "<!-- BENCH-HEADLINE:END -->"
+HEADLINE_SECTION = ("sift-128-euclidean", "heavy", "linux-x86_64-gcp-n2-icelake-8c-16g")
 
 # metric key -> (label, unit label, decimals). Order is the display order.
 ANN_METRICS = [
@@ -727,7 +730,7 @@ def build():
     nr.update(registry.CAMPAIGN_NOT_RUN)  # platform-independent: adapters the published campaign does not run
     out += ["## Not run", "", *[f"- `{k}`: {v}" for k, v in nr.items()], ""]
     block = readme_block(summary)
-    return "\n".join(out), cells, block, gaps_from(summary)
+    return "\n".join(out), cells, block, gaps_from(summary), readme_headline(summary)
 
 
 CODE_PATHS = {
@@ -853,24 +856,49 @@ def readme_block(summary):
     return "\n".join(lines) + "\n"
 
 
-def update_readme(block, path=README):
+def readme_headline(summary):
+    """The README sentence quoting the SIFT-1M Ice Lake QPS and p99 rows, from the same cells as the block."""
+    dataset, suite, hw = HEADLINE_SECTION
+    for sec, _, _ in summary:
+        if sec["title"].split(" (")[0] != dataset or sec["data"]["suite"] != suite or sec["hw"]["class"] != hw:
+            continue
+        ref = reference(sec["data"])
+        parts = []
+        for key in ("qps@recall0.95", "p99_latency@recall0.95"):
+            cells = sec["metrics"].get(key) or {}
+            name, other = best_other(key, cells)
+            if ref not in cells or other is None:
+                return None
+            parts.append((cells[ref]["value"], display(name, sec["data"]), other["value"]))
+        (qps, qname, qother), (p99, pname, pother) = parts
+        p99_against = f"{pname} {pother:,.0f}" if pname != qname else f"{pother:,.0f}"
+        return (f"{HEADLINE_START}Two single-machine examples from that table (SIFT-1M, 8-core Ice Lake x86_64 VM, recall@10 at\n"
+                f"least 0.95): WARM {qps:,.0f} QPS against {qname} {qother:,.0f}, and p99 {p99:,.0f} microseconds against {p99_against}.{HEADLINE_END}")
+    return None
+
+
+def update_readme(block, path=README, headline=None):
     if not path.exists():
         return False
-    text = path.read_text()
-    if START not in text or END not in text:
-        return False
-    new = re.sub(re.escape(START) + r".*?" + re.escape(END) + r"\n?", lambda _: block, text, count=1, flags=re.S)
+    text = new = path.read_text()
+    if START in text and END in text:
+        new = re.sub(re.escape(START) + r".*?" + re.escape(END) + r"\n?", lambda _: block, new, count=1, flags=re.S)
+    if headline is not None and HEADLINE_START in new:
+        new = re.sub(re.escape(HEADLINE_START) + r".*?" + re.escape(HEADLINE_END), lambda _: headline, new, count=1, flags=re.S)
     if new != text:
         path.write_text(new)
-    return True
+    return new != text or START in text
 
 
 def main(check=False):
-    markdown, cells, block, _ = build()
+    markdown, cells, block, _, headline = build()
     index = json.dumps(cells, indent=1, allow_nan=False) + "\n"
     targets = {COMPARISON: markdown + "\n", CELLS: index, BLOCK: block}
     if check:
         stale = [rel(p) for p, text in targets.items() if not p.exists() or p.read_text() != text]
+        readme = README.read_text() if README.exists() else ""
+        if HEADLINE_START in readme and (headline is None or headline not in readme):
+            stale.append(rel(README) + " (headline)")
         if stale:
             print("stale generated files: " + ", ".join(stale), file=sys.stderr)
             return 1
@@ -878,6 +906,6 @@ def main(check=False):
     DOCS.mkdir(parents=True, exist_ok=True)
     for p, text in targets.items():
         p.write_text(text)
-    update_readme(block)
+    update_readme(block, headline=headline)
     print(f"wrote {rel(COMPARISON)}, {rel(CELLS)}, {rel(BLOCK)}")
     return 0
