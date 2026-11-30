@@ -1,0 +1,6 @@
+glassppy==1.0.5
+    # via -r benchmarks/competitive/requirements/glass.in
+numpy==2.2.6
+    # via
+    #   -r benchmarks/competitive/requirements/glass.in
+    #   glassppy

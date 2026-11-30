@@ -223,7 +223,7 @@ def operating_point(rounds, target, allow=None, estimates=None):
     config = rounds[0]["configs"][idx]
     return {"reached": True, "config": idx, "params": _params(config), "select_recall": recall, "report_recall": float(np.median([v["recall_at_10"] for v in report])),
             "qps_by_round": per_round, "qps_median": float(np.median(per_round)), "qps_ci": common.bootstrap_ci(per_round, level=0.95),
-            "estimates_per_query": (estimates or {}).get(f"{config['params']['ef']}|{config['params'].get('rerank', 0)}")}
+            "estimates_per_query": (estimates or {}).get(f"{config['params'].get('ef')}|{config['params'].get('rerank', 0)}")}
 
 
 def interpolated(builds, target, allow=None):
@@ -341,7 +341,7 @@ def cmd_headline(a):
             iw = interpolated({b: v["serve_rounds"] for b, v in systems["warm"]["builds"].items()}, target)
             row = {"warm": warm, "warm_interpolated": iw}
             for system, entry in systems.items():
-                if system == "warm" or system not in ("hnswlib", "hnswlib-cpp", "faiss-hnsw", "faiss-hnswsq", "usearch"):
+                if system == "warm":
                     continue
                 theirs = best_build(entry["builds"], target)
                 row[system] = {"operating_point": theirs, "warm_over": factor(warm, theirs),

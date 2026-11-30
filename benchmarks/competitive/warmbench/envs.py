@@ -27,7 +27,7 @@ PYTHON = "3.13"
 # recorded in every results file next to the package versions.
 # `stdlib` pins the interpreter because its bundled SQLite is the comparator: 3.13.15 ships SQLite 3.53.1,
 # 3.13.9 (the previous pin, `stdlib-prev`) ships 3.50.4.
-PYTHON_FOR = {"voyager": "3.12", "diskann": "3.11", "stdlib": "3.13.15", "stdlib-prev": "3.13.9"}
+PYTHON_FOR = {"voyager": "3.12", "diskann": "3.11", "glass": "3.10", "ngt-qg": "3.10", "stdlib": "3.13.15", "stdlib-prev": "3.13.9"}
 
 
 def python_for(name):
@@ -56,10 +56,13 @@ PINS = {
     "pynndescent": ["pynndescent==0.6.0"],
     "voyager": ["voyager==2.2.2"],
     "diskann": ["diskannpy==0.7.0"],
+    "ngt-qg": [],
+    "glass": ["glassppy==1.0.5"],
+    "rabitq": ["rabitqlib==0.9.0"],
 }
 BASE = ["numpy==2.5.4"]
 # diskannpy 0.7.0 is built against NumPy 1.x.
-BASE_FOR = {"diskann": ["numpy==1.25.0"]}
+BASE_FOR = {"diskann": ["numpy==1.25.0"], "glass": ["numpy==2.2.6"], "ngt-qg": ["numpy==2.2.6"]}
 # Needed by the benchmark adapter only; excluded from the footprint.
 RUNTIME_EXTRA = {"duckdb": ["pyarrow==21.0.0"]}
 
