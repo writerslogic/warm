@@ -1,0 +1,444 @@
+{
+ "schema_version": "1",
+ "inputs": {
+  "data_sha256": "d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442",
+  "rankings_sha256": "edba139e7086ec44ebaa393bd948cf6f1c84de10c1b64a9e87964d2e576fbe66",
+  "split": "dev",
+  "questions_with_evidence": 94,
+  "all_evidence_in_top50": 92
+ },
+ "rules": {
+  "top10 (frozen)": {
+   "all_evidence_delivered": 87,
+   "gained_vs_frozen": 0,
+   "lost_vs_frozen": 0,
+   "mean_round_tokens": 5513,
+   "changed": []
+  },
+  "top12": {
+   "all_evidence_delivered": 89,
+   "gained_vs_frozen": 2,
+   "lost_vs_frozen": 0,
+   "mean_round_tokens": 6588,
+   "changed": [
+    {
+     "qid": "0bc8ad92",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    },
+    {
+     "qid": "gpt4_8c8961ae",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    }
+   ]
+  },
+  "top15": {
+   "all_evidence_delivered": 90,
+   "gained_vs_frozen": 3,
+   "lost_vs_frozen": 0,
+   "mean_round_tokens": 8045,
+   "changed": [
+    {
+     "qid": "gpt4_731e37d7",
+     "qtype": "multi-session",
+     "all_evidence": true
+    },
+    {
+     "qid": "0bc8ad92",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    },
+    {
+     "qid": "gpt4_8c8961ae",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    }
+   ]
+  },
+  "top20": {
+   "all_evidence_delivered": 90,
+   "gained_vs_frozen": 3,
+   "lost_vs_frozen": 0,
+   "mean_round_tokens": 10445,
+   "changed": [
+    {
+     "qid": "gpt4_731e37d7",
+     "qtype": "multi-session",
+     "all_evidence": true
+    },
+    {
+     "qid": "0bc8ad92",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    },
+    {
+     "qid": "gpt4_8c8961ae",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    }
+   ]
+  },
+  "session_cap1": {
+   "all_evidence_delivered": 64,
+   "gained_vs_frozen": 0,
+   "lost_vs_frozen": 23,
+   "mean_round_tokens": 5145,
+   "changed": [
+    {
+     "qid": "75499fd8",
+     "qtype": "single-session-user",
+     "all_evidence": false
+    },
+    {
+     "qid": "gpt4_a56e767c",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "gpt4_5501fe77",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "b3c15d39",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "eeda8a6d",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "edced276",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "c2ac3c61",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "75832dbd",
+     "qtype": "single-session-preference",
+     "all_evidence": false
+    },
+    {
+     "qid": "1da05512",
+     "qtype": "single-session-preference",
+     "all_evidence": false
+    },
+    {
+     "qid": "0a34ad58",
+     "qtype": "single-session-preference",
+     "all_evidence": false
+    },
+    {
+     "qid": "60036106",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "77eafa52",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "0100672e",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "gpt4_98f46fc6",
+     "qtype": "temporal-reasoning",
+     "all_evidence": false
+    },
+    {
+     "qid": "2ebe6c92",
+     "qtype": "temporal-reasoning",
+     "all_evidence": false
+    },
+    {
+     "qid": "9a707b82",
+     "qtype": "temporal-reasoning",
+     "all_evidence": false
+    },
+    {
+     "qid": "c9f37c46",
+     "qtype": "temporal-reasoning",
+     "all_evidence": false
+    },
+    {
+     "qid": "41698283",
+     "qtype": "knowledge-update",
+     "all_evidence": false
+    },
+    {
+     "qid": "18bc8abd",
+     "qtype": "knowledge-update",
+     "all_evidence": false
+    },
+    {
+     "qid": "8fb83627",
+     "qtype": "knowledge-update",
+     "all_evidence": false
+    },
+    {
+     "qid": "9bbe84a2",
+     "qtype": "knowledge-update",
+     "all_evidence": false
+    },
+    {
+     "qid": "c6853660",
+     "qtype": "knowledge-update",
+     "all_evidence": false
+    },
+    {
+     "qid": "8464fc84",
+     "qtype": "single-session-assistant",
+     "all_evidence": false
+    }
+   ]
+  },
+  "session_cap2": {
+   "all_evidence_delivered": 76,
+   "gained_vs_frozen": 1,
+   "lost_vs_frozen": 12,
+   "mean_round_tokens": 5287,
+   "changed": [
+    {
+     "qid": "gpt4_a56e767c",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "gpt4_5501fe77",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "eeda8a6d",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "75832dbd",
+     "qtype": "single-session-preference",
+     "all_evidence": false
+    },
+    {
+     "qid": "1da05512",
+     "qtype": "single-session-preference",
+     "all_evidence": false
+    },
+    {
+     "qid": "0a34ad58",
+     "qtype": "single-session-preference",
+     "all_evidence": false
+    },
+    {
+     "qid": "60036106",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "77eafa52",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "0bc8ad92",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    },
+    {
+     "qid": "gpt4_98f46fc6",
+     "qtype": "temporal-reasoning",
+     "all_evidence": false
+    },
+    {
+     "qid": "41698283",
+     "qtype": "knowledge-update",
+     "all_evidence": false
+    },
+    {
+     "qid": "9bbe84a2",
+     "qtype": "knowledge-update",
+     "all_evidence": false
+    },
+    {
+     "qid": "8464fc84",
+     "qtype": "single-session-assistant",
+     "all_evidence": false
+    }
+   ]
+  },
+  "session_cap3": {
+   "all_evidence_delivered": 81,
+   "gained_vs_frozen": 1,
+   "lost_vs_frozen": 7,
+   "mean_round_tokens": 5406,
+   "changed": [
+    {
+     "qid": "gpt4_a56e767c",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "eeda8a6d",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "75832dbd",
+     "qtype": "single-session-preference",
+     "all_evidence": false
+    },
+    {
+     "qid": "1da05512",
+     "qtype": "single-session-preference",
+     "all_evidence": false
+    },
+    {
+     "qid": "0a34ad58",
+     "qtype": "single-session-preference",
+     "all_evidence": false
+    },
+    {
+     "qid": "0bc8ad92",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    },
+    {
+     "qid": "gpt4_98f46fc6",
+     "qtype": "temporal-reasoning",
+     "all_evidence": false
+    },
+    {
+     "qid": "8464fc84",
+     "qtype": "single-session-assistant",
+     "all_evidence": false
+    }
+   ]
+  },
+  "budget4000": {
+   "all_evidence_delivered": 80,
+   "gained_vs_frozen": 0,
+   "lost_vs_frozen": 7,
+   "mean_round_tokens": 3620,
+   "changed": [
+    {
+     "qid": "gpt4_a56e767c",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "gpt4_2f8be40d",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "eeda8a6d",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "1da05512",
+     "qtype": "single-session-preference",
+     "all_evidence": false
+    },
+    {
+     "qid": "0a34ad58",
+     "qtype": "single-session-preference",
+     "all_evidence": false
+    },
+    {
+     "qid": "gpt4_e061b84f",
+     "qtype": "temporal-reasoning",
+     "all_evidence": false
+    },
+    {
+     "qid": "2ebe6c92",
+     "qtype": "temporal-reasoning",
+     "all_evidence": false
+    }
+   ]
+  },
+  "budget5000": {
+   "all_evidence_delivered": 85,
+   "gained_vs_frozen": 1,
+   "lost_vs_frozen": 3,
+   "mean_round_tokens": 4669,
+   "changed": [
+    {
+     "qid": "gpt4_a56e767c",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "gpt4_2f8be40d",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "0bc8ad92",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    },
+    {
+     "qid": "2ebe6c92",
+     "qtype": "temporal-reasoning",
+     "all_evidence": false
+    }
+   ]
+  },
+  "budget6000": {
+   "all_evidence_delivered": 88,
+   "gained_vs_frozen": 2,
+   "lost_vs_frozen": 1,
+   "mean_round_tokens": 5730,
+   "changed": [
+    {
+     "qid": "gpt4_a56e767c",
+     "qtype": "multi-session",
+     "all_evidence": false
+    },
+    {
+     "qid": "gpt4_731e37d7",
+     "qtype": "multi-session",
+     "all_evidence": true
+    },
+    {
+     "qid": "0bc8ad92",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    }
+   ]
+  },
+  "budget8000": {
+   "all_evidence_delivered": 90,
+   "gained_vs_frozen": 3,
+   "lost_vs_frozen": 0,
+   "mean_round_tokens": 7747,
+   "changed": [
+    {
+     "qid": "gpt4_731e37d7",
+     "qtype": "multi-session",
+     "all_evidence": true
+    },
+    {
+     "qid": "0bc8ad92",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    },
+    {
+     "qid": "gpt4_8c8961ae",
+     "qtype": "temporal-reasoning",
+     "all_evidence": true
+    }
+   ]
+  }
+ }
+}
