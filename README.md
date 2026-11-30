@@ -1,25 +1,29 @@
-<img src="https://raw.githubusercontent.com/writerslogic/warm/main/assets/logo/warm-logo.png" alt="WARM logo" width="96" align="left">
-
-# WARM
-
-**Local memory and search for AI agents and applications.**
+<img align="left" width="96" alt="WARM logo" src="https://raw.githubusercontent.com/writerslogic/warm/main/assets/logo/warm-logo.png">
+<h3>WritersLogic Adaptive Retention &amp; Memory (WARM)</h3>
+<strong>Remember, recall, forget, explain.</strong><br>
+<em>Local-first memory for agents and apps.</em>
+<br clear="left">
+<hr>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/writerslogic/warm/ci.yml?branch=main&label=CI)](https://github.com/writerslogic/warm/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/warm-rust)](https://crates.io/crates/warm-rust)
 [![npm](https://img.shields.io/npm/v/warm-sdk?label=npm)](https://www.npmjs.com/package/warm-sdk)
 [![PyPI](https://img.shields.io/pypi/v/warm-sdk)](https://pypi.org/project/warm-sdk/)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](#license)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/warm)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/warm)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/13977/badge)](https://www.bestpractices.dev/projects/13977)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](#license)
+
 
 [Website](https://writerslogic.com/warm) ·
 [Docs](https://writerslogic.com/warm/docs/) ·
 [Quickstart](docs/quickstart.md) ·
 [Contribute](CONTRIBUTING.md)
 
+---
+
 <br clear="left">
 
-WARM (WritersLogic Adaptive Retention & Memory) is a Rust engine that stores text, vectors and facts
+A Rust engine that stores text, vectors and facts
 in a directory on your machine and finds them again. It provides stemmed BM25 and exact-cosine hybrid
 document search, a graph vector index, a memory API (`remember`, `recall`, `forget`, `explain`) and a
 vector-symbolic fact store. Use it inside your application, over HTTP, or from an MCP client. The
