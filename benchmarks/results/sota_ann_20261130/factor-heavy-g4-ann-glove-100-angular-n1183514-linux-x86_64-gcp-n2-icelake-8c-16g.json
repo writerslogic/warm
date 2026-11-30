@@ -1,0 +1,263 @@
+{
+  "source_file": "heavy-g4-ann-glove-100-angular-n1183514-linux-x86_64-gcp-n2-icelake-8c-16g.json",
+  "hardware": {
+    "class": "linux-x86_64-gcp-n2-icelake-8c-16g",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.60GHz",
+    "logical_cores": 8,
+    "memory_bytes": 16765657088,
+    "os": "Linux 6.8.0-1074-gcp",
+    "machine": "x86_64",
+    "hosted_runner": false,
+    "load_1m": 0.7607421875
+  },
+  "dataset": {
+    "name": "glove-100-angular",
+    "metric": "angular",
+    "n_train": 1183514,
+    "n_test": 10000,
+    "dim": 100,
+    "subset_of": null,
+    "train_sha256": "3cccad7d66dd35ffd7215e37503f2e1fa31b3aab917a45aa0a6eb4ef590ebcef",
+    "test_sha256": "38f1a79170d097f088eee8ba78761975205ff713faab0a4e283d6b7231f18ea0"
+  },
+  "commit": "3e21242d445a515bcafaebe824e02c6804b4c184",
+  "rounds": 8,
+  "targets": {
+    "0.9": {
+      "warm": {
+        "reached": true,
+        "config": 3,
+        "params": {
+          "ef": 192,
+          "rerank": 64
+        },
+        "select_recall": 0.91958,
+        "report_recall": 0.9251,
+        "qps_by_round": [
+          3996.3611159950915,
+          3908.555998734411,
+          3987.95430702852,
+          3966.0659238247176,
+          3952.5972620686075,
+          3964.906424528905,
+          4008.257266841914,
+          3975.762204227638
+        ],
+        "qps_median": 3970.9140640261776,
+        "qps_ci": [
+          3952.5972620686075,
+          3996.3611159950915
+        ],
+        "estimates_per_query": null,
+        "build": "vertex-d32"
+      },
+      "warm_interpolated": {
+        "reached": true,
+        "build": "vertex-d32",
+        "qps_by_round": [
+          5388.470054657744,
+          5348.749357882123,
+          5450.357168159182,
+          5428.197445063479,
+          5400.361203238995,
+          5468.034447478656,
+          5475.369016158099,
+          5423.090012275673
+        ],
+        "qps_median": 5425.643728669576
+      },
+      "glass": {
+        "operating_point": {
+          "reached": true,
+          "config": 9,
+          "params": {
+            "ef": 256
+          },
+          "select_recall": 0.90158,
+          "report_recall": 0.90494,
+          "qps_by_round": [
+            3110.4543934658377,
+            3056.8297397795286,
+            3127.8732576236916,
+            3156.864099733578,
+            3136.6043245136034,
+            3100.6177247073556,
+            3145.8444888092044,
+            3040.249126036529
+          ],
+          "qps_median": 3119.1638255447647,
+          "qps_ci": [
+            3056.8297397795286,
+            3142.3686786786348
+          ],
+          "estimates_per_query": null,
+          "build": "R64_l3"
+        },
+        "warm_over": {
+          "reached": true,
+          "factor": 1.2730700553481362,
+          "ci95": [
+            1.2619080235322904,
+            1.2913669916496635
+          ],
+          "rounds": 8
+        },
+        "warm_over_interpolated": {
+          "reached": true,
+          "factor": 1.672260126107386,
+          "ci95": [
+            1.6569114512234127,
+            1.6946336069636392
+          ],
+          "rounds": 8
+        }
+      }
+    },
+    "0.95": {
+      "warm": {
+        "reached": true,
+        "config": 5,
+        "params": {
+          "ef": 384,
+          "rerank": 64
+        },
+        "select_recall": 0.95382,
+        "report_recall": 0.95542,
+        "qps_by_round": [
+          2156.82026914821,
+          2096.347833950216,
+          2139.7385555411583,
+          2139.8479178021917,
+          2127.683129298278,
+          2150.2011770286854,
+          2139.370707841989,
+          2136.9870601914213
+        ],
+        "qps_median": 2139.5546316915734,
+        "qps_ci": [
+          2127.683129298278,
+          2150.2011770286854
+        ],
+        "estimates_per_query": null,
+        "build": "vertex-d32"
+      },
+      "warm_interpolated": {
+        "reached": true,
+        "build": "vertex-d32",
+        "qps_by_round": [
+          2362.6160293846806,
+          2299.474701539187,
+          2347.821890324423,
+          2343.81655944621,
+          2332.4579919292523,
+          2357.636030498515,
+          2350.4013046687664,
+          2343.2981195998614
+        ],
+        "qps_median": 2345.8192248853165
+      },
+      "glass": {
+        "operating_point": {
+          "reached": true,
+          "config": 12,
+          "params": {
+            "ef": 768
+          },
+          "select_recall": 0.9626,
+          "report_recall": 0.96444,
+          "qps_by_round": [
+            1032.5295583369361,
+            1026.0621401589274,
+            1028.1460507878442,
+            1038.8588887376645,
+            1037.0517847539295,
+            1023.8095123345327,
+            1031.7285024137773,
+            1006.4446325418737
+          ],
+          "qps_median": 1029.9372766008107,
+          "qps_ci": [
+            1023.8095123345327,
+            1037.0517847539295
+          ],
+          "estimates_per_query": null,
+          "build": "R64_l3"
+        },
+        "warm_over": {
+          "reached": true,
+          "factor": 2.0773640107026,
+          "ci95": [
+            2.059806140179787,
+            2.0928379050524795
+          ],
+          "rounds": 8
+        },
+        "warm_over_interpolated": {
+          "reached": true,
+          "factor": 1.673883691679269,
+          "ci95": [
+            1.6609808365457313,
+            1.6942002756088363
+          ],
+          "rounds": 8
+        }
+      }
+    },
+    "0.99": {
+      "warm": {
+        "reached": true,
+        "config": 9,
+        "params": {
+          "ef": 1536,
+          "rerank": 64
+        },
+        "select_recall": 0.99034,
+        "report_recall": 0.99014,
+        "qps_by_round": [
+          569.508115589365,
+          558.5803810124544,
+          568.7387785748642,
+          563.0936405641644,
+          564.1953391268224,
+          569.3404412121174,
+          569.863201396179,
+          567.3278058371759
+        ],
+        "qps_median": 568.0332922060201,
+        "qps_ci": [
+          563.0936405641644,
+          569.508115589365
+        ],
+        "estimates_per_query": null,
+        "build": "vertex-d32"
+      },
+      "warm_interpolated": {
+        "reached": true,
+        "build": "vertex-d32",
+        "qps_by_round": [
+          575.4531563990485,
+          564.4456870673704,
+          574.7453440488182,
+          569.0049190603953,
+          570.1348120422507,
+          575.3440567608859,
+          575.8483366018418,
+          573.267331705666
+        ],
+        "qps_median": 574.0063378772421
+      },
+      "glass": {
+        "operating_point": {
+          "reached": false
+        },
+        "warm_over": {
+          "reached": false
+        },
+        "warm_over_interpolated": {
+          "reached": false
+        }
+      }
+    }
+  },
+  "pairing": "WARM and every comparator ran each round in the same session, order rotated per round; the factor is median-over-rounds QPS ratio, interval is a percentile bootstrap over rounds with one round draw for both sides"
+}
