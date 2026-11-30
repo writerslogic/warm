@@ -1,0 +1,649 @@
+{
+ "schema_version": "1",
+ "cohorts": [
+  {
+   "file": "passage-native-1000.json",
+   "sha256": "a86859db3de776bd7aebb9ea219efabea52ece05fa9b42e959e6137cd0fb47e2",
+   "status": "completed-with-failures",
+   "revision": "4760f68539c2c540c0a0e2bbfc1c0c85057f20d8",
+   "passages": 1000,
+   "samples": 5,
+   "correctness_failures": [],
+   "budget_failures": [
+    [
+     "cold",
+     "eventLoopLagMs"
+    ]
+   ],
+   "budgets": {
+    "elapsedMs": 5000,
+    "eventLoopLagMs": 100,
+    "rssGrowthBytes": 134217728,
+    "processTreeRssPeakBytes": 2147483648
+   },
+   "phases": {
+    "cold": {
+     "n": 5,
+     "search_ms": {
+      "median": 298.26,
+      "min": 274.43,
+      "max": 333.52
+     },
+     "event_loop_lag_ms": {
+      "median": 106.18,
+      "min": 93.62,
+      "max": 128.17
+     },
+     "raw_reads": {
+      "median": 101,
+      "min": 101,
+      "max": 101
+     },
+     "changed_documents": [
+      100
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 140889,
+      "min": 140723,
+      "max": 141012
+     },
+     "warm_store_capacity_bytes": {
+      "median": 1048576,
+      "min": 1048576,
+      "max": 1048576
+     },
+     "catalog_bytes": {
+      "median": 1302443,
+      "min": 1302443,
+      "max": 1302443
+     },
+     "project_dir_allocated_bytes": {
+      "median": 4800512,
+      "min": 4800512,
+      "max": 4800512
+     }
+    },
+    "warm": {
+     "n": 5,
+     "search_ms": {
+      "median": 24.39,
+      "min": 22.4,
+      "max": 41.37
+     },
+     "event_loop_lag_ms": {
+      "median": 2.54,
+      "min": 0.55,
+      "max": 2.71
+     },
+     "raw_reads": {
+      "median": 101,
+      "min": 101,
+      "max": 101
+     },
+     "changed_documents": [
+      0
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 140889,
+      "min": 140723,
+      "max": 141012
+     },
+     "warm_store_capacity_bytes": {
+      "median": 1048576,
+      "min": 1048576,
+      "max": 1048576
+     },
+     "catalog_bytes": {
+      "median": 1302443,
+      "min": 1302443,
+      "max": 1302443
+     },
+     "project_dir_allocated_bytes": {
+      "median": 4800512,
+      "min": 4800512,
+      "max": 4800512
+     }
+    },
+    "same-size-edit": {
+     "n": 5,
+     "search_ms": {
+      "median": 110.34,
+      "min": 93.7,
+      "max": 112.79
+     },
+     "event_loop_lag_ms": {
+      "median": 2.0,
+      "min": 1.02,
+      "max": 2.3
+     },
+     "raw_reads": {
+      "median": 102,
+      "min": 102,
+      "max": 102
+     },
+     "changed_documents": [
+      1
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 145096,
+      "min": 144933,
+      "max": 145215
+     },
+     "warm_store_capacity_bytes": {
+      "median": 1048576,
+      "min": 1048576,
+      "max": 1048576
+     },
+     "catalog_bytes": {
+      "median": 1302443,
+      "min": 1302443,
+      "max": 1302443
+     },
+     "project_dir_allocated_bytes": {
+      "median": 5058560,
+      "min": 5058560,
+      "max": 5914624
+     }
+    },
+    "reopen": {
+     "n": 5,
+     "search_ms": {
+      "median": 157.37,
+      "min": 139.47,
+      "max": 215.45
+     },
+     "event_loop_lag_ms": {
+      "median": 16.56,
+      "min": 13.94,
+      "max": 26.15
+     },
+     "raw_reads": {
+      "median": 101,
+      "min": 101,
+      "max": 101
+     },
+     "changed_documents": [
+      0
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 145096,
+      "min": 144933,
+      "max": 145215
+     },
+     "warm_store_capacity_bytes": {
+      "median": 1048576,
+      "min": 1048576,
+      "max": 1048576
+     },
+     "catalog_bytes": {
+      "median": 1302443,
+      "min": 1302443,
+      "max": 1302443
+     },
+     "project_dir_allocated_bytes": {
+      "median": 4820992,
+      "min": 4820992,
+      "max": 5500928
+     }
+    }
+   },
+   "engine": "Rust Native 0.7.6"
+  },
+  {
+   "file": "passage-native-10000.json",
+   "sha256": "764c8c7b772b8aed4eab7dcf3944b1ed78b9e38c992c4a4b845393fd20944780",
+   "status": "completed-with-failures",
+   "revision": "4760f68539c2c540c0a0e2bbfc1c0c85057f20d8",
+   "passages": 10000,
+   "samples": 5,
+   "correctness_failures": [],
+   "budget_failures": [
+    [
+     "cold",
+     "elapsedMs"
+    ],
+    [
+     "cold",
+     "eventLoopLagMs"
+    ],
+    [
+     "cold",
+     "rssGrowthBytes"
+    ],
+    [
+     "reopen",
+     "eventLoopLagMs"
+    ]
+   ],
+   "budgets": {
+    "elapsedMs": 5000,
+    "eventLoopLagMs": 100,
+    "rssGrowthBytes": 134217728,
+    "processTreeRssPeakBytes": 2147483648
+   },
+   "phases": {
+    "cold": {
+     "n": 5,
+     "search_ms": {
+      "median": 3570.66,
+      "min": 3232.69,
+      "max": 6287.7
+     },
+     "event_loop_lag_ms": {
+      "median": 982.72,
+      "min": 840.97,
+      "max": 1485.15
+     },
+     "raw_reads": {
+      "median": 1001,
+      "min": 1001,
+      "max": 1001
+     },
+     "changed_documents": [
+      1000
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 1405535,
+      "min": 1404036,
+      "max": 1406161
+     },
+     "warm_store_capacity_bytes": {
+      "median": 2097152,
+      "min": 2097152,
+      "max": 2097152
+     },
+     "catalog_bytes": {
+      "median": 13045665,
+      "min": 13045665,
+      "max": 13045665
+     },
+     "project_dir_allocated_bytes": {
+      "median": 52686848,
+      "min": 52686848,
+      "max": 52686848
+     }
+    },
+    "warm": {
+     "n": 5,
+     "search_ms": {
+      "median": 84.57,
+      "min": 80.63,
+      "max": 161.45
+     },
+     "event_loop_lag_ms": {
+      "median": 38.23,
+      "min": 34.53,
+      "max": 70.56
+     },
+     "raw_reads": {
+      "median": 1001,
+      "min": 1001,
+      "max": 1001
+     },
+     "changed_documents": [
+      0
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 1405535,
+      "min": 1404036,
+      "max": 1406161
+     },
+     "warm_store_capacity_bytes": {
+      "median": 2097152,
+      "min": 2097152,
+      "max": 2097152
+     },
+     "catalog_bytes": {
+      "median": 13045665,
+      "min": 13045665,
+      "max": 13045665
+     },
+     "project_dir_allocated_bytes": {
+      "median": 52686848,
+      "min": 52686848,
+      "max": 52686848
+     }
+    },
+    "same-size-edit": {
+     "n": 5,
+     "search_ms": {
+      "median": 1395.12,
+      "min": 1359.88,
+      "max": 1811.33
+     },
+     "event_loop_lag_ms": {
+      "median": 31.53,
+      "min": 24.3,
+      "max": 52.14
+     },
+     "raw_reads": {
+      "median": 1002,
+      "min": 1002,
+      "max": 1002
+     },
+     "changed_documents": [
+      1
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 1409706,
+      "min": 1408202,
+      "max": 1410329
+     },
+     "warm_store_capacity_bytes": {
+      "median": 2097152,
+      "min": 2097152,
+      "max": 2097152
+     },
+     "catalog_bytes": {
+      "median": 13045665,
+      "min": 13045665,
+      "max": 13045665
+     },
+     "project_dir_allocated_bytes": {
+      "median": 52686848,
+      "min": 52686848,
+      "max": 52686848
+     }
+    },
+    "reopen": {
+     "n": 5,
+     "search_ms": {
+      "median": 957.95,
+      "min": 886.36,
+      "max": 1305.22
+     },
+     "event_loop_lag_ms": {
+      "median": 163.24,
+      "min": 140.95,
+      "max": 210.85
+     },
+     "raw_reads": {
+      "median": 1001,
+      "min": 1001,
+      "max": 1001
+     },
+     "changed_documents": [
+      0
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 1409706,
+      "min": 1408202,
+      "max": 1410329
+     },
+     "warm_store_capacity_bytes": {
+      "median": 2097152,
+      "min": 2097152,
+      "max": 2097152
+     },
+     "catalog_bytes": {
+      "median": 13045665,
+      "min": 13045665,
+      "max": 13045665
+     },
+     "project_dir_allocated_bytes": {
+      "median": 41873408,
+      "min": 41824256,
+      "max": 41873408
+     }
+    }
+   },
+   "engine": "Rust Native 0.7.6"
+  },
+  {
+   "file": "passage-native-50000.json",
+   "sha256": "3791abdafa9d10b9e36ba23013bc326e408d816f2c89b0339fe42a7813d62db5",
+   "status": "completed-with-failures",
+   "revision": "4760f68539c2c540c0a0e2bbfc1c0c85057f20d8",
+   "passages": 50000,
+   "samples": 5,
+   "correctness_failures": [],
+   "budget_failures": [
+    [
+     "cold",
+     "elapsedMs"
+    ],
+    [
+     "cold",
+     "eventLoopLagMs"
+    ],
+    [
+     "cold",
+     "processTreeRssPeakBytes"
+    ],
+    [
+     "cold",
+     "rssGrowthBytes"
+    ],
+    [
+     "reopen",
+     "elapsedMs"
+    ],
+    [
+     "reopen",
+     "eventLoopLagMs"
+    ],
+    [
+     "reopen",
+     "processTreeRssPeakBytes"
+    ],
+    [
+     "reopen",
+     "rssGrowthBytes"
+    ],
+    [
+     "same-size-edit",
+     "elapsedMs"
+    ],
+    [
+     "same-size-edit",
+     "eventLoopLagMs"
+    ],
+    [
+     "same-size-edit",
+     "processTreeRssPeakBytes"
+    ],
+    [
+     "same-size-edit",
+     "rssGrowthBytes"
+    ],
+    [
+     "warm",
+     "eventLoopLagMs"
+    ],
+    [
+     "warm",
+     "processTreeRssPeakBytes"
+    ],
+    [
+     "warm",
+     "rssGrowthBytes"
+    ]
+   ],
+   "budgets": {
+    "elapsedMs": 5000,
+    "eventLoopLagMs": 100,
+    "rssGrowthBytes": 134217728,
+    "processTreeRssPeakBytes": 2147483648
+   },
+   "phases": {
+    "cold": {
+     "n": 5,
+     "search_ms": {
+      "median": 25650.17,
+      "min": 24366.1,
+      "max": 58571.89
+     },
+     "event_loop_lag_ms": {
+      "median": 4463.02,
+      "min": 4232.47,
+      "max": 12887.1
+     },
+     "raw_reads": {
+      "median": 5001,
+      "min": 5001,
+      "max": 5001
+     },
+     "changed_documents": [
+      5000
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 40334114,
+      "min": 40330087,
+      "max": 40362099
+     },
+     "warm_store_capacity_bytes": {
+      "median": 67108864,
+      "min": 67108864,
+      "max": 67108864
+     },
+     "catalog_bytes": {
+      "median": 65325660,
+      "min": 65325660,
+      "max": 65325660
+     },
+     "project_dir_allocated_bytes": {
+      "median": 323297280,
+      "min": 323297280,
+      "max": 323330048
+     }
+    },
+    "warm": {
+     "n": 5,
+     "search_ms": {
+      "median": 467.65,
+      "min": 429.21,
+      "max": 3163.88
+     },
+     "event_loop_lag_ms": {
+      "median": 222.14,
+      "min": 216.28,
+      "max": 1413.36
+     },
+     "raw_reads": {
+      "median": 5001,
+      "min": 5001,
+      "max": 5001
+     },
+     "changed_documents": [
+      0
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 40334114,
+      "min": 40330087,
+      "max": 40362099
+     },
+     "warm_store_capacity_bytes": {
+      "median": 67108864,
+      "min": 67108864,
+      "max": 67108864
+     },
+     "catalog_bytes": {
+      "median": 65325660,
+      "min": 65325660,
+      "max": 65325660
+     },
+     "project_dir_allocated_bytes": {
+      "median": 323297280,
+      "min": 323297280,
+      "max": 323330048
+     }
+    },
+    "same-size-edit": {
+     "n": 5,
+     "search_ms": {
+      "median": 7939.74,
+      "min": 7318.09,
+      "max": 40288.26
+     },
+     "event_loop_lag_ms": {
+      "median": 159.77,
+      "min": 132.87,
+      "max": 804.16
+     },
+     "raw_reads": {
+      "median": 5002,
+      "min": 5002,
+      "max": 5002
+     },
+     "changed_documents": [
+      1
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 40334098,
+      "min": 40330068,
+      "max": 40362081
+     },
+     "warm_store_capacity_bytes": {
+      "median": 67108864,
+      "min": 67108864,
+      "max": 67108864
+     },
+     "catalog_bytes": {
+      "median": 65325660,
+      "min": 65325660,
+      "max": 65325660
+     },
+     "project_dir_allocated_bytes": {
+      "median": 323297280,
+      "min": 323297280,
+      "max": 323330048
+     }
+    },
+    "reopen": {
+     "n": 5,
+     "search_ms": {
+      "median": 4346.35,
+      "min": 4109.99,
+      "max": 17178.37
+     },
+     "event_loop_lag_ms": {
+      "median": 959.83,
+      "min": 709.38,
+      "max": 4530.56
+     },
+     "raw_reads": {
+      "median": 5001,
+      "min": 5001,
+      "max": 5001
+     },
+     "changed_documents": [
+      0
+     ],
+     "citations_verified": 5,
+     "warm_store_used_bytes": {
+      "median": 40334098,
+      "min": 40330068,
+      "max": 40362081
+     },
+     "warm_store_capacity_bytes": {
+      "median": 67108864,
+      "min": 67108864,
+      "max": 67108864
+     },
+     "catalog_bytes": {
+      "median": 65325660,
+      "min": 65325660,
+      "max": 65325660
+     },
+     "project_dir_allocated_bytes": {
+      "median": 243441664,
+      "min": 243441664,
+      "max": 243474432
+     }
+    }
+   },
+   "engine": "Rust Native 0.7.6"
+  }
+ ]
+}
