@@ -1,0 +1,226 @@
+{
+ "schema_version": "1",
+ "tier": "small",
+ "compute_lafs_sha256": "4670ea92ab87600e344bca7f387076b2a43f28b506d036950c10443ce2c8b8c2",
+ "reference_best": {
+  "name": "AgentRunbook-C",
+  "accuracy": 74.9,
+  "latency_seconds": 108.3
+ },
+ "points": {
+  "op1": {
+   "all": {
+    "n": 451,
+    "accuracy": 77.16,
+    "accuracy_ci95_bootstrap": [
+     73.2,
+     80.9
+    ],
+    "memory_query_seconds": {
+     "mean": 119.14,
+     "median": 80.83,
+     "p95": 404.01,
+     "max": 743.1
+    }
+   },
+   "web": {
+    "n": 240,
+    "accuracy": 86.67,
+    "accuracy_ci95_bootstrap": [
+     82.1,
+     90.8
+    ],
+    "memory_query_seconds": {
+     "mean": 109.17,
+     "median": 73.0,
+     "p95": 364.85,
+     "max": 540.5
+    }
+   },
+   "enterprise": {
+    "n": 211,
+    "accuracy": 66.35,
+    "accuracy_ci95_bootstrap": [
+     59.7,
+     72.5
+    ],
+    "memory_query_seconds": {
+     "mean": 130.47,
+     "median": 88.14,
+     "p95": 450.0,
+     "max": 743.1
+    }
+   },
+   "lafs_gain_alone": 0.221,
+   "files": {
+    "web": {
+     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op1_web/per_question.jsonl",
+     "sha256": "7ad31703d0153951149622ae60088cbf4ac9891086a914f742dc528ccdcfe327"
+    },
+    "enterprise": {
+     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op1_enterprise/per_question.jsonl",
+     "sha256": "7410d8bb667d887c9b2ccf83365d7e9af981df4932ad14ba2693add178d71a73"
+    }
+   }
+  },
+  "op1b": {
+   "all": {
+    "n": 451,
+    "accuracy": 78.94,
+    "accuracy_ci95_bootstrap": [
+     75.2,
+     82.5
+    ],
+    "memory_query_seconds": {
+     "mean": 66.32,
+     "median": 46.48,
+     "p95": 137.8,
+     "max": 780.59
+    }
+   },
+   "web": {
+    "n": 240,
+    "accuracy": 86.67,
+    "accuracy_ci95_bootstrap": [
+     82.5,
+     90.8
+    ],
+    "memory_query_seconds": {
+     "mean": 49.42,
+     "median": 39.33,
+     "p95": 96.44,
+     "max": 512.08
+    }
+   },
+   "enterprise": {
+    "n": 211,
+    "accuracy": 70.14,
+    "accuracy_ci95_bootstrap": [
+     64.0,
+     76.3
+    ],
+    "memory_query_seconds": {
+     "mean": 85.54,
+     "median": 60.87,
+     "p95": 268.36,
+     "max": 780.59
+    }
+   },
+   "lafs_gain_alone": 2.349,
+   "files": {
+    "web": {
+     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op1b_web/per_question.jsonl",
+     "sha256": "8746d3c3e44b43e36e46bb0e27745d964eb304a7954fa7332b54e2368d1cc982"
+    },
+    "enterprise": {
+     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op1b_enterprise/per_question.jsonl",
+     "sha256": "d7cd8db615f6e13f72b664189adc2840185d35e8f6e2816d56f48fb94a121f25"
+    }
+   }
+  },
+  "op2": {
+   "all": {
+    "n": 451,
+    "accuracy": 78.05,
+    "accuracy_ci95_bootstrap": [
+     74.1,
+     81.8
+    ],
+    "memory_query_seconds": {
+     "mean": 31.57,
+     "median": 30.03,
+     "p95": 55.12,
+     "max": 120.07
+    }
+   },
+   "web": {
+    "n": 240,
+    "accuracy": 88.33,
+    "accuracy_ci95_bootstrap": [
+     84.2,
+     92.1
+    ],
+    "memory_query_seconds": {
+     "mean": 29.49,
+     "median": 28.09,
+     "p95": 49.71,
+     "max": 116.37
+    }
+   },
+   "enterprise": {
+    "n": 211,
+    "accuracy": 66.35,
+    "accuracy_ci95_bootstrap": [
+     59.7,
+     72.5
+    ],
+    "memory_query_seconds": {
+     "mean": 33.94,
+     "median": 31.69,
+     "p95": 58.45,
+     "max": 120.07
+    }
+   },
+   "lafs_gain_alone": 4.889,
+   "files": {
+    "web": {
+     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op2_web/per_question.jsonl",
+     "sha256": "d175a1715dc3f80016a5effccc5cd8e60d3d8a3f46ecdab46a8020e67de42046"
+    },
+    "enterprise": {
+     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op2_enterprise/per_question.jsonl",
+     "sha256": "632025baccbcb3b6f3aeca2022d84627a2235b266943cef363c5447e34255224"
+    }
+   }
+  }
+ },
+ "lafs_all_points": {
+  "tier": "small",
+  "t_min_seconds": 1.0,
+  "t_max_seconds": 200.0,
+  "floor_accuracy": 0.0,
+  "accuracy_unit": "percentage_points",
+  "reference_lafs": 55.76484693638005,
+  "submission_lafs": 60.83879181899173,
+  "lafs_gain": 5.073944882611677,
+  "reference_frontier": [
+   {
+    "name": "RAG: query -> slice + notes",
+    "accuracy": 51.0,
+    "latency_seconds": 0.2
+   },
+   {
+    "name": "AgentRunbook-R",
+    "accuracy": 58.6,
+    "latency_seconds": 26.9
+   },
+   {
+    "name": "AgentRunbook-C",
+    "accuracy": 74.9,
+    "latency_seconds": 108.3
+   }
+  ],
+  "submission_frontier": [
+   {
+    "name": "RAG: query -> slice + notes",
+    "accuracy": 51.0,
+    "latency_seconds": 0.2
+   },
+   {
+    "name": "AgentRunbook-R",
+    "accuracy": 58.6,
+    "latency_seconds": 26.9
+   },
+   {
+    "name": "WARM G1 op2",
+    "accuracy": 78.04878048780488,
+    "latency_seconds": 31.57255042229269
+   },
+   {
+    "name": "WARM G1 op1b",
+    "accuracy": 78.93569844789357,
+    "latency_seconds": 66.32238413492237
+   }
+  ]
+ }
+}
