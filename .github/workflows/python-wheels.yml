@@ -93,7 +93,7 @@ jobs:
             if ! command -v bash >/dev/null; then apk add --no-cache bash >/dev/null; fi
             bash scripts/ci/smoke-wheel.sh python /w/dist'
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-cyclonedx
       - name: CycloneDX SBOM
@@ -138,7 +138,7 @@ jobs:
           /tmp/sdist-venv/bin/pip install --quiet dist/*.tar.gz
           /tmp/sdist-venv/bin/python -I scripts/ci/smoke_python.py
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-cyclonedx
       - name: CycloneDX SBOM
