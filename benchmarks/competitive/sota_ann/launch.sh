@@ -4,15 +4,17 @@ S=${SOTA_SCRATCH:?directory holding bench.tgz and run_group.sh}
 OUTD=${SOTA_OUT:?results directory}/raw
 NPZD=${SOTA_NPZ:?directory for latency sidecars}
 Z=us-central1-a
-END=$(date -v+135M +%s)
+END=$(date -v+${RUN_MINUTES:-210}M +%s)
 LOG=$S/launch.log
 echo "start $(date)  end $(date -r $END)" > $LOG
 SA=773276685866-compute@developer.gserviceaccount.com
 VMS=""
+if [ -n "$VMS_ONLY" ]; then VMS="$VMS_ONLY"; else
 for host in ic c3d; do
   for g in g1 g2 g3 g4 g5 g6 g8; do VMS="$VMS sota-$host-sift-$g"; done
   for g in g1 g2 g3 g4 g5 g6 g7 g8; do VMS="$VMS sota-$host-glove-$g"; done
 done
+fi
 launch() {
   vm=$1; host=$(echo $vm | cut -d- -f2); ds=$(echo $vm | cut -d- -f3); g=$(echo $vm | cut -d- -f4)
   if [ $host = ic ]; then img=sota-icelake-img; mt=n2-custom-8-16384; hw=linux-x86_64-gcp-n2-icelake-8c-16g
@@ -26,7 +28,7 @@ launch() {
   done
   for try in 1 2 3 4 5 6 7 8; do
     gcloud compute scp --tunnel-through-iap --zone $Z $S/bench.tgz $S/run_group.sh $vm:~/ >> $LOG.$vm 2>&1 && \
-    gcloud compute ssh $vm --tunnel-through-iap --zone $Z --command "tar xzf ~/bench.tgz -C ~/sota && rm -rf ~/sota-out && nohup bash ~/run_group.sh $ds $g $hw > ~/sota_run.log 2>&1 &" >> $LOG.$vm 2>&1 && { echo "$vm started $(date)" >> $LOG; return; }
+    gcloud compute ssh $vm --tunnel-through-iap --zone $Z --command "tar xzf ~/bench.tgz -C ~/sota && rm -rf ~/sota-out && HARNESS_COMMIT=$HARNESS_COMMIT ROUNDS=${ROUNDS:-8} nohup bash ~/run_group.sh $ds $g $hw > ~/sota_run.log 2>&1 &" >> $LOG.$vm 2>&1 && { echo "$vm started $(date)" >> $LOG; return; }
     sleep 30
   done
   echo "$vm START_FAILED" >> $LOG
