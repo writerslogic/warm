@@ -1,4 +1,4 @@
-<img align="left" width="96" alt="BlindMind logo" src="https://raw.githubusercontent.com/writerslogic/warm/main/assets/logo/warm-logo.png">
+<img align="left" width="96" alt="WARM logo" src="https://raw.githubusercontent.com/writerslogic/warm/main/assets/logo/warm-logo.png">
 <h3>WritersLogic Adaptive Retention &amp; Memory (WARM)</h3>
 <strong>Remember, recall, forget, explain.</strong><br>
 <em>Local-first memory for agents and apps.</em>
