@@ -10,7 +10,7 @@ Run 2026-11-28 on an Apple M-series laptop. `warm-server` built from the v0.7.5 
 | 7 held-out conversations (1,155) | 71.74 | 71.60, 71.95, 71.69, 71.86, 71.60 | 0.16 points |
 | 3 tuning conversations (385) | 78.55 | 78.70, 77.40, 78.44, 79.22, 78.96 | 0.70 points |
 
-By category, with the Mem0 paper's column labels (LoCoMo category ids 1, 3, 2, 4): Single-Hop 63.55, Multi-Hop 44.79, Temporal 71.78, Open-Domain 80.67. Multi-hop has 96 questions, so one question moves it by about one point. Mean context 1,749.4 tokens. Mean evidence recall 0.818. F1 51.92, BLEU-1 41.18.
+By LoCoMo category id, with the dataset's name and then the Mem0 paper's column name for the same id: 1 multi-hop (Mem0 "Single-Hop") 63.55, 2 temporal 71.78, 3 open-domain (Mem0 "Multi-Hop") 44.79, 4 single-hop (Mem0 "Open-Domain") 80.67. Id 3 has 96 questions, so one question moves it by about one point. Evidence recall by id: 0.605, 0.879, 0.564, 0.896 (held out: 0.591, 0.849, 0.589, 0.893). Mean context 1,749.4 tokens. Mean evidence recall 0.818. F1 51.92, BLEU-1 41.18.
 
 The recall configuration was frozen on the three tuning conversations (conv-26, 30, 41), which are inside the headline; the held-out row is the clean estimate.
 

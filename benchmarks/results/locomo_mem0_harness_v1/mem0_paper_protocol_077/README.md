@@ -10,16 +10,18 @@ Run 2026-11-29 on an Apple M-series laptop. `warm-server` built from the v0.7.7 
 | 7 held-out conversations (1,155) | 71.74 | 71.77 | 71.86, 71.95, 71.34, 72.21, 71.52 | 0.35 points |
 | 3 tuning conversations (385) | 78.55 | 80.00 | 81.30, 80.00, 79.22, 79.48, 80.00 | 0.80 points |
 
-By category (Mem0 paper labels; LoCoMo ids 1, 3, 2, 4), with paired per-question counts (mean over the 5 passes, 0.7.7 higher / lower than 0.7.5):
+By LoCoMo category id. The released dataset's ids mean 1 multi-hop, 2 temporal, 3 open-domain, 4 single-hop; the Mem0 paper's column names map to the same ids as 1 single-hop, 2 temporal, 3 multi-hop, 4 open-domain (weighting its J columns by these counts reproduces its overall J only under that mapping). Both names are given; diagnosis uses the dataset's. Paired per-question counts are the mean over the 5 passes, 0.7.7 higher / lower than 0.7.5. Evidence recall is the mean fraction of a question's annotated evidence turns in the reader context.
 
-| Category | n | 0.7.5 | 0.7.7 | up | down | Mem0 paper | Mem0g paper |
-|---|---|---|---|---|---|---|---|
-| Single-Hop (1) | 282 | 63.55 | 63.90 | 16 | 12 | 67.13 | 65.71 |
-| Multi-Hop (3) | 96 | 44.79 | 47.71 | 7 | 0 | 51.15 | 47.19 |
-| Temporal (2) | 321 | 71.78 | 71.96 | 16 | 15 | 55.51 | 58.13 |
-| Open-Domain (4) | 841 | 80.67 | 80.86 | 26 | 19 | 72.93 | 75.71 |
+| id | LoCoMo name | Mem0 paper name | n | 0.7.5 | 0.7.7 | up | down | Mem0 paper | Mem0g paper | evidence recall, all | evidence recall, held out |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | multi-hop | Single-Hop | 282 | 63.55 | 63.90 | 16 | 12 | 67.13 | 65.71 | 0.6047 | 0.5913 |
+| 2 | temporal | Temporal | 321 | 71.78 | 71.96 | 16 | 15 | 55.51 | 58.13 | 0.8790 | 0.8492 |
+| 3 | open-domain | Multi-Hop | 96 | 44.79 | 47.71 | 7 | 0 | 51.15 | 47.19 | 0.5642 | 0.5888 |
+| 4 | single-hop | Open-Domain | 841 | 80.67 | 80.86 | 26 | 19 | 72.93 | 75.71 | 0.8956 | 0.8926 |
 
-Losses, stated as losses: multi-hop is 3.44 points below the Mem0 paper's 51.15 (it is 0.52 above Mem0g's 47.19); single-hop is below both Mem0 variants. 46 questions score lower than at 0.7.5 (12 single-hop, 15 temporal, 19 open-domain); 65 score higher. Overall 73.83 vs Mem0 66.88. One question moves multi-hop by about one point and the differences between 0.7.5 and 0.7.7 are within the pass-to-pass spread (std 0.36 overall), so they are not evidence of a change in WARM.
+Held-out J by id (0.7.7): 1 multi-hop 63.17 (n 208), 2 temporal 66.15 (231), 3 open-domain 42.40 (75), 4 single-hop 80.03 (641).
+
+Losses, stated as losses: id 3 (open-domain; Mem0's "Multi-Hop") is 3.44 points below the Mem0 paper's 51.15 (0.52 above Mem0g's 47.19); id 1 (multi-hop; Mem0's "Single-Hop") is below both Mem0 variants. The retrieval gap is on id 1: held-out multi-hop questions get 0.59 of their annotated evidence against 0.89 for single-hop, so the second and third supporting turns are what is missing. 46 questions score lower than at 0.7.5 (12 id 1, 15 id 2, 19 id 4); 65 score higher. Overall 73.83 vs Mem0 66.88. One question moves id 3 by about one point and the differences between 0.7.5 and 0.7.7 are within the pass-to-pass spread (std 0.36 overall), so they are not evidence of a change in WARM.
 
 Mean context 1,749.5 tokens, mean evidence recall 0.8182 (0.7.5: 1,749.4, 0.8182), F1 52.1, BLEU-1 41.3.
 
