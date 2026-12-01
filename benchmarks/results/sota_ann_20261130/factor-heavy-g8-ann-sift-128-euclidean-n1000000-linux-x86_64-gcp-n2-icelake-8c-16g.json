@@ -1,0 +1,298 @@
+{
+  "source_file": "heavy-g8-ann-sift-128-euclidean-n1000000-linux-x86_64-gcp-n2-icelake-8c-16g.json",
+  "hardware": {
+    "class": "linux-x86_64-gcp-n2-icelake-8c-16g",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.60GHz",
+    "logical_cores": 8,
+    "memory_bytes": 16765673472,
+    "os": "Linux 6.8.0-1074-gcp",
+    "machine": "x86_64",
+    "hosted_runner": false,
+    "load_1m": 0.0927734375
+  },
+  "dataset": {
+    "name": "sift-128-euclidean",
+    "metric": "euclidean",
+    "n_train": 1000000,
+    "n_test": 10000,
+    "dim": 128,
+    "subset_of": null,
+    "train_sha256": "ac8e11ed111b09e882bcf0ef1a77ebdd36c89f495bce8fd596603f69c35148e6",
+    "test_sha256": "bf4c4c9db385017e63e7b0a9ccd8e3aab3744a02e053c135e000fa0b1dea2d6f"
+  },
+  "commit": "3e21242d445a515bcafaebe824e02c6804b4c184",
+  "rounds": 8,
+  "targets": {
+    "0.9": {
+      "warm": {
+        "reached": true,
+        "config": 1,
+        "params": {
+          "ef": 16,
+          "rerank": 32
+        },
+        "select_recall": 0.90206,
+        "report_recall": 0.90276,
+        "qps_by_round": [
+          28225.353197990975,
+          27521.38171419322,
+          26228.658264393147,
+          26956.00300285952,
+          25819.91452857462,
+          26073.532546528113,
+          26991.28629373361,
+          27043.914713494436
+        ],
+        "qps_median": 26973.644648296566,
+        "qps_ci": [
+          26073.532546528113,
+          27521.38171419322
+        ],
+        "estimates_per_query": null,
+        "build": "vertex-d32"
+      },
+      "warm_interpolated": {
+        "reached": true,
+        "build": "vertex-d32",
+        "qps_by_round": [
+          28775.05167174256,
+          27822.845447721924,
+          26461.848003571416,
+          27327.037072382027,
+          26755.720125108637,
+          26322.005399796402,
+          27263.93531145926,
+          27334.01159980922
+        ],
+        "qps_median": 27295.486191920645
+      },
+      "ngt": {
+        "operating_point": {
+          "reached": true,
+          "config": 2,
+          "params": {
+            "epsilon": 0.05
+          },
+          "select_recall": 0.93204,
+          "report_recall": 0.9306,
+          "qps_by_round": [
+            2609.6799992308333,
+            2726.6305795684298,
+            2807.0724444820808,
+            2845.49005021497,
+            2667.8631471078234,
+            2669.1834485376867,
+            2700.592118043076,
+            2659.119210535097
+          ],
+          "qps_median": 2684.8877832903813,
+          "qps_ci": [
+            2659.119210535097,
+            2773.041084129023
+          ],
+          "estimates_per_query": null,
+          "build": "onng_d64"
+        },
+        "warm_over": {
+          "reached": true,
+          "factor": 10.04647002983486,
+          "ci95": [
+            9.537622283043588,
+            10.24319075309115
+          ],
+          "rounds": 8
+        },
+        "warm_over_interpolated": {
+          "reached": true,
+          "factor": 8.587660675374272,
+          "ci95": [
+            8.19137326804609,
+            8.78179927578741
+          ],
+          "rounds": 8
+        }
+      }
+    },
+    "0.95": {
+      "warm": {
+        "reached": true,
+        "config": 3,
+        "params": {
+          "ef": 32,
+          "rerank": 32
+        },
+        "select_recall": 0.95836,
+        "report_recall": 0.95908,
+        "qps_by_round": [
+          17025.590654233492,
+          16390.068513496015,
+          15707.446658333269,
+          16585.382708064993,
+          16266.48469678915,
+          16025.068619650461,
+          16577.994063472004,
+          16114.96333768833
+        ],
+        "qps_median": 16328.276605142582,
+        "qps_ci": [
+          16025.068619650461,
+          16585.382708064993
+        ],
+        "estimates_per_query": null,
+        "build": "vertex-d32"
+      },
+      "warm_interpolated": {
+        "reached": true,
+        "build": "vertex-d32",
+        "qps_by_round": [
+          18809.349903669365,
+          18408.11454347222,
+          17501.57480648803,
+          18314.04148292075,
+          17838.247390709173,
+          17606.900548788573,
+          18698.07143212408,
+          17745.650817014655
+        ],
+        "qps_median": 18076.14443681496
+      },
+      "ngt": {
+        "operating_point": {
+          "reached": true,
+          "config": 3,
+          "params": {
+            "epsilon": 0.08
+          },
+          "select_recall": 0.9852,
+          "report_recall": 0.98392,
+          "qps_by_round": [
+            1235.4858600634898,
+            1244.7056981017372,
+            1318.8565002272712,
+            1329.1907534128368,
+            1251.5909437557857,
+            1240.1265723296356,
+            1261.5410471606256,
+            1291.0057707428937
+          ],
+          "qps_median": 1256.5659954582056,
+          "qps_ci": [
+            1240.1265723296356,
+            1304.9311354850825
+          ],
+          "estimates_per_query": null,
+          "build": "onng_d64"
+        },
+        "warm_over": {
+          "reached": true,
+          "factor": 12.994364533307692,
+          "ci95": [
+            12.380631708096233,
+            13.292216823898862
+          ],
+          "rounds": 8
+        },
+        "warm_over_interpolated": {
+          "reached": true,
+          "factor": 8.748344729704906,
+          "ci95": [
+            8.382797777963278,
+            9.057680242431505
+          ],
+          "rounds": 8
+        }
+      }
+    },
+    "0.99": {
+      "warm": {
+        "reached": true,
+        "config": 6,
+        "params": {
+          "ef": 96,
+          "rerank": 32
+        },
+        "select_recall": 0.9924,
+        "report_recall": 0.99264,
+        "qps_by_round": [
+          7594.284396454884,
+          7326.115856332343,
+          7062.151110783689,
+          7280.323263332305,
+          6949.615558719295,
+          6966.656619985433,
+          7272.080721685219,
+          7353.329071308103
+        ],
+        "qps_median": 7276.2019925087625,
+        "qps_ci": [
+          6966.656619985433,
+          7353.329071308103
+        ],
+        "estimates_per_query": null,
+        "build": "vertex-d32"
+      },
+      "warm_interpolated": {
+        "reached": true,
+        "build": "vertex-d32",
+        "qps_by_round": [
+          8393.626371248232,
+          8130.610346484052,
+          7816.030050060493,
+          8162.458102192688,
+          7704.257883775582,
+          7784.416279305991,
+          8104.610218297686,
+          8173.131736444415
+        ],
+        "qps_median": 8117.610282390869
+      },
+      "ngt": {
+        "operating_point": {
+          "reached": true,
+          "config": 4,
+          "params": {
+            "epsilon": 0.1
+          },
+          "select_recall": 0.99464,
+          "report_recall": 0.99484,
+          "qps_by_round": [
+            835.7547310289233,
+            855.972746340006,
+            890.6549441984776,
+            910.9180870682959,
+            875.3524652160474,
+            856.5715669064659,
+            848.3452668746656,
+            874.6893443225185
+          ],
+          "qps_median": 865.6304556144922,
+          "qps_ci": [
+            848.3452668746656,
+            890.6549441984776
+          ],
+          "estimates_per_query": null,
+          "build": "onng_d64"
+        },
+        "warm_over": {
+          "reached": true,
+          "factor": 8.40566773652106,
+          "ci95": [
+            7.997872571921956,
+            8.61309028820988
+          ],
+          "rounds": 8
+        },
+        "warm_over_interpolated": {
+          "reached": true,
+          "factor": 7.891886013921493,
+          "ci95": [
+            7.443566086909787,
+            7.998623519558237
+          ],
+          "rounds": 8
+        }
+      }
+    }
+  },
+  "pairing": "WARM and every comparator ran each round in the same session, order rotated per round; the factor is median-over-rounds QPS ratio, interval is a percentile bootstrap over rounds with one round draw for both sides"
+}

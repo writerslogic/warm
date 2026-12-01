@@ -821,6 +821,156 @@ class Scann(Adapter):
         raise Unsupported("the ScaNN searcher is immutable; there is no update or delete API")
 
 
+class ScannSoar(Scann):
+    """ScaNN with SOAR spilling (`tree(soar_lambda=, overretrieve_factor=)`, scann 1.4.2): each point is also stored in a
+    second, orthogonality-amplified partition. SOAR is defined for dot-product distance only (scann_builder raises for
+    squared L2), so this row runs on angular data and is not defined on SIFT. Builds repeat the ann-benchmarks scann1
+    and scann4 arguments with the ScaNN documentation's lambda 1.5 and over-retrieve factor 2.0."""
+    BUILDS = {"soar_scann1": {"leaf_scale": 1.84, "avq": 0.2, "dims": 2, "soar": 1.5, "overretrieve": 2.0},
+              "soar_scann4": {"leaf_scale": 1.29, "avq": 0.15, "dims": 3, "soar": 1.5, "overretrieve": 2.0}}
+    SWEEPS = {k: Scann._SWEEP for k in BUILDS}
+
+    def build(self, train, params):
+        import scann
+        if not self.angular:
+            raise Unsupported("SOAR requires dot-product distance; scann 1.4.2 rejects it for squared L2")
+        leaves = max(8, int(params["leaf_scale"] * len(train) ** 0.5))
+        searcher = (scann.scann_ops_pybind.builder(train, K, "dot_product")
+                    .set_n_training_threads(self.threads)
+                    .tree(leaves, 1, training_sample_size=len(train), spherical=True, quantize_centroids=True,
+                          soar_lambda=params["soar"], overretrieve_factor=params["overretrieve"])
+                    .score_ah(params["dims"], anisotropic_quantization_threshold=params["avq"])
+                    .reorder(1).build())
+        (self.workdir / "searcher").mkdir(parents=True, exist_ok=True)
+        searcher.serialize(str(self.workdir / "searcher"))
+
+
+class Glass(Adapter):
+    """Glass (zilliztech/pyglass, PyPI `glassppy` 1.0.5): an HNSW graph searched by Glass's own traversal over quantised
+    vectors. Build and search arguments are the ann-benchmarks glass module and config.yml: `Index("HNSW", R, L=200)`,
+    `Searcher(graph, data, metric, level)` with `level` its quantisation level (the config sweeps 1, 2 and 3),
+    `optimize(1)`, and the ef sweep 10..800. This run builds R 32 and 64 at levels 2 and 3. The graph does not depend on
+    `level`, so it is built once per R and cached beside the build directories; the searcher needs the vectors at open,
+    so each build keeps a float32 copy."""
+    BUILDS = {f"R{r}_l{lv}": {"R": r, "L": 200, "level": lv} for r in (32, 64) for lv in (2, 3)}
+    SWEEPS = {k: [{"ef": e} for e in (10, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768) if e <= int(os.environ.get("WARM_BENCH_EF_MAX", "1024"))] for k in BUILDS}
+
+    def build(self, train, params):
+        import glassppy as glass
+        glass.set_num_threads(self.threads)
+        cached = self.workdir.parent / f"glass-graph-R{params['R']}-L{params['L']}.glass"
+        if not cached.exists():
+            glass.Index("HNSW", dim=self.dim, metric="IP" if self.angular else "L2", R=params["R"], L=params["L"]).build(train).save(str(cached) + ".tmp")
+            os.replace(str(cached) + ".tmp", cached)
+        shutil.copyfile(cached, self.workdir / "graph.glass")
+        np.ascontiguousarray(train, dtype="<f4").tofile(self.workdir / "vectors.f32")
+
+    def open(self, params, n):
+        import glassppy as glass
+        glass.set_num_threads(1)
+        data = np.fromfile(self.workdir / "vectors.f32", dtype="<f4").reshape(-1, self.dim)
+        graph = glass.Graph(str(self.workdir / "graph.glass"))
+        self.searcher = glass.Searcher(graph, data, "IP" if self.angular else "L2", params["level"])
+        self.searcher.optimize(1)
+
+    def configure(self, sp):
+        self.searcher.set_ef(max(sp["ef"], K))
+
+    def query(self, q):
+        return self.searcher.search(q[0], K)
+
+    def replace(self, ids, vectors):
+        raise Unsupported("the Glass searcher is immutable; there is no update or delete API")
+
+    def delete(self, ids):
+        raise Unsupported("the Glass searcher is immutable; there is no update or delete API")
+
+
+class RabitqSymqg(Adapter):
+    """SymphonyQG from RaBitQ-Library (VectorDB-NTU, PyPI `rabitqlib` 0.9.0, the authors' reference implementation that
+    superseded gouyt13/SymphonyQG): a quantised graph whose out-edges are scored in batches with RaBitQ codes. Defaults
+    from the library are `max_degree` 32 and `ef_construction` 200; the SymphonyQG paper builds with EF 400, so builds
+    use 400 and degree 32 or 64 (a multiple of 32). `nbits` 32 keeps raw float32 vectors for the final distances (the
+    configuration that can reach recall 0.99); 8 stores centroid-relative 8-bit codes. Angular data is unit length, so
+    squared L2 ranks it identically to cosine. `ef_search` is the beam width."""
+    BUILDS = {"d32_e400_b32": {"degree": 32, "ef": 400, "nbits": 32}, "d64_e400_b32": {"degree": 64, "ef": 400, "nbits": 32},
+              "d32_e400_b8": {"degree": 32, "ef": 400, "nbits": 8}}
+    SWEEPS = {k: [{"ef": e} for e in EF_SWEEP] for k in BUILDS}
+
+    def build(self, train, params):
+        from rabitqlib import SymqgIndex
+        index = SymqgIndex(self.dim, nbits=params["nbits"], max_degree=params["degree"], ef_construction=params["ef"], metric="l2", seed=1)
+        index.add(train, num_threads=self.threads)
+        index.save(str(self.workdir / "index.symqg"))
+
+    def open(self, params, n):
+        from rabitqlib import SymqgIndex
+        self.index = SymqgIndex.load(str(self.workdir / "index.symqg"))
+
+    def configure(self, sp):
+        self.ef = max(sp["ef"], K)
+
+    def query(self, q):
+        return self.index.search(q, K, self.ef, num_threads=1)[0][0]
+
+    def replace(self, ids, vectors):
+        raise Unsupported("SymphonyQG updates require rebuilding the index")
+
+    def delete(self, ids):
+        raise Unsupported("SymphonyQG updates require rebuilding the index")
+
+
+class NgtQg(Adapter):
+    """NGT-QG (quantised graph): ANNG, ONNG degree adjustment, then the `qbg` quantised-graph build, as the ann-benchmarks
+    qg_ngt module does (edge 100, outdegree 64, indegree 120, max edge 96, sample 20000, epsilon 0.1: its `s20000-e0.1` group). The command-line tools
+    and the matching ngtpy come from `ngt_qg/build.sh` (NGT_QG_PREFIX points at its install directory); the PyPI wheel
+    cannot read these indexes. Queries run through `ngtpy.QuantizedIndex` with the config.yml (result_expansion, epsilon) grid."""
+    BUILDS = {"s20000_e01": {"epsilon": 0.1, "sample": 20000}}
+    _PAIRS = [(0.0, 0.9), (0.0, 0.95), (0.0, 0.98), (0.0, 1.0), (1.2, 0.9), (1.5, 0.9), (2.0, 0.9), (3.0, 0.9), (1.2, 0.95), (1.5, 0.95),
+              (2.0, 0.95), (3.0, 0.95), (1.2, 0.98), (1.5, 0.98), (2.0, 0.98), (3.0, 0.98), (1.2, 1.0), (1.5, 1.0), (2.0, 1.0), (3.0, 1.0),
+              (5, 1.0), (10, 1.0), (20, 1.0), (1.2, 1.02), (1.5, 1.02), (2.0, 1.02), (3.0, 1.02), (2, 1.04), (3, 1.04), (5, 1.04), (8, 1.04)]
+    _SWEEP = [{"expansion": a, "epsilon": b} for a, b in sorted(_PAIRS, key=lambda x: (x[1], x[0]))]
+    SWEEPS = {"s20000_e01": _SWEEP}
+    EDGE, OUT, IN, MAX_EDGE = 100, 64, 120, 96
+
+    def build(self, train, params):
+        import subprocess
+        import ngtpy
+        prefix = Path(os.environ["NGT_QG_PREFIX"]) / "bin"
+        env = {**os.environ, "LD_LIBRARY_PATH": str(Path(os.environ["NGT_QG_PREFIX"]) / "lib") + ":" + os.environ.get("LD_LIBRARY_PATH", "")}
+        anng, onng = self.workdir / "anng", self.workdir / "onng"
+        run = lambda cmd: subprocess.run(cmd, check=True, env=env, stdout=subprocess.DEVNULL)
+        run([str(prefix / "ngt"), "create", "-it", "-p8", "-b500", "-ga", "-of", "-D" + ("E" if self.angular else "2"), f"-d{self.dim}",
+             f"-E{self.EDGE}", "-S40", f"-e{params['epsilon']}", "-P0", "-B30", "-T4", str(anng)])
+        index = ngtpy.Index(path=str(anng))
+        index.batch_insert(train, num_threads=self.threads, debug=False)
+        index.save()
+        index.close()
+        run([str(prefix / "ngt"), "reconstruct-graph", "-mS", f"-E{self.OUT}", f"-o{self.OUT}", f"-i{self.IN}", str(anng), str(onng)])
+        shutil.rmtree(anng)
+        run([str(prefix / "qbg"), "create-qg", str(onng)])
+        run([str(prefix / "qbg"), "build-qg", f"-o{params['sample']}", "-M6", "-ib", "-I400", "-Gz", "-Pn", f"-E{self.MAX_EDGE}", str(onng)])
+
+    def open(self, params, n):
+        import ngtpy
+        self.index = ngtpy.QuantizedIndex(str(self.workdir / "onng"), self.MAX_EDGE)
+        # set_with_distance(False), which ann-benchmarks calls, returns the nearest id repeated K times with the
+        # source-built ngtpy 2.3.12 (verified against brute force), so ids are taken from the (id, distance) pairs.
+        self.index.set_with_distance(True)
+
+    def configure(self, sp):
+        self.index.set(epsilon=sp["epsilon"] - 1.0, result_expansion=sp["expansion"])
+
+    def query(self, q):
+        return [r[0] for r in self.index.search(q[0], K)]
+
+    def replace(self, ids, vectors):
+        raise Unsupported("NGT-QG is built once from a finished ONNG graph; there is no update or delete API")
+
+    def delete(self, ids):
+        raise Unsupported("NGT-QG is built once from a finished ONNG graph; there is no update or delete API")
+
+
 class Pynndescent(Adapter):
     """PyNNDescent: NN-descent graph with diversification and degree pruning. The ann-benchmarks
     glove-100-angular NN-80-fast and NN-120-fast groups, plus a degree-64 build (n_neighbors 64,
@@ -933,7 +1083,7 @@ class Diskann(Adapter):
         raise Unsupported("StaticMemoryIndex is read-only; updates need the separate DynamicMemoryIndex build type")
 
 
-SYSTEMS.update({"ngt": Ngt, "scann": Scann, "pynndescent": Pynndescent, "voyager": Voyager, "diskann": Diskann, "hnswlib-cpp": HnswlibCpp})
+SYSTEMS.update({"ngt": Ngt, "scann": Scann, "pynndescent": Pynndescent, "voyager": Voyager, "diskann": Diskann, "hnswlib-cpp": HnswlibCpp, "scann-soar": ScannSoar, "glass": Glass, "rabitq-symqg": RabitqSymqg, "ngt-qg": NgtQg})
 
 
 def wait_for_idle(max_load, max_wait):

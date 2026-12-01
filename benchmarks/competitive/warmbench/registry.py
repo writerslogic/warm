@@ -277,13 +277,20 @@ SYSTEMS.update({
     "pynndescent": {"display": "PyNNDescent", "kind": "ann", "env": "pynndescent", "package": "pynndescent", "family": "graph"},
     "voyager": {"display": "Voyager", "kind": "ann", "env": "voyager", "package": "voyager", "family": "hnsw"},
     "diskann": {"display": "DiskANN (in-memory Vamana)", "kind": "ann", "env": "diskann", "package": "diskannpy", "family": "graph"},
+    "scann-soar": {"display": "ScaNN + SOAR", "kind": "ann", "env": "scann", "package": "scann", "family": "ivf"},
+    "ngt-qg": {"display": "NGT-QG", "kind": "ann", "env": "ngt-qg", "package": "ngt", "family": "graph"},
+    "glass": {"display": "Glass", "kind": "ann", "env": "glass", "package": "glassppy", "family": "hnsw"},
+    "rabitq-symqg": {"display": "SymphonyQG (RaBitQ-Library)", "kind": "ann", "env": "rabitq", "package": "rabitqlib", "family": "graph"},
 })
 TIMING_BOUNDARY.update({
     "ngt": "CPython (pybind11) call per query", "scann": "CPython (pybind11) call per query; the ScaNN searcher runs its own thread pool for training only",
     "pynndescent": "CPython + numba-compiled kernel per query (JIT compile inside cold start)",
     "voyager": "CPython 3.12 binding call per query", "diskann": "CPython 3.11 binding call per query (diskannpy StaticMemoryIndex)",
+    "scann-soar": "CPython (pybind11) call per query; the ScaNN searcher runs its own thread pool for training only",
+    "ngt-qg": "CPython (pybind11) call per query",
+    "glass": "CPython 3.10 (pybind11) call per query", "rabitq-symqg": "CPython (pybind11) call per query, one query per call, num_threads=1",
 })
-FACTS.update({k: {"service_needed": {"value": "no", "basis": _DOC}, "encrypted_at_rest": {"value": "no", "basis": _DOC}} for k in ("ngt", "scann", "pynndescent", "voyager", "diskann")})
+FACTS.update({k: {"service_needed": {"value": "no", "basis": _DOC}, "encrypted_at_rest": {"value": "no", "basis": _DOC}} for k in ("ngt", "scann", "scann-soar", "ngt-qg", "glass", "rabitq-symqg", "pynndescent", "voyager", "diskann")})
 # Reasons that apply to one OS only, recorded in results files produced on that OS.
 _PLATFORM_NOT_RUN = {"scann": {"Darwin": "no macOS wheel for scann 1.4.2 (manylinux_2_27 x86_64 and aarch64 only); Linux x86_64 runs it"},
                      "diskann": {"Darwin": "no macOS wheel for diskannpy 0.7.0 (manylinux_2_28 x86_64 and win_amd64, CPython 3.9-3.11 only); Linux x86_64 runs it"}}
