@@ -332,40 +332,20 @@ fn test_adaptive_routing_e2e() {
 // === Knowledge Graph Tests ===
 
 #[test]
-fn test_triplet_memorize_and_query() {
+fn triplets_require_meaning_memory() {
     let dir = tempfile::tempdir().unwrap();
     let warm = WarmCore::new(10_000, Some(dir.path().to_string_lossy().to_string()), None).unwrap();
-
-    warm.memorize_triplet(
-        "paris_capital".to_string(),
-        "Paris".to_string(),
-        "is_capital_of".to_string(),
-        "France".to_string(),
-    )
-    .unwrap();
-    warm.memorize_triplet(
-        "berlin_capital".to_string(),
-        "Berlin".to_string(),
-        "is_capital_of".to_string(),
-        "Germany".to_string(),
-    )
-    .unwrap();
-    warm.memorize_triplet(
-        "tokyo_capital".to_string(),
-        "Tokyo".to_string(),
-        "is_capital_of".to_string(),
-        "Japan".to_string(),
-    )
-    .unwrap();
-
-    let results = warm
-        .query_triplet("Paris".to_string(), "is_capital_of".to_string(), 3)
-        .unwrap();
-    assert!(!results.is_empty(), "Triplet query should return results");
-    assert!(
-        results.iter().any(|r| r.id == "paris_capital"),
-        "Paris triplet should appear in top-3 results"
+    let stored = warm.memorize_triplet(
+        "follows".into(),
+        "alice".into(),
+        "follows".into(),
+        "bob".into(),
     );
+    assert!(stored.is_err());
+    assert!(warm
+        .query_triplet("alice".into(), "follows".into(), 1)
+        .is_err());
+    assert_eq!(warm.vector_count(), 0);
 }
 
 // === Sequence Tests ===

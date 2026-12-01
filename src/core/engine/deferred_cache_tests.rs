@@ -155,10 +155,6 @@ fn checked_queries_reject_partial_results_when_deferred_encoding_fails() -> Resu
                 ),
                 ("components", core.analyze_components(&query)),
                 ("dense", core.query_vector(&[1.0, 0.0], 10)),
-                (
-                    "triplet",
-                    core.query_triplet("head".into(), "relation".into(), 10),
-                ),
                 ("analogy", core.try_find_analogy("a", "b", "c", 10)),
                 ("sequence", core.query_sequence(&["needle".into()], 10)),
                 ("federated", core.federated_query(&[], &query, 10)),

@@ -126,7 +126,12 @@ export declare class WarmMemorySystem {
   queryVectorBatch(vectors: Array<Float32Array>, k: number): Promise<Array<Array<RetrievalResult>>>
   analyzeComponents(text: string): Promise<Array<RetrievalResult>>
   factorizeDiffusion(productText: string, domains: Array<Array<string>>, maxIter: number): Promise<Array<string | undefined | null>>
+  /** Stores the fact (head, relation, tail) under `id`. Requires `meaningEnabled`. */
   memorizeTriplet(id: string, head: string, relation: string, tail: string): Promise<void>
+  /**
+   * Returns ids of facts with exactly this head and relation, at most `k`, each with
+   * similarity 1.0. Requires `meaningEnabled`; `structuralQuery` is the approximate form.
+   */
   queryTriplet(head: string, relation: string, k: number): Promise<Array<RetrievalResult>>
   /**
    * Finds an analogy: A is to B as C is to ?.
