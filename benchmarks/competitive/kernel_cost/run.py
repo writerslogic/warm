@@ -61,7 +61,8 @@ def argv(cfg, regime, extra=()):
 def busy_cores(window=1.0):
     """Cores' worth of non-idle time over `window` seconds, from /proc/stat (all CPUs, this host's other tenants included)."""
     def snap():
-        f = open("/proc/stat").readline().split()[1:]
+        with open("/proc/stat") as fh:
+            f = fh.readline().split()[1:]
         v = list(map(int, f))
         return sum(v) - v[3] - v[4], sum(v)  # busy = total - idle - iowait
     b0, t0 = snap()
@@ -156,11 +157,12 @@ def main():
                 "observations_uncontended": clean,
             }
         )
-    json.dump(
-        {"rounds": rounds_meta(), "rows": rows, "raw": {f"{c}|{r}": v for (c, r), v in obs.items()}},
-        open(OUT, "w"),
-        indent=1,
-    )
+    with open(OUT, "w") as fh:
+        json.dump(
+            {"rounds": rounds_meta(), "rows": rows, "raw": {f"{c}|{r}": v for (c, r), v in obs.items()}},
+            fh,
+            indent=1,
+        )
 
 
 def rounds_meta():

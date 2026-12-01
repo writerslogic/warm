@@ -4,7 +4,8 @@ import json
 import statistics as st
 import sys
 
-d = json.load(open(sys.argv[1]))
+with open(sys.argv[1]) as fh:
+    d = json.load(fh)
 rows = {(r["config"], r["regime"]): r for r in d["rows"]}
 raw = d["raw"]
 REG = ["hot1", "hot2", "cold"]
