@@ -1,0 +1,18 @@
+[package]
+name = "kcost-warm"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = 1
+
+[[bin]]
+name = "kcost-warm"
+path = "src/main.rs"
