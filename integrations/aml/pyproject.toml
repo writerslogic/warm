@@ -1,0 +1,16 @@
+# Copyright 2024-2026 WritersLogic Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+[project]
+name = "warm-aml-adapter"
+version = "0.1.0"
+description = "Agent Memory Leaderboard Add/Search adapter for WARM"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = ["warm-python>=0.7.2"]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
