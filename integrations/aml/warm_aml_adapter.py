@@ -177,9 +177,11 @@ class Handler(BaseHTTPRequestHandler):
         routes = {"/add": handle_add, "/search": handle_search}
         fn = routes.get(self.path)
         if fn is None:
-            return self._send(404, {"error": "not found"})
+            self._send(404, {"error": "not found"})
+            return
         if not self._authed():
-            return self._send(401, {"error": "unauthorized"})
+            self._send(401, {"error": "unauthorized"})
+            return
         try:
             n = int(self.headers.get("Content-Length") or 0)
             if not 0 < n <= MAX_BODY:
