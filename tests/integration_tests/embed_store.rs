@@ -220,14 +220,6 @@ fn embedding_limits_fail_before_mutation_and_batches_share_one_admission() {
     .is_err());
     assert!(core.memorize_meaning("meaning", &oversized).is_err());
     assert!(core
-        .memorize_triplet(
-            "triple".into(),
-            "cat".into(),
-            oversized.clone(),
-            "dog".into()
-        )
-        .is_err());
-    assert!(core
         .memorize_sequence("sequence".into(), &["cat".into(), oversized.clone()])
         .is_err());
     assert!(core
@@ -243,9 +235,6 @@ fn embedding_limits_fail_before_mutation_and_batches_share_one_admission() {
         ])
         .is_err());
     assert_eq!(core.vector_count(), 8);
-    assert!(core
-        .query_triplet("cat".into(), oversized.clone(), 10)
-        .is_err());
     assert!(core.try_find_analogy("cat", "dog", &oversized, 10).is_err());
     assert!(core.query_sequence(&[oversized], 10).is_err());
     let query = core.try_encode_text("cat").unwrap();

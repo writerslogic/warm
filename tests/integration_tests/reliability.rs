@@ -39,6 +39,61 @@ fn documented_triplets_answer_structural_and_multihop_queries() -> anyhow::Resul
 }
 
 #[test]
+fn triplet_queries_keep_direction_and_identity_across_lifecycle() -> anyhow::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().display().to_string();
+    let mut config = WarmConfig::default();
+    config.meaning.enabled = true;
+    let open = || WarmCore::new(16384, Some(path.clone()), Some(config.clone()));
+    let ids = |warm: &WarmCore, head: &str, relation: &str| -> anyhow::Result<Vec<String>> {
+        Ok(warm
+            .query_triplet(head.into(), relation.into(), 10)?
+            .into_iter()
+            .map(|r| r.id)
+            .collect())
+    };
+    let check = |warm: &WarmCore| -> anyhow::Result<()> {
+        assert_eq!(ids(warm, "alice", "follows")?, ["a-b", "a-a"]);
+        assert_eq!(ids(warm, "bob", "follows")?, ["b-a", "b-b"]);
+        assert_eq!(ids(warm, "alice", "likes")?, ["likes"]);
+        assert_eq!(ids(warm, "carol", "follows")?, Vec::<String>::new());
+        assert_eq!(ids(warm, "alice", "blocks")?, Vec::<String>::new());
+        assert_eq!(
+            warm.query_triplet("alice".into(), "follows".into(), 1)?[0].id,
+            "a-b"
+        );
+        Ok(())
+    };
+    let warm = open()?;
+    for (id, s, r, o) in [
+        ("a-b", "alice", "follows", "bob"),
+        ("b-a", "bob", "follows", "alice"),
+        ("a-a", "alice", "follows", "alice"),
+        ("b-b", "bob", "follows", "bob"),
+        ("likes", "carol", "likes", "alice"),
+        ("gone", "alice", "blocks", "carol"),
+    ] {
+        warm.memorize_triplet(id.into(), s.into(), r.into(), o.into())?;
+    }
+    warm.memorize_triplet(
+        "likes".into(),
+        "alice".into(),
+        "likes".into(),
+        "carol".into(),
+    )?;
+    assert!(warm.delete("gone")?);
+    check(&warm)?;
+    warm.flush()?;
+    drop(warm);
+    let warm = open()?;
+    check(&warm)?;
+    warm.compact()?;
+    check(&warm)?;
+    drop(warm);
+    check(&open()?)
+}
+
+#[test]
 fn relation_deletion_survives_restart() -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().display().to_string();

@@ -877,6 +877,7 @@ impl WarmMemorySystem {
         .await
     }
 
+    /// Stores the fact (head, relation, tail) under `id`. Requires `meaningEnabled`.
     #[napi]
     // codeql[rust/access-invalid-pointer] False positive: NAPI macro generated FFI bindings
     pub async fn memorize_triplet(
@@ -890,6 +891,8 @@ impl WarmMemorySystem {
         run_async(move || core.memorize_triplet(id, head, relation, tail)).await
     }
 
+    /// Returns ids of facts with exactly this head and relation, at most `k`, each with
+    /// similarity 1.0. Requires `meaningEnabled`; `structuralQuery` is the approximate form.
     #[napi]
     // codeql[rust/access-invalid-pointer] False positive: NAPI macro generated FFI bindings
     pub async fn query_triplet(

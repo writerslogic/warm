@@ -7,16 +7,14 @@ use crate::core::types::RetrievalResult;
 use anyhow::Result;
 
 impl WarmCore {
-    /// Encode a (head, relation, tail) triplet as `h XOR r XOR t` and memorize it.
+    /// Stores the fact (head, relation, tail) under `id`, replacing any fact with that id.
+    ///
+    /// Requires meaning memory: the exact tuple is kept in the triple store and the vector is a
+    /// role-shifted composite, so `(a, r, b)`, `(b, r, a)` and `(a, r, a)` stay distinct.
+    /// Releases before 0.7.8 stored `head XOR relation XOR tail` without meaning memory; those
+    /// records stay plain vectors and must be reingested from their source tuples.
     pub fn memorize_triplet(&self, id: String, h: String, r: String, t: String) -> Result<()> {
         super::mutation::validate_public_id(&id)?;
-        if !self.meaning_enabled() {
-            let triplet = self
-                .try_encode_text(&h)?
-                .bind(&self.try_encode_text(&r)?)
-                .bind(&self.try_encode_text(&t)?);
-            return self.memorize(id, triplet);
-        }
         self.commit(&[super::mutation::Mutation::Triplet {
             id,
             subject: h,
@@ -33,12 +31,29 @@ impl WarmCore {
         self.memorize(id, self.encode_sequence(sequence)?)
     }
 
-    /// Query for tails matching `head XOR relation`.
+    /// Returns the ids of stored facts whose subject is exactly `h` and relation exactly `r`,
+    /// at most `k`, in insertion order, each with similarity 1.0. An absent fact returns no
+    /// result. Approximate role-aware association is [`Self::structural_query`].
     pub fn query_triplet(&self, h: String, r: String, k: u32) -> Result<Vec<RetrievalResult>> {
-        let vec_h = self.try_encode_text(&h)?;
-        let vec_r = self.try_encode_text(&r)?;
-        let query_vec = vec_h.bind(&vec_r);
-        self.query(&query_vec, k)
+        for value in [&h, &r] {
+            super::mutation::validate_id(value)?;
+        }
+        let _transaction = self.mutation_gate.read();
+        let Some(triples) = self.triple_store.as_ref() else {
+            anyhow::bail!("triplet queries require meaningEnabled");
+        };
+        let mut results = Vec::new();
+        triples.visit(Some(&h), Some(&r), None, |t| {
+            if results.len() >= k as usize {
+                return false;
+            }
+            results.push(RetrievalResult {
+                id: t.composite_id.clone(),
+                similarity: 1.0,
+            });
+            true
+        });
+        Ok(results)
     }
 
     /// Find analogy: A is to B as C is to ? Returns k closest matches.

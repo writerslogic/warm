@@ -180,6 +180,12 @@ mod tests {
             "Swapped subject/object should produce different composites, got similarity {}",
             t1.similarity(&t2)
         );
+
+        // Self-relations keep the entity: A r A and B r B must not collapse to r.
+        let aa = reg.compose_triple(&a, &r, &a);
+        let bb = reg.compose_triple(&b, &r, &b);
+        assert!(aa.similarity(&bb) < 0.5);
+        assert!(aa.similarity(&r.permute(1)) < 0.5);
     }
 
     #[test]
