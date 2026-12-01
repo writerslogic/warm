@@ -133,7 +133,11 @@ def source_record(suite, revision=None):
         reasons = (["tracked files differ from the commit"] if dirty else []) + ([] if reachable else [f"{revision} is not reachable from origin/main"])
     if reasons and not draft:
         raise SystemExit("refusing to write a publishable result: " + "; ".join(reasons) + ". Run from a clean checkout of main, or set WARM_BENCH_DRAFT=1 to mark the file a draft")
-    return {"commit": revision, "dirty_tree": dirty, "reachable_from_origin_main": reachable, "draft": bool(reasons) or draft, "draft_reasons": reasons}
+    record = {"commit": revision, "dirty_tree": dirty, "reachable_from_origin_main": reachable, "draft": bool(reasons) or draft, "draft_reasons": reasons}
+    if not (ROOT / ".git").exists() and shipped.get("harness_commit"):
+        # `commit` is the WARM source revision (on origin/main); the harness files came from this branch commit, exported clean with git archive.
+        record["harness_commit"] = shipped["harness_commit"]
+    return record
 
 
 def quantile(values, q):

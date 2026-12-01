@@ -1,0 +1,8 @@
+glassppy==1.0.5
+    # via -r benchmarks/competitive/requirements/glass.footprint.in
+numpy==2.2.6 ; python_full_version < '3.11'
+    # via glassppy
+numpy==2.4.6 ; python_full_version == '3.11.*'
+    # via glassppy
+numpy==2.5.5 ; python_full_version >= '3.12'
+    # via glassppy

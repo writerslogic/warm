@@ -1,0 +1,6 @@
+numpy==2.5.4
+    # via
+    #   -r benchmarks/competitive/requirements/rabitq.in
+    #   rabitqlib
+rabitqlib==0.9.0
+    # via -r benchmarks/competitive/requirements/rabitq.in

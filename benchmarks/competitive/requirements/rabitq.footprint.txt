@@ -1,0 +1,4 @@
+numpy==2.5.5
+    # via rabitqlib
+rabitqlib==0.9.0
+    # via -r benchmarks/competitive/requirements/rabitq.footprint.in

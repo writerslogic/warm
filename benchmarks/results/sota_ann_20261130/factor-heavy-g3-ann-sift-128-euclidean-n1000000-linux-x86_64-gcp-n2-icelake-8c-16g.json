@@ -1,0 +1,301 @@
+{
+  "source_file": "heavy-g3-ann-sift-128-euclidean-n1000000-linux-x86_64-gcp-n2-icelake-8c-16g.json",
+  "hardware": {
+    "class": "linux-x86_64-gcp-n2-icelake-8c-16g",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.60GHz",
+    "logical_cores": 8,
+    "memory_bytes": 16765665280,
+    "os": "Linux 6.8.0-1074-gcp",
+    "machine": "x86_64",
+    "hosted_runner": false,
+    "load_1m": 0.15380859375
+  },
+  "dataset": {
+    "name": "sift-128-euclidean",
+    "metric": "euclidean",
+    "n_train": 1000000,
+    "n_test": 10000,
+    "dim": 128,
+    "subset_of": null,
+    "train_sha256": "ac8e11ed111b09e882bcf0ef1a77ebdd36c89f495bce8fd596603f69c35148e6",
+    "test_sha256": "bf4c4c9db385017e63e7b0a9ccd8e3aab3744a02e053c135e000fa0b1dea2d6f"
+  },
+  "commit": "3e21242d445a515bcafaebe824e02c6804b4c184",
+  "rounds": 8,
+  "targets": {
+    "0.9": {
+      "warm": {
+        "reached": true,
+        "config": 11,
+        "params": {
+          "ef": 16,
+          "rerank": 64
+        },
+        "select_recall": 0.90206,
+        "report_recall": 0.90276,
+        "qps_by_round": [
+          23393.70742370315,
+          23360.10987817792,
+          24291.693783718067,
+          23219.08928839213,
+          24976.56067035617,
+          24705.111292158457,
+          24612.325974053332,
+          25505.216290713433
+        ],
+        "qps_median": 24452.0098788857,
+        "qps_ci": [
+          23360.10987817792,
+          24976.56067035617
+        ],
+        "estimates_per_query": null,
+        "build": "vertex-d32"
+      },
+      "warm_interpolated": {
+        "reached": true,
+        "build": "vertex-d32",
+        "qps_by_round": [
+          23832.015045226737,
+          24173.3073957759,
+          24654.759912496538,
+          23524.803281215536,
+          25679.442924712297,
+          24924.312387144724,
+          24848.14385665761,
+          26203.48930587004
+        ],
+        "qps_median": 24751.451884577073
+      },
+      "faiss-ivfpqfs": {
+        "operating_point": {
+          "reached": true,
+          "config": 3,
+          "params": {
+            "nprobe": 20,
+            "k_factor": 10
+          },
+          "select_recall": 0.9123,
+          "report_recall": 0.90884,
+          "qps_by_round": [
+            7110.258344552722,
+            7097.964585625214,
+            7107.156427878275,
+            7042.709709086104,
+            7013.1103731125095,
+            7232.425176644241,
+            7181.4507713615785,
+            7319.383352440531
+          ],
+          "qps_median": 7108.707386215498,
+          "qps_ci": [
+            7042.709709086104,
+            7232.425176644241
+          ],
+          "estimates_per_query": null,
+          "build": "ab_nl2048"
+        },
+        "warm_over": {
+          "reached": true,
+          "factor": 3.439726598720411,
+          "ci95": [
+            3.2901346603847985,
+            3.5133877583967705
+          ],
+          "rounds": 8
+        },
+        "warm_over_interpolated": {
+          "reached": true,
+          "factor": 3.380781231153631,
+          "ci95": [
+            3.2788946141670117,
+            3.4862883166673835
+          ],
+          "rounds": 8
+        }
+      }
+    },
+    "0.95": {
+      "warm": {
+        "reached": true,
+        "config": 3,
+        "params": {
+          "ef": 32,
+          "rerank": 32
+        },
+        "select_recall": 0.95836,
+        "report_recall": 0.95908,
+        "qps_by_round": [
+          14821.25760627655,
+          15050.172328570185,
+          14726.825508104486,
+          14586.07162904531,
+          15371.852513205187,
+          15163.871824610436,
+          14842.816724954982,
+          15516.360089289268
+        ],
+        "qps_median": 14946.494526762584,
+        "qps_ci": [
+          14774.041557190518,
+          15371.852513205187
+        ],
+        "estimates_per_query": null,
+        "build": "vertex-d32"
+      },
+      "warm_interpolated": {
+        "reached": true,
+        "build": "vertex-d32",
+        "qps_by_round": [
+          16187.364325519258,
+          16377.260105058202,
+          16129.012136080646,
+          16006.91269245577,
+          16946.87624084666,
+          16870.683786265952,
+          16339.035288154972,
+          17415.079614041188
+        ],
+        "qps_median": 16358.147696606586
+      },
+      "faiss-ivfpqfs": {
+        "operating_point": {
+          "reached": true,
+          "config": 4,
+          "params": {
+            "nprobe": 50,
+            "k_factor": 10
+          },
+          "select_recall": 0.9526,
+          "report_recall": 0.95212,
+          "qps_by_round": [
+            4476.430385923468,
+            4441.073460171711,
+            4538.557375702638,
+            4326.35896599807,
+            4480.638606427404,
+            4493.898157336347,
+            4580.316146388219,
+            4570.689021831724
+          ],
+          "qps_median": 4487.268381881875,
+          "qps_ci": [
+            4441.073460171711,
+            4570.689021831724
+          ],
+          "estimates_per_query": null,
+          "build": "ab_nl4096"
+        },
+        "warm_over": {
+          "reached": true,
+          "factor": 3.3308670787581263,
+          "ci95": [
+            3.255228552641856,
+            3.4075192199179622
+          ],
+          "rounds": 8
+        },
+        "warm_over_interpolated": {
+          "reached": true,
+          "factor": 3.1288225377561014,
+          "ci95": [
+            3.070860324440194,
+            3.2532974214151005
+          ],
+          "rounds": 8
+        }
+      }
+    },
+    "0.99": {
+      "warm": {
+        "reached": true,
+        "config": 6,
+        "params": {
+          "ef": 96,
+          "rerank": 32
+        },
+        "select_recall": 0.9924,
+        "report_recall": 0.99264,
+        "qps_by_round": [
+          6526.312252935108,
+          6618.022169692726,
+          6809.313942581051,
+          6586.772729010009,
+          6781.248930390794,
+          6886.646456554051,
+          6642.8506639580955,
+          6970.369603417434
+        ],
+        "qps_median": 6712.049797174444,
+        "qps_ci": [
+          6586.772729010009,
+          6886.646456554051
+        ],
+        "estimates_per_query": null,
+        "build": "vertex-d32"
+      },
+      "warm_interpolated": {
+        "reached": true,
+        "build": "vertex-d32",
+        "qps_by_round": [
+          7296.5748396325025,
+          7349.298406562966,
+          7497.342938961276,
+          7283.016179449749,
+          7521.6915747672165,
+          7621.7007086503045,
+          7366.78327877557,
+          7732.657231853689
+        ],
+        "qps_median": 7432.063108868422
+      },
+      "faiss-ivfpqfs": {
+        "operating_point": {
+          "reached": true,
+          "config": 12,
+          "params": {
+            "nprobe": 100,
+            "k_factor": 100
+          },
+          "select_recall": 0.99576,
+          "report_recall": 0.99518,
+          "qps_by_round": [
+            1695.6583686024499,
+            1731.4911306449112,
+            1728.0998561043393,
+            1749.4311004067026,
+            1714.7465316482462,
+            1736.7044651129613,
+            1747.7014409655558,
+            1751.3423500665224
+          ],
+          "qps_median": 1734.0977978789363,
+          "qps_ci": [
+            1714.7465316482462,
+            1749.4311004067026
+          ],
+          "estimates_per_query": null,
+          "build": "ab_nl2048"
+        },
+        "warm_over": {
+          "reached": true,
+          "factor": 3.8706293297784566,
+          "ci95": [
+            3.786700642666092,
+            3.95466548859121
+          ],
+          "rounds": 8
+        },
+        "warm_over_interpolated": {
+          "reached": true,
+          "factor": 4.118393873342199,
+          "ci95": [
+            3.981971689269074,
+            4.1975325580678975
+          ],
+          "rounds": 8
+        }
+      }
+    }
+  },
+  "pairing": "WARM and every comparator ran each round in the same session, order rotated per round; the factor is median-over-rounds QPS ratio, interval is a percentile bootstrap over rounds with one round draw for both sides"
+}
