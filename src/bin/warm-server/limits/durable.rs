@@ -272,7 +272,7 @@ impl Store {
                     builder.mode(0o700);
                 }
                 builder.create(&directory)?;
-                crate::vindex::sync_dir(root)?;
+                writerslogic_warm::core::durable_file::sync_directory(root)?;
             }
             Err(error) => return Err(error.into()),
         }
@@ -395,7 +395,7 @@ impl Store {
             inner.completed.push_back((now, id));
         }
         if cleanup {
-            crate::vindex::sync_dir(&store.directory)?;
+            writerslogic_warm::core::durable_file::sync_directory(&store.directory)?;
         }
         for id in pending {
             store.persist(&id, Outcome::Unknown, None)?;
@@ -460,7 +460,7 @@ impl Store {
                 .join(format!("{}.receipt", crate::auth::hex(&header.key))),
         )
         .map_err(|error| error.error)?;
-        crate::vindex::sync_dir(&self.directory)?;
+        writerslogic_warm::core::durable_file::sync_directory(&self.directory)?;
         Ok(())
     }
 
@@ -472,11 +472,11 @@ impl Store {
             .map_err(|error| error.error)?;
         drop(file);
         std::fs::rename(self.path(id), &retired)?;
-        crate::vindex::sync_dir(&self.directory)?;
+        writerslogic_warm::core::durable_file::sync_directory(&self.directory)?;
         crash_point("receipt-retired");
         scrub(&retired, 0)?;
         std::fs::remove_file(retired)?;
-        crate::vindex::sync_dir(&self.directory)?;
+        writerslogic_warm::core::durable_file::sync_directory(&self.directory)?;
         Ok(())
     }
 
@@ -606,7 +606,7 @@ impl Store {
         temp.as_file().sync_all()?;
         temp.persist(self.directory.join(format!("{tenant}.erase")))
             .map_err(|error| error.error)?;
-        crate::vindex::sync_dir(&self.directory)?;
+        writerslogic_warm::core::durable_file::sync_directory(&self.directory)?;
         self.erasing.insert(tenant.clone());
         crash_point("erase-barrier");
         let keys: Vec<_> = self
@@ -657,7 +657,7 @@ impl Store {
             "retry erasure barrier missing"
         );
         std::fs::remove_file(self.directory.join(format!("{tenant}.erase")))?;
-        crate::vindex::sync_dir(&self.directory)?;
+        writerslogic_warm::core::durable_file::sync_directory(&self.directory)?;
         self.erasing.remove(tenant);
         Ok(())
     }

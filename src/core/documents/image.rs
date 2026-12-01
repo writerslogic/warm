@@ -2405,11 +2405,6 @@ impl ServingImage {
         self.dense.len() == 0
     }
 
-    #[cfg(test)]
-    pub(super) fn stored_derived(&self) -> Option<&[u8]> {
-        self.derived.then(|| self.section(Section::Derived))
-    }
-
     /// Opens `bytes` with the byte `at` of the derived section xored with `mask`, the file's CRC
     /// recomputed so only the section's own validation can reject it.
     #[cfg(test)]

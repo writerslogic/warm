@@ -605,9 +605,24 @@ fn too_large(message: String) -> ApiError {
     ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", message)
 }
 
+#[derive(Deserialize)]
+pub struct DeleteParams {
+    #[serde(default = "default_true")]
+    purge: bool,
+    #[serde(default)]
+    synchronous: bool,
+    #[serde(default)]
+    import_identity: Option<String>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
 pub async fn delete_doc(
     State(state): State<Arc<AppState>>,
     UrlPath(id): UrlPath<String>,
+    params: Result<Query<DeleteParams>, QueryRejection>,
     req: Request,
 ) -> ApiResult {
     let (_, tenant) = admit(&state, &req, Scope::Write)?;
@@ -616,31 +631,22 @@ pub async fn delete_doc(
     // open) unless `?synchronous=true` asks for it before the response. `?purge=false` opts out:
     // the text segment is scrubbed but the deleted frame stays in the journal until a later
     // compaction.
-    let query = req.uri().query().unwrap_or("");
-    let purge = !query.split('&').any(|pair| pair == "purge=false");
-    let synchronous = query.split('&').any(|pair| pair == "synchronous=true");
-    let identities: Vec<_> = req
-        .uri()
-        .query()
-        .unwrap_or("")
-        .split('&')
-        .filter_map(|pair| pair.strip_prefix("import_identity="))
-        .collect();
-    if identities.len() > 1
-        || identities
-            .first()
-            .is_some_and(|identity| !valid_import_identity(identity))
+    let Query(DeleteParams {
+        purge,
+        synchronous,
+        import_identity: identity,
+    }) = params.map_err(|e| ApiError::bad(format!("invalid query string: {e}")))?;
+    if identity
+        .as_deref()
+        .is_some_and(|identity| !valid_import_identity(identity))
     {
         return Err(ApiError::bad(
             "import_identity must be one lowercase SHA-256 digest",
         ));
     }
-    let identity = identities.first().map(|value| value.to_string());
+    validate_document_id(&id)?;
     let permit = acquire(&state).await?;
     blocking(permit, move || {
-        if id.is_empty() || id.len() > MAX_ID_BYTES || id.starts_with("hms:") {
-            return Err(ApiError::bad("invalid id"));
-        }
         let core = state.core(&tenant)?;
         let mutation = core.quota_lease();
         if let Some(record) = core.get_document_info(&id).map_err(ApiError::from_core)? {
@@ -922,13 +928,9 @@ pub async fn query(State(state): State<Arc<AppState>>, req: Request) -> ApiResul
             let mut seen = std::collections::HashSet::new();
             if ids.is_empty()
                 || ids.len() > 1000
-                || ids.iter().any(|id| {
-                    id.is_empty()
-                        || id.len() > MAX_ID_BYTES
-                        || id.starts_with("hms:")
-                        || id.chars().any(char::is_control)
-                        || !seen.insert(id)
-                })
+                || ids
+                    .iter()
+                    .any(|id| validate_document_id(id).is_err() || !seen.insert(id))
             {
                 return Err(ApiError::bad(
                     "document_ids requires 1..=1000 unique valid document IDs",

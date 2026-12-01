@@ -12,8 +12,13 @@ use std::sync::Arc;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
-use super::context_err as err;
 use crate::core::embed::{EmbedKind, EmbedOptions, Embedder, Pooling, SemanticIndex};
+
+/// `ValueError` carrying the error's alternate `Display` text, which for an `anyhow::Error`
+/// includes its context chain.
+fn err(e: impl std::fmt::Display) -> PyErr {
+    pyo3::exceptions::PyValueError::new_err(format!("{e:#}"))
+}
 
 #[derive(FromPyObject)]
 enum OneOrMany {

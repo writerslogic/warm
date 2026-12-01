@@ -11,6 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use parking_lot::{Condvar, Mutex};
 use serde_json::{json, Map, Value};
 use writerslogic_warm::core::experience;
+use writerslogic_warm::core::query_limits::QueryLimitExceeded;
 use writerslogic_warm::core::WarmConfig;
 use writerslogic_warm::{
     chunk_document, DocumentInput, DocumentRecord, DocumentResult, SearchOptions, WarmCore,
@@ -713,7 +714,10 @@ impl WarmBackend {
         let results = store
             .core
             .search_documents(&req.query, &options)
-            .map_err(|e| Fail::invalid(format!("search failed: {e:#}")))?;
+            .map_err(|e| match e.downcast_ref::<QueryLimitExceeded>() {
+                Some(limit) => Fail::new(QueryLimitExceeded::CODE, limit.to_string()),
+                None => Fail::invalid(format!("search failed: {e:#}")),
+            })?;
         // `min_score` applies to the document scores the caller can compare; once regions merge in
         // every score is a rank-fused value relative to the best one.
         let mut results: Vec<DocumentResult> = results

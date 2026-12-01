@@ -29,12 +29,6 @@ fn value_err(e: impl std::fmt::Display) -> PyErr {
     PyValueError::new_err(e.to_string())
 }
 
-/// `ValueError` carrying the error's alternate `Display` text, which for an `anyhow::Error`
-/// includes its context chain.
-fn context_err(e: impl std::fmt::Display) -> PyErr {
-    PyValueError::new_err(format!("{e:#}"))
-}
-
 fn phase_limit(value: usize, limit: usize, name: &str) -> PyResult<()> {
     if value > limit {
         return Err(PyValueError::new_err(format!(

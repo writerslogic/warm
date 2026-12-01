@@ -261,7 +261,7 @@ impl ScreenTable {
 }
 
 /// A `u64` that orders as the `f64` does for every finite value.
-fn order_key(value: f64) -> u64 {
+pub(super) fn order_key(value: f64) -> u64 {
     let bits = value.to_bits();
     if bits >> 63 == 1 {
         !bits

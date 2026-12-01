@@ -110,25 +110,17 @@ impl WarmCore {
         self.provenance.as_ref().map_or(0, |mgr| mgr.record_count())
     }
 
+    /// Always an error: it signed the hash of a store file the current layout no longer has, so
+    /// the manifest attested to empty content. Pass the bytes to attest to
+    /// [`Self::create_store_manifest`].
     #[cfg(feature = "provenance")]
+    #[deprecated(note = "use create_store_manifest with the bytes to attest to")]
     pub fn create_self_manifest(
         &self,
-        title: Option<&str>,
+        _title: Option<&str>,
     ) -> Result<super::super::provenance::types::StoreManifest> {
-        let mgr = self.provenance_manager()?;
-        let store_data =
-            std::fs::read(self.storage_path.join("vectors_data.bin")).unwrap_or_default();
-        let store_id = self
-            .storage_path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("default");
-        mgr.create_store_manifest(
-            store_id,
-            &store_data,
-            self.vector_count() as usize,
-            self.dimensions as u32,
-            title,
+        anyhow::bail!(
+            "create_self_manifest is retired: pass the bytes to attest to create_store_manifest"
         )
     }
 

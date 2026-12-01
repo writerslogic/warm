@@ -5,6 +5,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
+## [0.7.8] - 2026-12-01
+
+### Added
+- Store-level BM25 constants for the derived lexical tables (#593)
+
+### Documentation
+- Label LoCoMo categories by dataset id with both naming conventions (#596)
+
+### Fixed
+- Keep sparse and dense vector logs intact on failed appends and compactions, and classify binding errors by type (#611)
+- Keep triplet direction and identity with exact tuple queries (#610)
+- Update curve25519-dalek to 5.1.0 for RUSTSEC-2026-0620 (#595)
+
+### Bench
+- Measure Scrivener passage search edit-to-correct and reopen time with footprint (#601)
+- Gold-evidence reader control for the LongMemEval-S 0.7.7 held-out misses (#598)
+- Report LongMemEval-V2 small accuracy with memory.query latency and LAFS gain (#600)
+- Score label-blind LongMemEval-S context selection rules on the dev split (#599)
+- Trace where LongMemEval-S held-out evidence is lost in the 0.7.7 frozen run (#597)
+- WARM 0.7.7 LongMemEval-S 500 and LoCoMo pin-refresh results (#594)
+- Refresh the standard text rows on Ice Lake 16g and Neoverse N1 at WARM 0.7.7 (#592)
 ## [0.7.7] - 2026-11-29
 
 ### Fixed

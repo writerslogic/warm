@@ -23,7 +23,7 @@ pub(crate) mod decompose;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod diffusion;
 pub mod documents;
-pub(crate) mod durable_file;
+pub mod durable_file;
 #[cfg(feature = "local-embed")]
 pub mod embed;
 pub mod encoding;

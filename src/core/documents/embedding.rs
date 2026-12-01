@@ -107,11 +107,22 @@ impl ScreenBound {
     }
 
     /// The bound for a row with the screened squared norm `norm_sq`; infinite when it is not finite.
-    pub(crate) fn of(&self, norm_sq: f32) -> f64 {
+    fn of(&self, norm_sq: f32) -> f64 {
         if norm_sq.is_finite() {
             self.scale * f64::from(norm_sq).sqrt()
         } else {
             f64::INFINITY
+        }
+    }
+
+    /// The interval, within [-1, 1], holding the exact cosine of a row screened as `(dot, norm_sq)`;
+    /// unbounded when either value is not finite.
+    pub(crate) fn span(&self, (dot, norm_sq): (f32, f32)) -> (f64, f64) {
+        let (dot, slack) = (f64::from(dot), self.of(norm_sq));
+        if dot.is_finite() && slack.is_finite() {
+            ((dot - slack).max(-1.0), (dot + slack).min(1.0))
+        } else {
+            (f64::NEG_INFINITY, f64::INFINITY)
         }
     }
 }

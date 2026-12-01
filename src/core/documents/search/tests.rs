@@ -1824,9 +1824,9 @@ fn stored_derived_tables_equal_the_computed_ones_and_queries_leave_them_alone() 
             open(super::super::image::encode),
             open(super::super::image::encode_v4_plain),
         );
-        assert!(plain.stored_derived().is_none());
+        assert!(plain.derived_bytes().is_none());
         assert_eq!(
-            stored.stored_derived().unwrap(),
+            stored.derived_bytes().unwrap(),
             plain.derived_section().as_slice()
         );
         let stored = stored.with_derived_tables_using(true).unwrap();
@@ -1931,7 +1931,7 @@ fn stored_small_tables_rank_to_the_bit_unpruned() {
             .is_none());
         assert!(off.stored_norms(Bm25::DEFAULT, average).is_none());
         assert_eq!(
-            stored.stored_derived().unwrap(),
+            stored.derived_bytes().unwrap(),
             image(bytes(super::super::image::encode_v4_plain))
                 .derived_section()
                 .as_slice(),
@@ -2130,7 +2130,7 @@ fn flipped_derived_bytes_never_panic_and_structural_flips_are_rejected() {
             .unwrap()
             .unwrap();
         let probe = ServingImage::new(super::super::Backing::Owned(bytes.clone())).unwrap();
-        let len = probe.stored_derived().unwrap().len();
+        let len = probe.derived_bytes().unwrap().len();
         let slots = probe.slot_total();
         let norms_end = 120 + 8 * 8192;
         let mut positions: Vec<usize> = (0..160).collect();

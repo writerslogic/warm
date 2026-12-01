@@ -313,8 +313,15 @@ impl DenseVectors {
                 .log
                 .as_mut()
                 .ok_or_else(|| anyhow::anyhow!("the dense index is open read-only"))?;
-            log.write_all(&encode_names(&fresh))?;
-            log.sync_data()?;
+            // The log is positional (an id's slot is its position), so a failed append must not
+            // leave names behind for a retry to append again after.
+            let len = log.metadata()?.len();
+            crate::core::durable_file::append_synced(
+                log,
+                &self.names_path,
+                len,
+                &encode_names(&fresh),
+            )?;
             for id in fresh {
                 inner.slots.insert(id.clone(), inner.names.len() as u32);
                 inner.names.push(id);

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::vindex::sync_dir;
+use writerslogic_warm::core::durable_file::sync_directory;
 
 const INTENT: &str = ".restore-intent.json";
 
@@ -143,25 +143,25 @@ impl Restore {
         file.write_all(&serde_json::to_vec(&self.intent)?)?;
         file.as_file().sync_all()?;
         file.persist(self.snapshots.join(INTENT))?;
-        sync_dir(&self.snapshots)?;
+        sync_directory(&self.snapshots)?;
         Ok(())
     }
 
     pub fn publish(&self) -> Result<()> {
         std::fs::rename(&self.live, self.backup()).context("cannot set current store aside")?;
-        sync_dir(&self.snapshots)?;
-        sync_dir(self.live.parent().context("live parent")?)?;
+        sync_directory(&self.snapshots)?;
+        sync_directory(self.live.parent().context("live parent")?)?;
         crash_point("old-moved");
         std::fs::rename(self.staged(), &self.live).context("cannot publish restored store")?;
-        sync_dir(self.live.parent().context("live parent")?)?;
-        sync_dir(&self.staging)?;
+        sync_directory(self.live.parent().context("live parent")?)?;
+        sync_directory(&self.staging)?;
         crash_point("new-moved");
         Ok(())
     }
 
     pub fn finish(&self) -> Result<()> {
         std::fs::remove_file(self.snapshots.join(INTENT))?;
-        sync_dir(&self.snapshots)?;
+        sync_directory(&self.snapshots)?;
         crash_point("committed");
         Ok(())
     }
@@ -173,8 +173,8 @@ impl Restore {
                 std::fs::remove_dir_all(&self.live)?;
             }
             std::fs::rename(self.backup(), &self.live)?;
-            sync_dir(self.live.parent().context("live parent")?)?;
-            sync_dir(&self.snapshots)?;
+            sync_directory(self.live.parent().context("live parent")?)?;
+            sync_directory(&self.snapshots)?;
         }
         ensure!(
             directory(&self.live)?,
@@ -182,7 +182,7 @@ impl Restore {
         );
         if directory(&self.staged())? {
             std::fs::remove_dir_all(self.staged())?;
-            sync_dir(&self.staging)?;
+            sync_directory(&self.staging)?;
         }
         self.finish()
     }

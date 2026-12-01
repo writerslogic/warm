@@ -299,12 +299,7 @@ struct Shape {
 /// A score as a key whose unsigned order is the reverse of `f64::total_cmp`, so a greater key is a
 /// worse hit.
 fn worse_key(score: f64) -> u64 {
-    let bits = score.to_bits();
-    !(if bits >> 63 == 1 {
-        !bits
-    } else {
-        bits | 1 << 63
-    })
+    !crate::core::documents::screen::order_key(score)
 }
 
 /// The score `worse_key` was made from.
