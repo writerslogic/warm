@@ -40,15 +40,26 @@ create_exception!(
     "Another process holds the store for writing; the message names it."
 );
 
-/// The error class of `e`, matched on the typed engine errors' messages.
-fn err(e: impl std::fmt::Display) -> PyErr {
+/// The exception for an engine error: the typed errors keep their class, either as an
+/// exception or as the `[code]` prefix the other bindings and the server use.
+fn err(e: impl Into<anyhow::Error>) -> PyErr {
+    let e = e.into();
     let text = format!("{e:#}");
-    if text.contains(&crate::ReadOnlyError.to_string()) {
+    if e.is::<crate::ReadOnlyError>() {
         ReadOnlyError::new_err(text)
-    } else if text.contains("is already open by another engine") {
+    } else if e.is::<crate::StoreLockedError>() {
         StoreLockedError::new_err(text)
+    } else if e.is::<crate::CommittedMutationError>() {
+        PyValueError::new_err(format!("[mutation_committed] {text}"))
+    } else if e.is::<crate::IndeterminateMutationError>() {
+        PyValueError::new_err(format!("[mutation_uncertain] {text}"))
+    } else if e.is::<crate::core::query_limits::QueryLimitExceeded>() {
+        PyValueError::new_err(format!(
+            "[{}] {text}",
+            crate::core::query_limits::QueryLimitExceeded::CODE
+        ))
     } else {
-        super::context_err(text)
+        PyValueError::new_err(text)
     }
 }
 use crate::core::config::WarmConfig;
@@ -180,7 +191,7 @@ impl PyWarm {
         master_key_path: Option<String>,
     ) -> PyResult<Self> {
         if embedder.is_some() && embedding_dimensions.is_some() {
-            return Err(err(
+            return Err(super::value_err(
                 "pass either embedder or embedding_dimensions, not both: an embedder fixes the embedding space",
             ));
         }
@@ -197,7 +208,7 @@ impl PyWarm {
                 text_embedder = Some(embedder);
             }
             #[cfg(not(feature = "local-embed"))]
-            return Err(err(format!(
+            return Err(super::value_err(format!(
                 "this build has no local embedder (feature local-embed); got {embedder}"
             )));
         } else if let Some(dimensions) = embedding_dimensions {
@@ -328,7 +339,9 @@ impl PyWarm {
     /// since (a compaction is read once, afresh). Returns False when nothing was committed.
     fn refresh(&self, py: Python<'_>) -> PyResult<bool> {
         if !self.reopen.read_only {
-            return Err(err("refresh applies to a store opened read-only"));
+            return Err(super::value_err(
+                "refresh applies to a store opened read-only",
+            ));
         }
         let current = self.core()?;
         let reopen = &self.reopen;
@@ -393,7 +406,7 @@ impl PyWarm {
                         core: shared,
                         memory,
                     });
-                Err(err(
+                Err(super::value_err(
                     "close timed out: operations are still running; the store stays open",
                 ))
             }
@@ -495,7 +508,7 @@ impl PyWarm {
     ) -> PyResult<Vec<u32>> {
         let documents: Vec<DocumentInput> = typed(py, documents)?;
         if documents.len() != sparse.len() {
-            return Err(err(format!(
+            return Err(super::value_err(format!(
                 "{} documents but {} sparse entries",
                 documents.len(),
                 sparse.len()
@@ -535,7 +548,9 @@ impl PyWarm {
         let mode: RankingMode = ranking.parse().map_err(err)?;
         let (ids, weights) = sparse_query.unwrap_or_default();
         if mode != RankingMode::Lexical && ids.is_empty() {
-            return Err(err("sparse_query is required for sparse and fused ranking"));
+            return Err(super::value_err(
+                "sparse_query is required for sparse and fused ranking",
+            ));
         }
         let ranking = SparseSearch {
             mode,

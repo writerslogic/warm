@@ -655,12 +655,19 @@ pub(crate) struct SlotOrder {
 
 /// One term of the merged dictionaries: the checkpoint's list, the live store's, or both.
 struct MergedTerm<'a> {
-    term: Vec<u8>,
     base: Option<BaseTerm<'a>>,
     live: Option<&'a crate::core::documents::postings::PostingList>,
+    /// The live dictionary's spelling of the term; empty when `live` is `None`.
+    live_term: &'a [u8],
 }
 
 impl MergedTerm<'_> {
+    fn term(&self) -> &[u8] {
+        self.base
+            .as_ref()
+            .map_or(self.live_term, |b| b.term.as_slice())
+    }
+
     fn count(&self) -> usize {
         self.base.as_ref().map_or(0, |b| b.count as usize) + self.live.map_or(0, |l| l.len())
     }
@@ -702,15 +709,12 @@ fn for_each_merged_term<'a>(
         let from_live = (order != std::cmp::Ordering::Less)
             .then(|| live.next())
             .flatten();
-        let term = match (&from_base, from_live) {
-            (Some(b), _) => b.term.clone(),
-            (None, Some(i)) => bytes[offsets[i] as usize..offsets[i + 1] as usize].to_vec(),
-            (None, None) => unreachable!("a term from either side"),
-        };
         f(MergedTerm {
-            term,
             base: from_base,
             live: from_live.map(|i| lists[i]),
+            live_term: from_live.map_or(&[][..], |i| {
+                &bytes[offsets[i] as usize..offsets[i + 1] as usize]
+            }),
         })?;
         if order != std::cmp::Ordering::Greater {
             pending = match checkpoint.as_mut() {
@@ -1024,7 +1028,7 @@ fn merge_form_ordered(
         streams.postings.write(&scratch)?;
         streams.skips.write(&skip_scratch)?;
         streams.positions.write(&placed.out)?;
-        if out.push(&term.term, count, at, &streams.lens())?.is_none() {
+        if out.push(term.term(), count, at, &streams.lens())?.is_none() {
             fits = false;
         }
         if read >= RELEASE_EVERY {

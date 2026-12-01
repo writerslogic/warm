@@ -187,14 +187,7 @@ impl ExactScan {
             refs.clear();
             refs.extend(block);
             Embedding::screen(&refs, &query32, &mut screened);
-            spans.extend(screened.iter().map(|&(dot, norm)| {
-                let (dot, slack) = (f64::from(dot), bound.of(norm));
-                if dot.is_finite() && slack.is_finite() {
-                    ((dot - slack).max(-1.0), (dot + slack).min(1.0))
-                } else {
-                    (f64::NEG_INFINITY, f64::INFINITY)
-                }
-            }));
+            spans.extend(screened.iter().map(|&row| bound.span(row)));
         }
         let included: Vec<bool> = (0..spans.len()).map(include).collect();
         let mut lower: Vec<f64> = spans

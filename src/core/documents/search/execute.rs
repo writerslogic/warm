@@ -269,17 +269,7 @@ pub(super) fn semantic_scores(
             let mut screened = Vec::new();
             Embedding::screen(&embeddings, &query32, &mut screened);
             let bound = ScreenBound::new(query);
-            let spans: Vec<(f64, f64)> = screened
-                .iter()
-                .map(|&(dot, norm)| {
-                    let (dot, slack) = (f64::from(dot), bound.of(norm));
-                    if dot.is_finite() && slack.is_finite() {
-                        ((dot - slack).max(-1.0), (dot + slack).min(1.0))
-                    } else {
-                        (f64::NEG_INFINITY, f64::INFINITY)
-                    }
-                })
-                .collect();
+            let spans: Vec<(f64, f64)> = screened.iter().map(|&row| bound.span(row)).collect();
             // The list holds at least `limit` chunks scoring at least their lower bound, so a chunk whose upper
             // bound is below that bound's `limit`-th largest value, or below the floor, cannot be in it. Chunks
             // with a cached score count with their exact value.
@@ -325,9 +315,13 @@ pub(super) fn execute_chunks(captured: &CapturedQuery, chunks: &[CapturedChunk])
         return Vec::new();
     }
     let prepared = &captured.prepared;
-    let lexical_scores: Vec<f64> = match &captured.lexical_scores {
-        Some(lexical) => lexical.clone(),
-        None => score_chunks(captured, chunks),
+    let computed;
+    let lexical_scores: &[f64] = match &captured.lexical_scores {
+        Some(lexical) => lexical,
+        None => {
+            computed = score_chunks(captured, chunks);
+            &computed
+        }
     };
     let order = |a: usize, b: usize| chunks[a].order().cmp(&chunks[b].order());
     // Scores travel with their indices so the selection compares without indirection.
@@ -354,18 +348,12 @@ pub(super) fn execute_chunks(captured: &CapturedQuery, chunks: &[CapturedChunk])
             survivors: captured.screened.is_some(),
         },
     );
-    let scores: Vec<(f64, Option<f64>)> = lexical_scores
-        .iter()
-        .zip(&semantic_scores)
-        .map(|(&lexical, &semantic)| (lexical, semantic))
-        .collect();
     let mut semantic: Vec<(f64, usize)> = if prepared.semantic_weight > 0.0 {
-        scores
+        semantic_scores
             .iter()
             .enumerate()
             .filter_map(|(i, score)| {
                 score
-                    .1
                     .filter(|&value| value >= prepared.minimum)
                     .map(|value| (value, i))
             })
@@ -418,7 +406,7 @@ pub(super) fn execute_chunks(captured: &CapturedQuery, chunks: &[CapturedChunk])
     ranked
         .into_iter()
         .map(|(i, score)| {
-            let (mut lexical_score, semantic_score) = scores[i];
+            let (mut lexical_score, semantic_score) = (lexical_scores[i], semantic_scores[i]);
             if lexical_score.is_nan() {
                 if let Some(screened) = &captured.screened {
                     lexical_score = screened.score(prepared, &chunks[i]);

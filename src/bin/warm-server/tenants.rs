@@ -29,7 +29,8 @@ use crate::config::{Config, MAX_TENANT_BYTES};
 use crate::error::ApiError;
 use crate::limits::{Idempotency, RateLimiter, WorkLimit};
 use crate::metrics::{Metrics, Saturation, TenantGauge};
-use crate::vindex::{sync_dir, VectorIndex};
+use crate::vindex::VectorIndex;
+use writerslogic_warm::core::durable_file::sync_directory;
 
 /// The memory API configuration applied to every tenant; absent means the conservative defaults.
 pub fn load_memory_config(path: Option<&Path>) -> Result<MemoryConfig> {
@@ -817,10 +818,10 @@ impl AppState {
             let partial = root.join(format!(".partial-{id}"));
             let bytes = copy_store(&tenant.dir, &partial)?;
             std::fs::rename(&partial, &target)?;
-            if let Err(error) = sync_dir(&root) {
+            if let Err(error) = sync_directory(&root) {
                 // Not reported as created, so not left behind as one either.
                 let _ = std::fs::remove_dir_all(&target);
-                return Err(error.into());
+                return Err(error);
             }
             Ok(bytes)
         })();
@@ -986,7 +987,7 @@ fn create_dir_durably(dir: &Path) -> Result<()> {
         if created.as_os_str().is_empty() {
             break;
         }
-        sync_dir(created)?;
+        sync_directory(created)?;
         if Some(created) == existing.as_deref() {
             break;
         }
@@ -1016,9 +1017,15 @@ pub fn copy_store(src: &Path, dst: &Path) -> Result<u64> {
         } else if kind.is_file() {
             bytes += std::fs::copy(&from, &to)?;
             sync_staged_file(&to)?;
+        } else {
+            // A symlink or special file would be left out, and the copy would not be the store.
+            anyhow::bail!(
+                "{} is not a regular file or directory; a store copy holds only those",
+                from.display()
+            );
         }
     }
-    sync_dir(dst)?;
+    sync_directory(dst)?;
     Ok(bytes)
 }
 

@@ -213,7 +213,7 @@ impl Drop for Upload {
 
 /// Make every file and directory under `dir` durable, so the store renamed into place after a
 /// crash holds the unpacked bytes rather than whatever reached the disk.
-fn sync_tree(dir: &Path) -> std::io::Result<()> {
+fn sync_tree(dir: &Path) -> anyhow::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let kind = entry.file_type()?;
@@ -223,7 +223,7 @@ fn sync_tree(dir: &Path) -> std::io::Result<()> {
             crate::tenants::sync_staged_file(&entry.path())?;
         }
     }
-    crate::vindex::sync_dir(dir)
+    writerslogic_warm::core::durable_file::sync_directory(dir)
 }
 
 fn restore_stage(tenant: &str, stage: &str) {
@@ -548,11 +548,15 @@ pub async fn list_tenants(State(state): State<Arc<AppState>>, req: Request) -> A
     principal.require_global()?;
     let root = state.cfg.data_dir.join("tenants");
     let mut tenants = Vec::new();
-    if let Ok(entries) = std::fs::read_dir(&root) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            tenants.extend(tenant_from_hex(&name));
+    match std::fs::read_dir(&root) {
+        Ok(entries) => {
+            for entry in entries {
+                let name = entry.map_err(ApiError::internal)?.file_name();
+                tenants.extend(tenant_from_hex(&name.to_string_lossy()));
+            }
         }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(ApiError::internal(e)),
     }
     tenants.sort();
     Ok(json_response(

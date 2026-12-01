@@ -145,7 +145,10 @@ runs beside the writer without copying the store, sees only what the writer comm
 moves to newer commits on `refresh()` (False when nothing changed; it reads only the new
 commits). Mutations on a reader raise
 `ReadOnlyError`; `close()` (or `with Warm(...) as store:`) flushes, releases the lock and is
-safe to repeat; later calls raise `StoreClosedError`.
+safe to repeat; later calls raise `StoreClosedError`. A write whose data is durable but whose
+follow-up failed raises a `ValueError` starting `[mutation_committed]` (`[mutation_uncertain]`
+when the outcome is unknown); reopen or reconcile instead of retrying it. A query over its limits
+starts `[resource_limit]`.
 
 ```python
 with hm.Warm(1024, "./store") as writer:

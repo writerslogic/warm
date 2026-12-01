@@ -35,6 +35,7 @@ use anyhow::{ensure, Context, Result};
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use writerslogic_warm::core::documents::MAX_EF;
+use writerslogic_warm::core::durable_file::sync_directory;
 use writerslogic_warm::core::qgraph::{
     Allow, BuildParams, BuildProfile, Graph, Residency, VGraph, VSearchParams, DEFAULT_DEGREE,
 };
@@ -150,14 +151,6 @@ fn fsync_plain(file: &File) -> std::io::Result<()> {
     }
     #[cfg(not(unix))]
     file.sync_data()
-}
-
-pub fn sync_dir(dir: &Path) -> std::io::Result<()> {
-    #[cfg(unix)]
-    File::open(dir)?.sync_all()?;
-    #[cfg(not(unix))]
-    let _ = dir;
-    Ok(())
 }
 
 /// Writes `bytes` to `path` through a temporary file next to it, synced before the rename.
@@ -551,7 +544,7 @@ impl VectorIndex {
         let result = (|| -> Result<()> {
             let file = File::create(self.dir.join("dirty"))?;
             fsync_plain(&file)?;
-            sync_dir(&self.dir)?;
+            sync_directory(&self.dir)?;
             Ok(())
         })();
         if result.is_err() {
@@ -562,7 +555,7 @@ impl VectorIndex {
 
     fn clear_dirty(&self) -> Result<()> {
         match std::fs::remove_file(self.dir.join("dirty")) {
-            Ok(()) => sync_dir(&self.dir)?,
+            Ok(()) => sync_directory(&self.dir)?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(e.into()),
         }
@@ -920,7 +913,7 @@ impl VectorIndex {
         } else {
             Some(build_graph(matrix, self.dim, n, &graph_path)?)
         };
-        sync_dir(&self.dir)?;
+        sync_directory(&self.dir)?;
         let manifest = Manifest {
             epoch,
             log_epoch,
@@ -931,7 +924,7 @@ impl VectorIndex {
             flat,
         };
         write_atomic(&self.dir.join("CURRENT"), &serde_json::to_vec(&manifest)?)?;
-        sync_dir(&self.dir)?;
+        sync_directory(&self.dir)?;
         let rows_file = File::open(&rows_path)?;
         // SAFETY: the file is replaced only by renaming a new one over it, never modified or
         // truncated in place, so the mapping's bytes are stable while it is open.
@@ -960,7 +953,7 @@ impl VectorIndex {
             rotated.extend_from_slice(&tail);
             let path = self.dir.join("rows.log");
             write_atomic(&path, &rotated)?;
-            sync_dir(&self.dir)?;
+            sync_directory(&self.dir)?;
             log.file = OpenOptions::new().read(true).write(true).open(&path)?;
             log.len = rotated.len() as u64;
             log.epoch = epoch;
@@ -1034,7 +1027,7 @@ fn open_log(dir: &Path, dim: usize, epoch: u64) -> Result<(Log, Vec<u8>)> {
         let header = log_header(dim, epoch);
         file.write_all(&header)?;
         fsync_plain(&file)?;
-        sync_dir(dir)?;
+        sync_directory(dir)?;
         return Ok((
             Log {
                 file,

@@ -738,7 +738,7 @@ impl ServingImage {
         Ok(self)
     }
 
-    pub(super) fn derived_bytes(&self) -> Option<&[u8]> {
+    pub(in crate::core::documents) fn derived_bytes(&self) -> Option<&[u8]> {
         self.derived.then(|| self.section(Section::Derived))
     }
 }

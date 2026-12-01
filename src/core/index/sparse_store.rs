@@ -277,6 +277,10 @@ struct Inner {
     /// later read can tell that the file still continues the one it parsed.
     last_frame: Option<(u64, u32)>,
     built: Option<Built>,
+    /// A compaction renamed the file into place but could not sync the directory: until a sync
+    /// succeeds, the name may still resolve to the replaced file after a crash, so no append is
+    /// acknowledged.
+    rename_unsynced: bool,
 }
 
 pub struct SparseStore {
@@ -534,6 +538,7 @@ impl SparseStore {
             },
             last_frame,
             built: None,
+            rename_unsynced: false,
         }))
     }
 
@@ -625,15 +630,14 @@ impl SparseStore {
             }
         }
         if !buf.is_empty() {
-            inner.file.write_all(&buf)?;
-            inner.file.sync_data()?;
-            inner.file_len += buf.len() as u64;
+            inner.append(&self.path, &buf)?;
         }
         for id in order {
             let row = staged.remove(&id).expect("staged");
             inner.apply(id, row);
         }
-        inner.compact_if_needed(&self.path)
+        inner.compact_if_needed(&self.path);
+        Ok(())
     }
 
     /// Checks a document vector against the store limits without storing it.
@@ -671,13 +675,11 @@ impl SparseStore {
             return Ok(0);
         }
         let buf: Vec<u8> = present.iter().flat_map(|id| encode_delete(id)).collect();
-        inner.file.write_all(&buf)?;
-        inner.file.sync_data()?;
-        inner.file_len += buf.len() as u64;
+        inner.append(&self.path, &buf)?;
         for id in &present {
             inner.apply((*id).clone(), None);
         }
-        inner.compact_if_needed(&self.path)?;
+        inner.compact_if_needed(&self.path);
         Ok(present.len())
     }
 
@@ -703,6 +705,7 @@ impl SparseStore {
             file_len: HEADER_LEN as u64,
             last_frame: None,
             built: None,
+            rename_unsynced: false,
         })
     }
 
@@ -789,33 +792,80 @@ impl Inner {
         }
     }
 
-    fn compact_if_needed(&mut self, path: &Path) -> Result<()> {
-        if self.file_len <= 2 * self.live_bytes + COMPACT_FLOOR {
-            return Ok(());
+    fn append(&mut self, path: &Path, buf: &[u8]) -> Result<()> {
+        if self.rename_unsynced {
+            crate::core::durable_file::sync_directory(
+                path.parent().unwrap_or_else(|| Path::new(".")),
+            )?;
+            self.rename_unsynced = false;
         }
-        let tmp = path.with_extension("wsp.tmp");
+        crate::core::durable_file::append_synced(&mut self.file, path, self.file_len, buf)?;
+        self.file_len += buf.len() as u64;
+        Ok(())
+    }
+
+    /// Rewrites the file with only the live rows once dead records outweigh them. The write it
+    /// follows is already durable, so a failure is logged and the next write retries.
+    fn compact_if_needed(&mut self, path: &Path) {
+        if self.file_len <= 2 * self.live_bytes + COMPACT_FLOOR {
+            return;
+        }
+        if let Err(error) = self.compact(path) {
+            tracing::warn!(path = %path.display(), "sparse vector compaction failed: {error:#}");
+        }
+    }
+
+    fn compact(&mut self, path: &Path) -> Result<()> {
         let mut out = Vec::with_capacity(self.live_bytes as usize + HEADER_LEN);
         out.extend_from_slice(&header());
-        let mut rows = Vec::with_capacity(self.slots.len());
-        let mut slots = HashMap::with_capacity(self.slots.len());
-        for (id, row) in self.rows.drain(..).flatten() {
-            out.extend_from_slice(&encode_put(&id, &row));
-            slots.insert(id.clone(), rows.len() as u32);
-            rows.push(Some((id, row)));
+        for (id, row) in self.rows.iter().flatten() {
+            out.extend_from_slice(&encode_put(id, row));
         }
-        let mut file = File::create(&tmp)?;
-        file.write_all(&out)?;
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(&tmp, path)?;
-        if let Some(dir) = path.parent() {
-            crate::core::durable_file::sync_directory(dir)?;
-        }
-        self.rows = rows;
-        self.slots = slots;
-        self.file = OpenOptions::new().append(true).read(true).open(path)?;
+        let parent = path.parent().unwrap_or_else(|| Path::new("."));
+        let tmp = path.with_extension("wsp.tmp");
+        // The handle that writes the new file is kept as the append handle: once the rename
+        // lands it already names the new file, so no later failure can leave appends going to
+        // the replaced one. A std handle shares delete access, which the rename needs on Windows.
+        let written = (|| -> Result<File> {
+            // Left by a compaction that died before its rename.
+            match std::fs::remove_file(&tmp) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
+            let mut file = OpenOptions::new()
+                .create_new(true)
+                .read(true)
+                .append(true)
+                .open(&tmp)?;
+            file.write_all(&out)?;
+            file.sync_all()?;
+            crate::core::durable_file::sync_mapped_file(&file)?;
+            std::fs::rename(&tmp, path)?;
+            Ok(file)
+        })();
+        let file = match written {
+            Ok(file) => file,
+            Err(error) => {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(error);
+            }
+        };
+        self.file = file;
         self.file_len = out.len() as u64;
+        let rows: Vec<_> = std::mem::take(&mut self.rows)
+            .into_iter()
+            .flatten()
+            .collect();
+        self.slots = rows
+            .iter()
+            .enumerate()
+            .map(|(slot, (id, _))| (id.clone(), slot as u32))
+            .collect();
+        self.rows = rows.into_iter().map(Some).collect();
         self.built = None;
+        self.rename_unsynced = true;
+        crate::core::durable_file::sync_directory(parent)?;
+        self.rename_unsynced = false;
         Ok(())
     }
 
@@ -1192,6 +1242,43 @@ mod tests {
         assert!(store.put("d", &v(1)).is_err());
         store.put("a", &v(2)).unwrap();
         assert_eq!(store.len(), 3);
+    }
+
+    /// A compaction that cannot write leaves the rows served and the writes it follows acknowledged.
+    #[cfg(unix)]
+    #[test]
+    fn failed_compaction_keeps_rows_and_writes() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let store = SparseStore::open(dir.path()).unwrap();
+        let mut rng = Rng(11);
+        let mut model = BTreeMap::new();
+        let v = rng.vector(200, 150);
+        store.put("d0", &v).unwrap();
+        model.insert("d0".to_string(), v);
+        let set_mode = |mode| {
+            std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(mode)).unwrap()
+        };
+        set_mode(0o555);
+        if tempfile::tempfile_in(dir.path()).is_ok() {
+            set_mode(0o755);
+            return; // Privileged: directory permissions do not stop the compaction.
+        }
+        for i in 0..4000 {
+            let id = format!("d{}", i % 5);
+            let v = rng.vector(200, 150);
+            store.put(&id, &v).unwrap();
+            model.insert(id, v);
+        }
+        set_mode(0o755);
+        let q = rng.vector(200, 10);
+        let expected = brute_ids(&model, &q, 5);
+        assert_eq!(ids(&store, &q, 5), expected);
+        drop(store);
+        assert_eq!(
+            ids(&SparseStore::open(dir.path()).unwrap(), &q, 5),
+            expected
+        );
     }
 
     #[test]

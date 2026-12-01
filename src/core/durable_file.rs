@@ -170,7 +170,8 @@ pub(crate) fn copy_file_synced(source: &Path, destination: &Path) -> Result<u64>
     Ok(bytes)
 }
 
-pub(crate) fn sync_directory(path: &Path) -> Result<()> {
+/// Makes the entries of directory `path` (a rename or create inside it) durable.
+pub fn sync_directory(path: &Path) -> Result<()> {
     crate::core::failpoint::hit("dir-sync")?;
     #[cfg(unix)]
     std::fs::File::open(path)?.sync_all()?;
@@ -374,6 +375,26 @@ fn sidecar(path: &Path) -> Option<PathBuf> {
     CHECKSUMMED_MANIFESTS
         .contains(&name)
         .then(|| path.with_file_name(format!("{name}.crc32")))
+}
+
+/// Appends `bytes` through `file`, an append handle on `path` whose length is `len`, and syncs
+/// them. A failed write or sync cuts the file back to `len`, so the next append starts at a
+/// record boundary rather than after a torn record that open-time recovery would truncate at,
+/// dropping every later one. The cut goes through a plain write handle: an append-only handle
+/// cannot set the length on Windows.
+pub(crate) fn append_synced(file: &mut File, path: &Path, len: u64, bytes: &[u8]) -> Result<()> {
+    let Err(error) = file.write_all(bytes).and_then(|()| file.sync_data()) else {
+        return Ok(());
+    };
+    let cut = std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .and_then(|file| file.set_len(len).and_then(|()| file.sync_all()));
+    Err(match cut {
+        Ok(()) => error.into(),
+        Err(cut) => anyhow::Error::from(error)
+            .context(format!("the partial append could not be cut off: {cut}")),
+    })
 }
 
 pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {

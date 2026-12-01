@@ -496,7 +496,8 @@ fn append_entry(path: &Path, entry: KeyEntry) -> Result<()> {
         .persist(path)
         .with_context(|| format!("cannot write {}", path.display()))?;
     // The rename is durable only once the directory holding the new entry is synced.
-    crate::vindex::sync_dir(dir).with_context(|| format!("cannot sync {}", dir.display()))?;
+    writerslogic_warm::core::durable_file::sync_directory(dir)
+        .with_context(|| format!("cannot sync {}", dir.display()))?;
     Ok(())
 }
 
