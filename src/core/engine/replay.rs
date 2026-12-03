@@ -3,6 +3,8 @@
 
 use super::*;
 
+const OPEN_REPLAY_BYTES: usize = 8 << 20;
+
 impl WarmCore {
     /// Bundle vectors respecting the PrivacyConfig.
     /// When dp_enabled, uses Laplace noise with the configured epsilon.
@@ -33,7 +35,7 @@ impl WarmCore {
 
     pub(super) fn load_from_log(&self) -> Result<()> {
         let shards = self.shards.write();
-        self.replay_from(0, &shards)?;
+        self.replay_committed(0, &shards, true)?;
         self.rebuild_meaning_indices();
         Ok(())
     }
@@ -50,22 +52,69 @@ impl WarmCore {
     /// Applies every committed frame from journal offset `from` to the end of the journal, in
     /// order, and returns the offset after the last one.
     pub(super) fn replay_from(&self, from: usize, shards: &ShardSet) -> Result<usize> {
+        self.replay_committed(from, shards, false)
+    }
+
+    fn replay_committed(&self, from: usize, shards: &ShardSet, opening: bool) -> Result<usize> {
+        let mut pending = Vec::new();
+        let mut pending_bytes = 0;
+        let mut pending_start = from;
+        let flush = |pending: &mut Vec<Mutation>, bytes: &mut usize, start: usize| -> Result<()> {
+            if !pending.is_empty() {
+                self.replay_mutations(pending, shards).with_context(|| {
+                    format!("cannot replay document frames starting at {start}")
+                })?;
+                pending.clear();
+                *bytes = 0;
+            }
+            Ok(())
+        };
         let mut offset = from;
         while offset < self.arena.stats().used_bytes {
             let (data, _) = self
                 .arena
                 .read_frame(offset)
                 .with_context(|| format!("cannot replay arena frame at {offset}"))?;
+            let frame_bytes = data.len();
             // Only an encrypted store can fail here, and the first frame that does is almost
             // always a wrong passphrase rather than damage, so say so instead of hiding it.
             let payload = self.maybe_decrypt(data).with_context(|| {
                 format!("cannot decrypt arena frame at {offset}: wrong passphrase, or the store is corrupted")
             })?;
-            if let Some(json) = payload.strip_prefix(mutation::TRANSACTION_MAGIC) {
+            let binary = payload.strip_prefix(journal::BINARY_MAGIC);
+            // Compaction writes one document per frame. Opening can bulk-index consecutive
+            // singletons without changing the frame boundaries seen by a refreshing reader.
+            let singleton = binary.filter(|body| {
+                opening && frame_bytes <= OPEN_REPLAY_BYTES && body.first() == Some(&1)
+            });
+            if singleton.is_none()
+                || pending.len() == REPLAY_CHUNK
+                || pending_bytes + frame_bytes > OPEN_REPLAY_BYTES
+            {
+                flush(&mut pending, &mut pending_bytes, pending_start)?;
+            }
+            let frame_context = || format!("cannot replay arena frame at {offset}");
+            if let Some(body) = singleton {
+                let mutation = decode_singleton(body).with_context(frame_context)?;
+                if matches!(&mutation, Mutation::Document(_)) {
+                    self.validate_mutation(&mutation)
+                        .with_context(frame_context)?;
+                    if pending.is_empty() {
+                        pending_start = offset;
+                    }
+                    pending.push(mutation);
+                    pending_bytes += frame_bytes;
+                } else {
+                    flush(&mut pending, &mut pending_bytes, pending_start)?;
+                    self.validate_mutation(&mutation)
+                        .and_then(|()| self.replay_mutations(&[mutation], shards))
+                        .with_context(frame_context)?;
+                }
+            } else if let Some(json) = payload.strip_prefix(mutation::TRANSACTION_MAGIC) {
                 self.replay_frame(json, shards)?;
-            } else if let Some(body) = payload.strip_prefix(journal::BINARY_MAGIC) {
+            } else if let Some(body) = binary {
                 self.replay_binary_frame(body, shards)
-                    .with_context(|| format!("cannot replay arena frame at {offset}"))?;
+                    .with_context(frame_context)?;
             } else {
                 anyhow::bail!(match super::super::format::scan::classify_payload(&payload) {
                     super::super::format::scan::PayloadKind::OtherTransactionVersion(version)
@@ -77,11 +126,12 @@ impl WarmCore {
                 });
             }
             let next = self.arena.next_offset(offset)?;
-            // The frame is applied; its pages stay on disk for the next replay or compaction.
+            // Replay owns the decoded data, so later work can reload these pages from disk.
             self.arena
                 .release_pages(offset, next.saturating_sub(offset));
             offset = next;
         }
+        flush(&mut pending, &mut pending_bytes, pending_start)?;
         Ok(offset)
     }
 
@@ -182,5 +232,61 @@ impl WarmCore {
             journal::JournalFormat::Json => mutation::transaction_payload(mutations),
             journal::JournalFormat::Binary => journal::binary_payload(mutations),
         }
+    }
+}
+
+fn decode_singleton(body: &[u8]) -> Result<Mutation> {
+    let mut decoder = journal::BinaryDecoder::new(body)?;
+    let mutation = decoder
+        .next_mutation()?
+        .context("missing singleton mutation")?;
+    let _ = decoder.next_mutation()?;
+    Ok(mutation)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opens_compacted_document_frames_across_batch_boundaries() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = Some(directory.path().display().to_string());
+        let open = || WarmCore::new(256, path.clone(), None);
+        let document = |index: usize, version: &str| {
+            serde_json::from_value(serde_json::json!({
+                "id": format!("doc-{index:04}"), "version": version,
+                "text": format!("Harbor source {index} revision {version}.")
+            }))
+        };
+        let writer = open()?;
+        writer.memorize_documents(
+            (0..REPLAY_CHUNK + 2)
+                .map(|index| document(index, "original"))
+                .collect::<std::result::Result<Vec<_>, _>>()?,
+        )?;
+        writer.compact_without_reorder()?;
+        writer.memorize_document(document(REPLAY_CHUNK - 1, "intermediate")?)?;
+        writer.memorize_document(document(REPLAY_CHUNK - 1, "current")?)?;
+        writer.delete_document(&format!("doc-{:04}", REPLAY_CHUNK))?;
+        drop(writer);
+
+        let reopened = open()?;
+        assert_eq!(reopened.document_count(), REPLAY_CHUNK + 1);
+        for (index, version) in [
+            (REPLAY_CHUNK - 1, "current"),
+            (REPLAY_CHUNK + 1, "original"),
+        ] {
+            let chunk = reopened
+                .read_document_chunk(&format!("doc-{index:04}"), 0)?
+                .context("missing recovered chunk")?;
+            assert_eq!(chunk.document.version, version);
+            assert_eq!(
+                chunk.text.as_deref(),
+                Some(format!("Harbor source {index} revision {version}.").as_str())
+            );
+        }
+        assert!(!reopened.has_document(&format!("doc-{:04}", REPLAY_CHUNK)));
+        Ok(())
     }
 }

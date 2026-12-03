@@ -14,7 +14,8 @@ pub struct StoreOptions {
     #[uniffi(default = 4096)]
     pub dimensions: u32,
     /// Passphrase that encrypts the store (journal and chunk-text cache; Argon2id key derivation,
-    /// AES-256-GCM). `None` stores plaintext. Fixed when the store is created. Use a random
+    /// AES-256-GCM). `None` creates a plaintext store and can reopen an existing master-key
+    /// store. Protection is fixed when the store is created. Use a random
     /// secret from the platform keystore, not a short user-typed password.
     #[uniffi(default = None)]
     pub encryption_key: Option<String>,
@@ -49,6 +50,8 @@ impl StoreOptions {
             }
             config.security.encryption_enabled = true;
             config.security.encryption_passphrase = Some(key.clone());
+        } else {
+            config.security.plaintext = true;
         }
         if self.embedding_model.is_some()
             || self.embedding_revision.is_some()

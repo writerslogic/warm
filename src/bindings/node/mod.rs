@@ -35,6 +35,8 @@ fn napi_err(e: anyhow::Error) -> napi::Error {
         napi::Error::from_reason(format!("[read_only] {e}"))
     } else if e.is::<crate::StoreLockedError>() {
         napi::Error::from_reason(format!("[store_locked] {e}"))
+    } else if e.is::<crate::DocumentReadChanged>() {
+        napi::Error::from_reason(format!("[concurrent_mutation] {e}"))
     } else if let Some(history) = e.downcast_ref::<crate::HistoryError>() {
         napi::Error::from_reason(format!("[{}] {history}", history.code()))
     } else if let Some(history) = e.downcast_ref::<crate::HistoryRequestError>() {

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # One pipeline per `v*` tag: build and smoke-test every artefact (Python wheels and sdist,
-# the warm-memory npm package with all eight native bindings, the crate), write a CycloneDX SBOM per
+# the warm-memory npm package and eight native binding packages, the crate), write a CycloneDX SBOM per
 # artefact, attest SLSA build provenance and the SBOMs, then publish.
 #
 # Everything up to and including the attestations also runs on workflow_dispatch and on pull
@@ -314,7 +314,7 @@ jobs:
         with:
           name: npm-tarballs
           path: tarballs
-      - name: Publish the package
+      - name: Publish platform packages before the JavaScript package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -334,6 +334,9 @@ jobs:
               npm publish "$tarball" --provenance --access public
             fi
           }
+          for tarball in warm-memory-{darwin,linux,win32}-*.tgz; do
+            publish_tarball "$tarball"
+          done
           publish_tarball "$(ls warm-memory-[0-9]*.tgz)"
 
   verify-published:

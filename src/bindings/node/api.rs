@@ -428,7 +428,9 @@ impl WarmMemorySystem {
 
     /// Applies memorize and delete operations as one atomic unit: after a crash or in a
     /// read-only reader, all of the batch is visible or none of it. Operations apply in
-    /// order; if any is invalid nothing is applied. 1..=4096 operations.
+    /// order; if any is invalid nothing is applied. Accepts 1..=4096 operations and at most
+    /// 32 MiB of encoded transaction data. Document preparation allows up to 1,048,576
+    /// embedding values per round of distinct document IDs.
     #[napi]
     pub async fn write_batch(&self, ops: Vec<BatchOpJs>) -> Result<Vec<BatchResultJs>> {
         let core = self.core()?;
@@ -478,6 +480,7 @@ impl WarmMemorySystem {
     }
 
     /// Full-dimensional cosine results; optional graph prefixes only select candidates.
+    /// Auto queries use an exact scan until a graph is built, for example by `trainDocumentIndex`.
     /// Filters, stale projected snapshots and zero prefixes use full exact ranking.
     #[napi]
     pub async fn search_vectors(
@@ -542,6 +545,54 @@ impl WarmMemorySystem {
     pub async fn get_document_info(&self, id: String) -> Result<Option<ListedDocument>> {
         let core = self.core()?;
         run_async(move || Ok(core.get_document_info(&id)?.map(ListedDocument::from))).await
+    }
+
+    /// Rank live chunks with required, optional and excluded terms. Results contain no text.
+    #[napi(
+        ts_return_type = "Promise<{ hits: Array<{ documentId: string; chunkIndex: number; score: number }>; count: number | null }>"
+    )]
+    pub async fn search_lexical(&self, query: String, k: Option<f64>) -> Result<serde_json::Value> {
+        use crate::core::documents::{LexicalOptions, LexicalQuery};
+        let core = self.core()?;
+        let k = k.unwrap_or(10.0);
+        run_async(move || {
+            anyhow::ensure!(
+                k.fract() == 0.0 && (1.0..=crate::core::documents::MAX_K as f64).contains(&k),
+                "k must be an integer in 1..=1000"
+            );
+            let result = core.search_lexical(
+                &LexicalQuery::parse(&query)?,
+                &LexicalOptions {
+                    k: k as usize,
+                    ..LexicalOptions::default()
+                },
+            )?;
+            Ok(serde_json::to_value(result)?)
+        })
+        .await
+    }
+
+    /// Reads one retained chunk with its version and absolute byte range. Returns null if absent.
+    #[napi(
+        ts_return_type = "Promise<{ revision: string; document: Omit<ListedDocument, 'sourceUri' | 'metadata'> & { sourceUri: string | null; metadata: unknown }; index: number; id: string; startByte: number; endByte: number; text: string | null } | null>"
+    )]
+    pub async fn read_document_chunk(
+        &self,
+        id: String,
+        index: Option<f64>,
+    ) -> Result<serde_json::Value> {
+        let index = index.unwrap_or(0.0);
+        let core = self.core()?;
+        run_async(move || {
+            anyhow::ensure!(
+                index.fract() == 0.0 && (0.0..=u32::MAX as f64).contains(&index),
+                "chunk index must be an integer in 0..=4294967295"
+            );
+            Ok(serde_json::to_value(
+                core.read_document_chunk(&id, index as usize)?,
+            )?)
+        })
+        .await
     }
 
     /// Read retained document and raw vector history by position, ingest time, or interval.

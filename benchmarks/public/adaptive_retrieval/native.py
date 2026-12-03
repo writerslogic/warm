@@ -48,7 +48,22 @@ def open_store(work, readonly=True):
                   experience_form_state=False)
 
 
-def build_store(work):
+def passage_metadata(passage, retain_ranges):
+    lengths = [len(sentence.encode()) for sentence in passage.sentences]
+    metadata = {"title": passage.title, "lengths": lengths}
+    if retain_ranges:
+        start = len(passage.title.encode()) + 1
+        ranges = []
+        for length in lengths:
+            end = start + length
+            if length:
+                ranges.append([start, end])
+            start = end + 1
+        metadata["evidenceRanges"] = ranges
+    return metadata
+
+
+def build_store(work, *, retain_ranges=False):
     if (work / "store").exists():
         raise FileExistsError(work / "store")
     rows = load_rows(work / "inventory.jsonl")
@@ -61,7 +76,7 @@ def build_store(work):
                 inputs.append({
                     "id": row["id"], "text": p.body, "version": row["id"],
                     "sourceUri": "urn:warm:evidence:" + row["id"],
-                    "metadata": {"title": p.title, "lengths": [len(s.encode()) for s in p.sentences]},
+                    "metadata": passage_metadata(p, retain_ranges),
                     "chunkWords": 4096, "overlapWords": 0, "titleWeight": 2,
                     "embeddings": [vectors.get(False, p.body).tolist()],
                 })

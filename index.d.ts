@@ -61,7 +61,9 @@ export declare class WarmMemorySystem {
   /**
    * Applies memorize and delete operations as one atomic unit: after a crash or in a
    * read-only reader, all of the batch is visible or none of it. Operations apply in
-   * order; if any is invalid nothing is applied. 1..=4096 operations.
+   * order; if any is invalid nothing is applied. Accepts 1..=4096 operations and at most
+   * 32 MiB of encoded transaction data. Document preparation allows up to 1,048,576
+   * embedding values per round of distinct document IDs.
    */
   writeBatch(ops: Array<BatchOpJs>): Promise<Array<BatchResultJs>>
   /**
@@ -73,6 +75,7 @@ export declare class WarmMemorySystem {
   searchDocuments(text: string, options?: SearchOptions | undefined | null): Promise<Array<DocumentResult>>
   /**
    * Full-dimensional cosine results; optional graph prefixes only select candidates.
+   * Auto queries use an exact scan until a graph is built, for example by `trainDocumentIndex`.
    * Filters, stale projected snapshots and zero prefixes use full exact ranking.
    */
   searchVectors(embedding: Array<number>, k: number, options?: VectorSearchOptions | undefined | null): Promise<Array<DocumentResult>>
@@ -83,6 +86,10 @@ export declare class WarmMemorySystem {
    */
   listDocuments(after?: string | undefined | null, limit?: number | undefined | null): Promise<Array<ListedDocument>>
   getDocumentInfo(id: string): Promise<ListedDocument | null>
+  /** Rank live chunks with required, optional and excluded terms. Results contain no text. */
+  searchLexical(query: string, k?: number | undefined | null): Promise<{ hits: Array<{ documentId: string; chunkIndex: number; score: number }>; count: number | null }>
+  /** Reads one retained chunk with its version and absolute byte range. Returns null if absent. */
+  readDocumentChunk(id: string, index?: number | undefined | null): Promise<{ revision: string; document: Omit<ListedDocument, 'sourceUri' | 'metadata'> & { sourceUri: string | null; metadata: unknown }; index: number; id: string; startByte: number; endByte: number; text: string | null } | null>
   /** Read retained document and raw vector history by position, ingest time, or interval. */
   queryHistory(request: { kind: 'bounds' } | { kind: 'document' | 'vector'; at: { position: { generation: string; offset: number } } | { timeMs: number }; id: string } | { kind: 'search'; at: { position: { generation: string; offset: number } } | { timeMs: number }; query: string; options?: SearchOptions } | { kind: 'revisions'; from: { generation: string; offset: number }; to: { generation: string; offset: number }; limit?: number }, timeoutMs?: number): Promise<{ kind: 'bounds'; bounds: Record<'oldest' | 'latest', { generation: string; offset: number }> } | { kind: 'document'; position: { generation: string; offset: number }; document: (Omit<ListedDocument, 'sourceUri' | 'metadata'> & { sourceUri: string | null; metadata: unknown; text: string | null }) | null } | { kind: 'vector'; position: { generation: string; offset: number }; vector: { dimensions: number; indices: number[] } | null } | { kind: 'search'; position: { generation: string; offset: number }; results: Array<Omit<DocumentResult, 'sourceUri' | 'text' | 'metadata' | 'semanticScore'> & { sourceUri: string | null; text: string | null; metadata: unknown; semanticScore: number | null }> } | { kind: 'revisions'; revisions: Array<{ kind: 'document' | 'vector'; id: string; version: string | null; written: { generation: string; offset: number } | null; ended: { generation: string; offset: number } | null; deleted: boolean }> }>
   /** Opaque store revision. Equal values bracket an unchanged store on this handle. */
@@ -644,6 +651,7 @@ export interface WarmConfigJs {
   signingEnabled?: boolean
   signingKeyPath?: string
   masterKeyPath?: string
+  /** Set false for a plaintext store or true to require encryption. Omit to use the store's recorded mode or the creation default. */
   encryptionEnabled?: boolean
   encryptionPassphrase?: string
   encryptionPassphraseEnv?: string

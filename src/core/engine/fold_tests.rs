@@ -101,6 +101,31 @@ fn body(bytes: &[u8]) -> &[u8] {
 }
 
 #[test]
+fn small_batches_do_not_fold_a_vector_store_above_the_checkpoint_budget() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let path = Some(root.path().display().to_string());
+    let core = WarmCore::new(256, path.clone(), Some(config(1)))?;
+    let generation = core.arena.checkpoint().0;
+
+    core.memorize_documents(vec![document(1, true), document(2, true)])?;
+    assert_eq!(core.arena.checkpoint().0, generation);
+    core.write_batch(vec![
+        super::BatchOp::Delete { id: "d0002".into() },
+        super::BatchOp::Memorize {
+            document: document(3, true),
+        },
+    ])?;
+    assert_eq!(core.arena.checkpoint().0, generation);
+    drop(core);
+
+    let reopened = WarmCore::new(256, path, Some(config(1)))?;
+    assert!(reopened.has_document("d0001"));
+    assert!(!reopened.has_document("d0002"));
+    assert!(reopened.has_document("d0003"));
+    Ok(())
+}
+
+#[test]
 fn folded_ingest_writes_the_checkpoint_of_a_single_pass() -> Result<()> {
     for retain in [false, true] {
         let whole = tempfile::tempdir()?;

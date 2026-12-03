@@ -28,6 +28,11 @@ def test_retained_history_preserves_document_versions(tmp_path):
     assert [r["version"] for r in revisions["revisions"]] == ["v1", "v2"]
     with pytest.raises(ValueError, match=r"\[invalid_request\]"):
         store.query_history({"kind": "unknown"})
+    for timeout in (0, 600_001):
+        with pytest.raises(ValueError, match=r"\[invalid_request\]"):
+            store.query_history({"kind": "bounds"}, timeout_ms=timeout)
+    for timeout in (599_999, 600_000):
+        assert store.query_history({"kind": "bounds"}, timeout_ms=timeout)["bounds"]["latest"] == after
 
 
 def test_document_search_memory_and_vectors(tmp_path):

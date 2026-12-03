@@ -135,6 +135,64 @@ store.remember({"text": "Ada prefers tea", "subject": "ada"})
 print(store.recall("what does Ada drink")["results"][0]["text"])
 ```
 
+### Experimental evidence selection
+
+Use `search_evidence` to search a snapshot and pack exact source excerpts into a context.
+Pass the receiving application's tokenizer so the cap includes both excerpts and source headings.
+For a pipeline with its own candidate acquisition, pass up to six ranked WARM hits to
+`select_evidence`. The English relation cues can keep complementary mentions from separate
+sources together.
+
+```python
+import tiktoken
+from writerslogic_warm import Warm, search_evidence
+
+encoding = tiktoken.get_encoding("o200k_base")
+with Warm.open_read_only(16384, "./warm-data") as snapshot:
+    evidence = search_evidence(
+        snapshot,
+        "When does the harbor open?",
+        count_tokens=lambda text: len(encoding.encode_ordinary(text)),
+        max_tokens=256,
+    )
+    print(evidence.context)
+```
+
+Each excerpt carries its document ID, version, source URI and absolute UTF-8 byte range.
+Excerpts from overlapping chunks of one revision share a heading and are delivered once.
+`Warm.read_document_chunk(document_id, index)` returns the retained chunk and its revision
+for checking a citation. Read the same snapshot when verifying it. If your source format
+provides passage boundaries, `select_evidence` accepts their chunk-relative byte ranges.
+
+`search_evidence` can follow a name cited in an acquired source with a targeted lexical
+query. Supply `title_index` for exact title lookup. Its keys are normalized lowercase title
+words separated by spaces and its values are lists of document IDs. The planner checks the
+current retained title before using a lookup. Scoped title lookups use native filtered
+searches and intersect the title's IDs with the caller's allowed IDs.
+Requests with a minimum semantic score use the ranked search path.
+`acquire_evidence_candidates` exposes the selected hits and reports the store revision,
+search calls, materializations, materialized document IDs, source bytes and verified bridges.
+It also reports the exact-title anchors and whether a verified bridge ended acquisition early.
+For a title match in a multi-chunk document, the planner can look for a closer passage within
+that document and keep the opening chunk when it supports other terms from the question.
+When the leading passages name no target, the planner can look for the requested relation
+in later retained passages of the same title match.
+Each request can use up to
+five searches with 64 ranked candidates per search and 12 text materializations. Use
+`Warm.revision()` to compare a result's snapshot with the current handle. An intervening
+write or refresh during acquisition makes the call fail with a retryable revision error.
+
+For stored passage boundaries, use the document metadata field `evidenceRanges` with
+ordered, nonoverlapping pairs of absolute UTF-8 byte offsets. Supply up to 4,096 ranges
+per document. Excerpts must fit within a retained chunk. Question relevance selects among
+the ranges when more than 32 excerpts fit in a chunk.
+
+Specify `as_of` in Unix seconds to check the optional `validFrom` and `validUntil`
+metadata on candidate hits. The start is inclusive and the end is exclusive.
+An `observationKey` shared by two sources lets the selector surface both sides of a
+correction or opposing statements. Read the store's retained history when you need an
+earlier stored revision. The selector accepts up to 32 ranges and 256 KiB per candidate.
+
 ### Hybrid recall
 
 Recall is lexical (BM25) until the store has vectors. Give it vectors one of two ways and

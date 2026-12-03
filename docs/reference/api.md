@@ -34,9 +34,10 @@ read-only reader sees all of the batch or none of it, after a crash at any point
   new document; memorize then delete leaves none; memorizing an id twice leaves the second; a
   repeated delete reports `existed: false`. Results come back one per operation, in order:
   chunk count for a memorize, `existed` for a delete.
-- 1..=4096 operations and at most 32 MiB (33554432 bytes) of encoded journal frame, plus the
-  document batch limits (8 MiB of source, 4096 chunks). Beyond any of them the call fails with a
-  batch-size error naming the limit and writes nothing.
+- 1..=4096 operations and at most 32 MiB (33554432 bytes) of encoded journal data. Each
+  preparation round contains distinct document IDs and is subject to the document batch
+  limits of 8 MiB of source, 4096 chunks and 1,048,576 embedding values. Beyond any of
+  these limits the call fails with a batch-size error naming the limit and writes nothing.
 - One batch is one journal frame and one durable sync, not one per operation.
 - A read-only store fails with `read_only`.
 - On disk the batch is one ordinary journal frame (`HMS-TXN-2` or `HMS-TXN-3`, whichever the

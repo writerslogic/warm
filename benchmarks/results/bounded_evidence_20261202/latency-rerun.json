@@ -1,0 +1,696 @@
+{
+  "cpus": [
+    2,
+    3,
+    4,
+    5
+  ],
+  "runs": {
+    "hotpot": {
+      "candidate_minus_control_ms": {
+        "incumbent-after": 11.05840520000001,
+        "incumbent-before": 7.2273495000000025,
+        "planned_gap_lead:continue": 8.024435300000007
+      },
+      "p95_total_ms": {
+        "incumbent-after": 82.01383969999998,
+        "incumbent-before": 85.84489539999998,
+        "joint": 93.07224489999999,
+        "planned_gap_lead:continue": 85.04780959999998
+      },
+      "profiles": {
+        "incumbent-after": {
+          "arms": {
+            "planned_gap_lead": {
+              "assembly_ms": {
+                "p50": 3.091716,
+                "p95": 5.2774947
+              },
+              "embed_ms": {
+                "p50": 34.417783,
+                "p95": 71.28688410000001
+              },
+              "embeddings": {
+                "max": 1,
+                "mean": 0.6375
+              },
+              "first_query_ms": 3.226318,
+              "reads": {
+                "max": 12,
+                "mean": 8.49375
+              },
+              "retrieval_ms": {
+                "p50": 39.208743,
+                "p95": 77.74626119999999
+              },
+              "searches": {
+                "max": 4,
+                "mean": 2.103125
+              },
+              "source_bytes": {
+                "max": 15525,
+                "mean": 4269.690625
+              },
+              "tokens": {
+                "max": 256,
+                "mean": 230.7625
+              },
+              "total_ms": {
+                "p50": 43.342698,
+                "p95": 82.01383969999998
+              }
+            }
+          },
+          "cases": 320,
+          "embedding_load_ms": 235.643351,
+          "input": {
+            "background_rows": 320,
+            "documents": 6283,
+            "family": "hotpot",
+            "input_sha256": "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6",
+            "inventory_sha256": "fbc8127dbc6bc9dff8b9d1726cff540149b96091b980ff7f5a4bc3a8411a828e",
+            "labels_sha256": "04ae83693428f2208e3e398c741d1ed346668970b6be9e0d25dd8bbca96eb2bd",
+            "queries": 320,
+            "questions_sha256": "5aec6ec8d76eb8232d154d9832e0f1293df587fdae7aab8bd914a82b638a2f15",
+            "retired_case_ids": 880,
+            "shared_supporting_titles_with_other_confirmation": 0,
+            "shared_supporting_titles_with_retired": 15,
+            "supporting_titles": 637
+          },
+          "native_extension_sha256": "1a5e665dd048f37288b9e0a4e4cfa71ce7d5ced08a21c2b937f1b0a7fee8d3cb",
+          "open_ms": 1352.87646,
+          "query_embeddings": "live",
+          "query_sha256": "5aec6ec8d76eb8232d154d9832e0f1293df587fdae7aab8bd914a82b638a2f15",
+          "rss_after": {
+            "RssAnon_kib": 207420,
+            "VmHWM_kib": 265292,
+            "VmRSS_kib": 262140
+          },
+          "rss_before": {
+            "RssAnon_kib": 27164,
+            "VmHWM_kib": 73624,
+            "VmRSS_kib": 73624
+          },
+          "storage": {
+            "adjacency_index_bytes": 0,
+            "allocated_bytes": 19623936,
+            "embedding_pack_bytes": 34065777,
+            "logical_bytes": 20533338,
+            "selector_bytes": 0,
+            "title_index_bytes": 162168,
+            "total_bytes": 53851881
+          }
+        },
+        "incumbent-before": {
+          "arms": {
+            "planned_gap_lead": {
+              "assembly_ms": {
+                "p50": 3.06451,
+                "p95": 5.978217499999996
+              },
+              "embed_ms": {
+                "p50": 37.395042,
+                "p95": 74.27316449999992
+              },
+              "embeddings": {
+                "max": 1,
+                "mean": 0.6375
+              },
+              "first_query_ms": 3.368843,
+              "reads": {
+                "max": 12,
+                "mean": 8.49375
+              },
+              "retrieval_ms": {
+                "p50": 42.824611,
+                "p95": 82.57725549999999
+              },
+              "searches": {
+                "max": 4,
+                "mean": 2.103125
+              },
+              "source_bytes": {
+                "max": 15525,
+                "mean": 4269.690625
+              },
+              "tokens": {
+                "max": 256,
+                "mean": 230.7625
+              },
+              "total_ms": {
+                "p50": 46.259102,
+                "p95": 85.84489539999998
+              }
+            }
+          },
+          "cases": 320,
+          "embedding_load_ms": 184.733346,
+          "input": {
+            "background_rows": 320,
+            "documents": 6283,
+            "family": "hotpot",
+            "input_sha256": "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6",
+            "inventory_sha256": "fbc8127dbc6bc9dff8b9d1726cff540149b96091b980ff7f5a4bc3a8411a828e",
+            "labels_sha256": "04ae83693428f2208e3e398c741d1ed346668970b6be9e0d25dd8bbca96eb2bd",
+            "queries": 320,
+            "questions_sha256": "5aec6ec8d76eb8232d154d9832e0f1293df587fdae7aab8bd914a82b638a2f15",
+            "retired_case_ids": 880,
+            "shared_supporting_titles_with_other_confirmation": 0,
+            "shared_supporting_titles_with_retired": 15,
+            "supporting_titles": 637
+          },
+          "native_extension_sha256": "1a5e665dd048f37288b9e0a4e4cfa71ce7d5ced08a21c2b937f1b0a7fee8d3cb",
+          "open_ms": 1182.919228,
+          "query_embeddings": "live",
+          "query_sha256": "5aec6ec8d76eb8232d154d9832e0f1293df587fdae7aab8bd914a82b638a2f15",
+          "rss_after": {
+            "RssAnon_kib": 208036,
+            "VmHWM_kib": 264640,
+            "VmRSS_kib": 262804
+          },
+          "rss_before": {
+            "RssAnon_kib": 27172,
+            "VmHWM_kib": 73524,
+            "VmRSS_kib": 73524
+          },
+          "storage": {
+            "adjacency_index_bytes": 0,
+            "allocated_bytes": 19623936,
+            "embedding_pack_bytes": 34065777,
+            "logical_bytes": 20533338,
+            "selector_bytes": 0,
+            "title_index_bytes": 162168,
+            "total_bytes": 53851881
+          }
+        },
+        "joint": {
+          "arms": {
+            "joint": {
+              "assembly_ms": {
+                "p50": 4.575796,
+                "p95": 9.16601179999998
+              },
+              "embed_ms": {
+                "p50": 43.593526,
+                "p95": 80.2945214
+              },
+              "embeddings": {
+                "max": 1,
+                "mean": 0.79375
+              },
+              "first_query_ms": 62.332874,
+              "reads": {
+                "max": 12,
+                "mean": 10.05625
+              },
+              "retrieval_ms": {
+                "p50": 49.615386,
+                "p95": 86.05411419999994
+              },
+              "searches": {
+                "max": 4,
+                "mean": 2.565625
+              },
+              "source_bytes": {
+                "max": 15525,
+                "mean": 5029.884375
+              },
+              "tokens": {
+                "max": 256,
+                "mean": 229.975
+              },
+              "total_ms": {
+                "p50": 54.751278,
+                "p95": 93.07224489999999
+              }
+            }
+          },
+          "cases": 320,
+          "embedding_load_ms": 238.491702,
+          "input": {
+            "background_rows": 320,
+            "documents": 6283,
+            "family": "hotpot",
+            "input_sha256": "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6",
+            "inventory_sha256": "fbc8127dbc6bc9dff8b9d1726cff540149b96091b980ff7f5a4bc3a8411a828e",
+            "labels_sha256": "04ae83693428f2208e3e398c741d1ed346668970b6be9e0d25dd8bbca96eb2bd",
+            "queries": 320,
+            "questions_sha256": "5aec6ec8d76eb8232d154d9832e0f1293df587fdae7aab8bd914a82b638a2f15",
+            "retired_case_ids": 880,
+            "shared_supporting_titles_with_other_confirmation": 0,
+            "shared_supporting_titles_with_retired": 15,
+            "supporting_titles": 637
+          },
+          "native_extension_sha256": "1a5e665dd048f37288b9e0a4e4cfa71ce7d5ced08a21c2b937f1b0a7fee8d3cb",
+          "open_ms": 1358.590319,
+          "query_embeddings": "live",
+          "query_sha256": "5aec6ec8d76eb8232d154d9832e0f1293df587fdae7aab8bd914a82b638a2f15",
+          "rss_after": {
+            "RssAnon_kib": 206680,
+            "VmHWM_kib": 263836,
+            "VmRSS_kib": 260948
+          },
+          "rss_before": {
+            "RssAnon_kib": 27176,
+            "VmHWM_kib": 73556,
+            "VmRSS_kib": 73556
+          },
+          "storage": {
+            "adjacency_index_bytes": 0,
+            "allocated_bytes": 19623936,
+            "embedding_pack_bytes": 34065777,
+            "logical_bytes": 20533338,
+            "selector_bytes": 27903,
+            "title_index_bytes": 162168,
+            "total_bytes": 53879784
+          }
+        },
+        "planned_gap_lead:continue": {
+          "arms": {
+            "planned_gap_lead:continue": {
+              "assembly_ms": {
+                "p50": 3.438835,
+                "p95": 6.2746683999999995
+              },
+              "embed_ms": {
+                "p50": 38.084443,
+                "p95": 73.24402409999995
+              },
+              "embeddings": {
+                "max": 1,
+                "mean": 0.79375
+              },
+              "first_query_ms": 67.102777,
+              "reads": {
+                "max": 12,
+                "mean": 10.05625
+              },
+              "retrieval_ms": {
+                "p50": 43.341479,
+                "p95": 78.92760579999991
+              },
+              "searches": {
+                "max": 4,
+                "mean": 2.565625
+              },
+              "source_bytes": {
+                "max": 15525,
+                "mean": 5029.884375
+              },
+              "tokens": {
+                "max": 256,
+                "mean": 240.34375
+              },
+              "total_ms": {
+                "p50": 48.184479,
+                "p95": 85.04780959999998
+              }
+            }
+          },
+          "cases": 320,
+          "embedding_load_ms": 249.164887,
+          "input": {
+            "background_rows": 320,
+            "documents": 6283,
+            "family": "hotpot",
+            "input_sha256": "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6",
+            "inventory_sha256": "fbc8127dbc6bc9dff8b9d1726cff540149b96091b980ff7f5a4bc3a8411a828e",
+            "labels_sha256": "04ae83693428f2208e3e398c741d1ed346668970b6be9e0d25dd8bbca96eb2bd",
+            "queries": 320,
+            "questions_sha256": "5aec6ec8d76eb8232d154d9832e0f1293df587fdae7aab8bd914a82b638a2f15",
+            "retired_case_ids": 880,
+            "shared_supporting_titles_with_other_confirmation": 0,
+            "shared_supporting_titles_with_retired": 15,
+            "supporting_titles": 637
+          },
+          "native_extension_sha256": "1a5e665dd048f37288b9e0a4e4cfa71ce7d5ced08a21c2b937f1b0a7fee8d3cb",
+          "open_ms": 1300.925078,
+          "query_embeddings": "live",
+          "query_sha256": "5aec6ec8d76eb8232d154d9832e0f1293df587fdae7aab8bd914a82b638a2f15",
+          "rss_after": {
+            "RssAnon_kib": 207284,
+            "VmHWM_kib": 266120,
+            "VmRSS_kib": 262168
+          },
+          "rss_before": {
+            "RssAnon_kib": 27168,
+            "VmHWM_kib": 73848,
+            "VmRSS_kib": 73848
+          },
+          "storage": {
+            "adjacency_index_bytes": 0,
+            "allocated_bytes": 19623936,
+            "embedding_pack_bytes": 34065777,
+            "logical_bytes": 20533338,
+            "selector_bytes": 0,
+            "title_index_bytes": 162168,
+            "total_bytes": 53851881
+          }
+        }
+      }
+    },
+    "wiki": {
+      "candidate_minus_control_ms": {
+        "incumbent-after": 16.727093499999988,
+        "incumbent-before": 11.5927601,
+        "planned_gap_lead:continue": 3.249362899999994
+      },
+      "p95_total_ms": {
+        "incumbent-after": 56.9139396,
+        "incumbent-before": 62.04827299999999,
+        "joint": 73.64103309999999,
+        "planned_gap_lead:continue": 70.3916702
+      },
+      "profiles": {
+        "incumbent-after": {
+          "arms": {
+            "planned_gap_lead": {
+              "assembly_ms": {
+                "p50": 2.343411,
+                "p95": 6.8152498
+              },
+              "embed_ms": {
+                "p50": 0.0,
+                "p95": 46.50869719999998
+              },
+              "embeddings": {
+                "max": 1,
+                "mean": 0.425
+              },
+              "first_query_ms": 2.656788,
+              "reads": {
+                "max": 12,
+                "mean": 6.33125
+              },
+              "retrieval_ms": {
+                "p50": 1.683685,
+                "p95": 51.340472999999996
+              },
+              "searches": {
+                "max": 4,
+                "mean": 1.45
+              },
+              "source_bytes": {
+                "max": 27984,
+                "mean": 3836.290625
+              },
+              "tokens": {
+                "max": 256,
+                "mean": 217.146875
+              },
+              "total_ms": {
+                "p50": 4.284916,
+                "p95": 56.9139396
+              }
+            }
+          },
+          "cases": 320,
+          "embedding_load_ms": 211.672724,
+          "input": {
+            "background_rows": 320,
+            "documents": 4171,
+            "family": "wiki",
+            "input_sha256": "408e2dbb28edc6c8b9ca3ba0c94d4fc7bf17ffb923766593a3a7f546ab4cba59",
+            "inventory_sha256": "b1d09cb7973225a9f11a0227fe60a45568d6735e9ab61cc6e8b43a2ec05db494",
+            "labels_sha256": "2caf964bd9fb616f167e4817b0d08953b4703121db748e5dd937428df919d309",
+            "queries": 320,
+            "questions_sha256": "14376d46165279e13078ee5474ca33b3206130a67be648c9e0596a1927a46efd",
+            "retired_case_ids": 640,
+            "shared_supporting_titles_with_other_confirmation": 0,
+            "shared_supporting_titles_with_retired": 34,
+            "supporting_titles": 764
+          },
+          "native_extension_sha256": "1a5e665dd048f37288b9e0a4e4cfa71ce7d5ced08a21c2b937f1b0a7fee8d3cb",
+          "open_ms": 1008.021173,
+          "query_embeddings": "live",
+          "query_sha256": "14376d46165279e13078ee5474ca33b3206130a67be648c9e0596a1927a46efd",
+          "rss_after": {
+            "RssAnon_kib": 186492,
+            "VmHWM_kib": 244952,
+            "VmRSS_kib": 241236
+          },
+          "rss_before": {
+            "RssAnon_kib": 27164,
+            "VmHWM_kib": 73708,
+            "VmRSS_kib": 73708
+          },
+          "storage": {
+            "adjacency_index_bytes": 0,
+            "allocated_bytes": 11681792,
+            "embedding_pack_bytes": 34065777,
+            "logical_bytes": 18688133,
+            "selector_bytes": 0,
+            "title_index_bytes": 111377,
+            "total_bytes": 45858946
+          }
+        },
+        "incumbent-before": {
+          "arms": {
+            "planned_gap_lead": {
+              "assembly_ms": {
+                "p50": 2.311347,
+                "p95": 7.0935305999999985
+              },
+              "embed_ms": {
+                "p50": 0.0,
+                "p95": 51.41363689999999
+              },
+              "embeddings": {
+                "max": 1,
+                "mean": 0.425
+              },
+              "first_query_ms": 2.532927,
+              "reads": {
+                "max": 12,
+                "mean": 6.33125
+              },
+              "retrieval_ms": {
+                "p50": 1.693733,
+                "p95": 55.110371999999934
+              },
+              "searches": {
+                "max": 4,
+                "mean": 1.45
+              },
+              "source_bytes": {
+                "max": 27984,
+                "mean": 3836.290625
+              },
+              "tokens": {
+                "max": 256,
+                "mean": 217.146875
+              },
+              "total_ms": {
+                "p50": 4.123938,
+                "p95": 62.04827299999999
+              }
+            }
+          },
+          "cases": 320,
+          "embedding_load_ms": 231.561402,
+          "input": {
+            "background_rows": 320,
+            "documents": 4171,
+            "family": "wiki",
+            "input_sha256": "408e2dbb28edc6c8b9ca3ba0c94d4fc7bf17ffb923766593a3a7f546ab4cba59",
+            "inventory_sha256": "b1d09cb7973225a9f11a0227fe60a45568d6735e9ab61cc6e8b43a2ec05db494",
+            "labels_sha256": "2caf964bd9fb616f167e4817b0d08953b4703121db748e5dd937428df919d309",
+            "queries": 320,
+            "questions_sha256": "14376d46165279e13078ee5474ca33b3206130a67be648c9e0596a1927a46efd",
+            "retired_case_ids": 640,
+            "shared_supporting_titles_with_other_confirmation": 0,
+            "shared_supporting_titles_with_retired": 34,
+            "supporting_titles": 764
+          },
+          "native_extension_sha256": "1a5e665dd048f37288b9e0a4e4cfa71ce7d5ced08a21c2b937f1b0a7fee8d3cb",
+          "open_ms": 966.877256,
+          "query_embeddings": "live",
+          "query_sha256": "14376d46165279e13078ee5474ca33b3206130a67be648c9e0596a1927a46efd",
+          "rss_after": {
+            "RssAnon_kib": 186800,
+            "VmHWM_kib": 245768,
+            "VmRSS_kib": 241632
+          },
+          "rss_before": {
+            "RssAnon_kib": 27160,
+            "VmHWM_kib": 73580,
+            "VmRSS_kib": 73580
+          },
+          "storage": {
+            "adjacency_index_bytes": 0,
+            "allocated_bytes": 11681792,
+            "embedding_pack_bytes": 34065777,
+            "logical_bytes": 18688133,
+            "selector_bytes": 0,
+            "title_index_bytes": 111377,
+            "total_bytes": 45858946
+          }
+        },
+        "joint": {
+          "arms": {
+            "joint": {
+              "assembly_ms": {
+                "p50": 4.652987,
+                "p95": 10.817440599999998
+              },
+              "embed_ms": {
+                "p50": 37.851403,
+                "p95": 62.516641099999994
+              },
+              "embeddings": {
+                "max": 1,
+                "mean": 0.8125
+              },
+              "first_query_ms": 64.685259,
+              "reads": {
+                "max": 12,
+                "mean": 10.20625
+              },
+              "retrieval_ms": {
+                "p50": 42.565711,
+                "p95": 68.6581547
+              },
+              "searches": {
+                "max": 4,
+                "mean": 2.5875
+              },
+              "source_bytes": {
+                "max": 27984,
+                "mean": 5555.05625
+              },
+              "tokens": {
+                "max": 256,
+                "mean": 224.375
+              },
+              "total_ms": {
+                "p50": 48.354858,
+                "p95": 73.64103309999999
+              }
+            }
+          },
+          "cases": 320,
+          "embedding_load_ms": 225.848535,
+          "input": {
+            "background_rows": 320,
+            "documents": 4171,
+            "family": "wiki",
+            "input_sha256": "408e2dbb28edc6c8b9ca3ba0c94d4fc7bf17ffb923766593a3a7f546ab4cba59",
+            "inventory_sha256": "b1d09cb7973225a9f11a0227fe60a45568d6735e9ab61cc6e8b43a2ec05db494",
+            "labels_sha256": "2caf964bd9fb616f167e4817b0d08953b4703121db748e5dd937428df919d309",
+            "queries": 320,
+            "questions_sha256": "14376d46165279e13078ee5474ca33b3206130a67be648c9e0596a1927a46efd",
+            "retired_case_ids": 640,
+            "shared_supporting_titles_with_other_confirmation": 0,
+            "shared_supporting_titles_with_retired": 34,
+            "supporting_titles": 764
+          },
+          "native_extension_sha256": "1a5e665dd048f37288b9e0a4e4cfa71ce7d5ced08a21c2b937f1b0a7fee8d3cb",
+          "open_ms": 951.624635,
+          "query_embeddings": "live",
+          "query_sha256": "14376d46165279e13078ee5474ca33b3206130a67be648c9e0596a1927a46efd",
+          "rss_after": {
+            "RssAnon_kib": 186200,
+            "VmHWM_kib": 245080,
+            "VmRSS_kib": 240492
+          },
+          "rss_before": {
+            "RssAnon_kib": 27200,
+            "VmHWM_kib": 73624,
+            "VmRSS_kib": 73624
+          },
+          "storage": {
+            "adjacency_index_bytes": 0,
+            "allocated_bytes": 11681792,
+            "embedding_pack_bytes": 34065777,
+            "logical_bytes": 18688133,
+            "selector_bytes": 27903,
+            "title_index_bytes": 111377,
+            "total_bytes": 45886849
+          }
+        },
+        "planned_gap_lead:continue": {
+          "arms": {
+            "planned_gap_lead:continue": {
+              "assembly_ms": {
+                "p50": 3.528966,
+                "p95": 8.3119111
+              },
+              "embed_ms": {
+                "p50": 37.197124,
+                "p95": 60.84636609999996
+              },
+              "embeddings": {
+                "max": 1,
+                "mean": 0.8125
+              },
+              "first_query_ms": 54.182106,
+              "reads": {
+                "max": 12,
+                "mean": 10.20625
+              },
+              "retrieval_ms": {
+                "p50": 42.187564,
+                "p95": 65.97080679999998
+              },
+              "searches": {
+                "max": 4,
+                "mean": 2.5875
+              },
+              "source_bytes": {
+                "max": 27984,
+                "mean": 5555.05625
+              },
+              "tokens": {
+                "max": 256,
+                "mean": 244.94375
+              },
+              "total_ms": {
+                "p50": 46.394279,
+                "p95": 70.3916702
+              }
+            }
+          },
+          "cases": 320,
+          "embedding_load_ms": 175.990671,
+          "input": {
+            "background_rows": 320,
+            "documents": 4171,
+            "family": "wiki",
+            "input_sha256": "408e2dbb28edc6c8b9ca3ba0c94d4fc7bf17ffb923766593a3a7f546ab4cba59",
+            "inventory_sha256": "b1d09cb7973225a9f11a0227fe60a45568d6735e9ab61cc6e8b43a2ec05db494",
+            "labels_sha256": "2caf964bd9fb616f167e4817b0d08953b4703121db748e5dd937428df919d309",
+            "queries": 320,
+            "questions_sha256": "14376d46165279e13078ee5474ca33b3206130a67be648c9e0596a1927a46efd",
+            "retired_case_ids": 640,
+            "shared_supporting_titles_with_other_confirmation": 0,
+            "shared_supporting_titles_with_retired": 34,
+            "supporting_titles": 764
+          },
+          "native_extension_sha256": "1a5e665dd048f37288b9e0a4e4cfa71ce7d5ced08a21c2b937f1b0a7fee8d3cb",
+          "open_ms": 920.853132,
+          "query_embeddings": "live",
+          "query_sha256": "14376d46165279e13078ee5474ca33b3206130a67be648c9e0596a1927a46efd",
+          "rss_after": {
+            "RssAnon_kib": 186504,
+            "VmHWM_kib": 244676,
+            "VmRSS_kib": 241272
+          },
+          "rss_before": {
+            "RssAnon_kib": 27184,
+            "VmHWM_kib": 73608,
+            "VmRSS_kib": 73608
+          },
+          "storage": {
+            "adjacency_index_bytes": 0,
+            "allocated_bytes": 11681792,
+            "embedding_pack_bytes": 34065777,
+            "logical_bytes": 18688133,
+            "selector_bytes": 0,
+            "title_index_bytes": 111377,
+            "total_bytes": 45858946
+          }
+        }
+      }
+    }
+  }
+}

@@ -53,6 +53,8 @@ fn err(e: impl Into<anyhow::Error>) -> PyErr {
         PyValueError::new_err(format!("[mutation_committed] {text}"))
     } else if e.is::<crate::IndeterminateMutationError>() {
         PyValueError::new_err(format!("[mutation_uncertain] {text}"))
+    } else if e.is::<crate::DocumentReadChanged>() {
+        PyValueError::new_err(format!("[concurrent_mutation] {text}"))
     } else if let Some(history) = e.downcast_ref::<crate::HistoryError>() {
         PyValueError::new_err(format!("[{}] {text}", history.code()))
     } else if let Some(history) = e.downcast_ref::<crate::HistoryRequestError>() {
@@ -500,17 +502,66 @@ impl PyWarm {
         to_py(py, &serde_json::to_value(hits).map_err(err)?)
     }
 
+    /// Rank live chunks with required, optional and excluded terms. Results contain no text.
+    #[pyo3(signature = (query, k=10))]
+    fn search_lexical<'py>(
+        &self,
+        py: Python<'py>,
+        query: &str,
+        k: usize,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        use crate::core::documents::{LexicalOptions, LexicalQuery};
+        if !(1..=crate::core::documents::MAX_K).contains(&k) {
+            return Err(PyValueError::new_err("k must be an integer in 1..=1000"));
+        }
+        let core = self.core()?;
+        let result = py
+            .detach(|| {
+                core.search_lexical(
+                    &LexicalQuery::parse(query)?,
+                    &LexicalOptions {
+                        k,
+                        ..LexicalOptions::default()
+                    },
+                )
+            })
+            .map_err(err)?;
+        to_py(py, &serde_json::to_value(result).map_err(err)?)
+    }
+
     /// Read retained document and raw vector history by position, ingest time, or interval.
+    #[pyo3(signature = (request, timeout_ms=None))]
     fn query_history<'py>(
         &self,
         py: Python<'py>,
         request: &Bound<'py, PyAny>,
+        timeout_ms: Option<f64>,
     ) -> PyResult<Bound<'py, PyAny>> {
         let request = serde_json::from_value(to_value(py, request)?)
             .map_err(|error| err(crate::HistoryRequestError::Invalid(error.to_string())))?;
+        let control = timeout_ms
+            .map(|milliseconds| {
+                if milliseconds.fract() != 0.0 || !(1.0..=600_000.0).contains(&milliseconds) {
+                    return Err(crate::HistoryRequestError::Invalid(
+                        "timeout_ms must be an integer in 1..=600000".into(),
+                    ));
+                }
+                Ok(crate::HistoryControl::with_deadline(
+                    std::time::Instant::now()
+                        + std::time::Duration::from_millis(milliseconds as u64),
+                ))
+            })
+            .transpose()
+            .map_err(err)?;
         let core = self.core()?;
         let result = py
-            .detach(|| core.query_history(&request, &crate::HistoryOptions::default(), None))
+            .detach(|| {
+                core.query_history(
+                    &request,
+                    &crate::HistoryOptions::default(),
+                    control.as_ref(),
+                )
+            })
             .map_err(err)?;
         to_py(py, &serde_json::to_value(result).map_err(err)?)
     }
@@ -590,6 +641,27 @@ impl PyWarm {
     fn get_document<'py>(&self, py: Python<'py>, id: &str) -> PyResult<Bound<'py, PyAny>> {
         let core = self.core()?;
         let record = py.detach(|| core.get_document(id)).map_err(err)?;
+        to_py(py, &serde_json::to_value(record).map_err(err)?)
+    }
+
+    /// Opaque store revision. Equal values bracket an unchanged store on this handle.
+    fn revision(&self) -> PyResult<String> {
+        Ok(self.core()?.revision().to_string())
+    }
+
+    /// Read a retained chunk by zero-based index with its version and absolute byte range.
+    /// Returns None when the document or chunk is absent.
+    #[pyo3(signature = (id, index=0))]
+    fn read_document_chunk<'py>(
+        &self,
+        py: Python<'py>,
+        id: &str,
+        index: usize,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let core = self.core()?;
+        let record = py
+            .detach(|| core.read_document_chunk(id, index))
+            .map_err(err)?;
         to_py(py, &serde_json::to_value(record).map_err(err)?)
     }
 

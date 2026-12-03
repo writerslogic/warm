@@ -67,7 +67,7 @@ All of these speak to `warm-mcp`.
 | Binding | Source | Status |
 |---|---|---|
 | Rust | `warm-rust` on crates.io | published |
-| Embedded Node | `warm-memory` on npm | published; one package with prebuilt binaries for eight platforms |
+| Embedded Node | `warm-memory` on npm | published with prebuilt native bindings for eight platforms |
 | JavaScript and TypeScript client | `warm-sdk` on npm, `bindings/js/warm-sdk` | published; needs `warm-server` |
 | Python client | `warm-sdk` on PyPI, `bindings/python/warm-sdk` | published; needs `warm-server` |
 | Python native | `warm-python` on PyPI | published; in-process `Warm` class from 0.7.0 |
