@@ -29,7 +29,7 @@ The recall configuration was frozen on the three tuning conversations (conv-26, 
 | `summary.json` | the harness summary: settings, per-pass scores, splits, per-category scores, token and spend totals |
 | `predictions.jsonl` | one row per question: question, gold answer, retrieved ids, the 5 reader answers, the 5 judge verdicts, F1, BLEU-1 |
 | `context-identity.txt` | the prompt comparison |
-| `scripts/compare_contexts.py`, `scripts/dump-prompts.patch` | the comparison and the 4-line harness patch that stores the rendered prompt |
+| `benchmarks/public/locomo/compare_contexts.py`, `scripts/dump-prompts.patch` | the shared comparison and the harness patch that stores the rendered prompt |
 
 ## Reproduce
 
@@ -42,6 +42,6 @@ uv run --no-project --with openai==1.109.1 --with nltk==3.9.1 --with tiktoken==0
 # add --dry-run first: it counts cache misses without a chat call (7,700 reader prompts, 17.1 million input tokens here)
 ```
 
-Identity check: apply `scripts/dump-prompts.patch` to the harness, build `warm-server` at c80aa52a (the binary is `hms-server` there) and at v0.7.5, run the harness once per server with `--retrieval-only --embed --token-budget 1764 --out OUT_A` and `OUT_B` against the same `--cache` file so both see the same embeddings, then `python scripts/compare_contexts.py OUT_A/predictions.jsonl OUT_B/predictions.jsonl`.
+Identity check: apply `scripts/dump-prompts.patch` to the harness, build `warm-server` at c80aa52a (the binary is `hms-server` there) and at v0.7.5, run the harness once per server with `--retrieval-only --embed --token-budget 1764 --out OUT_A` and `OUT_B` against the same `--cache` file so both see the same embeddings, then run `uv run --no-project python -I benchmarks/public/locomo/compare_contexts.py OUT_A/predictions.jsonl OUT_B/predictions.jsonl` from the repository root.
 
 The reader and judge call cache is not committed. Reader outputs at temperature 0 are not fully deterministic across runs, so a rerun can move the mean by a few tenths of a point.

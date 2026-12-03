@@ -1,5 +1,5 @@
 """Compare the reader prompts (contexts) of two retrieval-only LoCoMo runs, byte for byte.
-Usage: uv run --no-project python -I compare_contexts.py OLD/predictions.jsonl NEW/predictions.jsonl"""
+Usage: uv run --no-project python -I benchmarks/public/locomo/compare_contexts.py OLD/predictions.jsonl NEW/predictions.jsonl"""
 import json, sys
 
 def load(path):
