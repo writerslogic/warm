@@ -1,0 +1,17 @@
+{
+  "barcode_library_bytes": 2020904,
+  "binary_payload_bytes": 10967,
+  "cases": 64,
+  "encode_ms": {
+    "p50": 4.843954,
+    "p95": 5.972157
+  },
+  "exact": 64,
+  "png_bytes": 68679,
+  "raster_pixels": 1871424,
+  "read_and_decode_ms": {
+    "p50": 0.478652,
+    "p95": 0.741438
+  },
+  "source_utf8_bytes": 14880
+}

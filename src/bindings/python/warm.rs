@@ -53,6 +53,10 @@ fn err(e: impl Into<anyhow::Error>) -> PyErr {
         PyValueError::new_err(format!("[mutation_committed] {text}"))
     } else if e.is::<crate::IndeterminateMutationError>() {
         PyValueError::new_err(format!("[mutation_uncertain] {text}"))
+    } else if let Some(history) = e.downcast_ref::<crate::HistoryError>() {
+        PyValueError::new_err(format!("[{}] {text}", history.code()))
+    } else if let Some(history) = e.downcast_ref::<crate::HistoryRequestError>() {
+        PyValueError::new_err(format!("[{}] {text}", history.code()))
     } else if e.is::<crate::core::query_limits::QueryLimitExceeded>() {
         PyValueError::new_err(format!(
             "[{}] {text}",
@@ -494,6 +498,21 @@ impl PyWarm {
             .detach(|| core.search_documents(query, &options))
             .map_err(err)?;
         to_py(py, &serde_json::to_value(hits).map_err(err)?)
+    }
+
+    /// Read retained document and raw vector history by position, ingest time, or interval.
+    fn query_history<'py>(
+        &self,
+        py: Python<'py>,
+        request: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let request = serde_json::from_value(to_value(py, request)?)
+            .map_err(|error| err(crate::HistoryRequestError::Invalid(error.to_string())))?;
+        let core = self.core()?;
+        let result = py
+            .detach(|| core.query_history(&request, &crate::HistoryOptions::default(), None))
+            .map_err(err)?;
+        to_py(py, &serde_json::to_value(result).map_err(err)?)
     }
 
     /// [`Self::memorize_documents`] with learned-sparse vectors: `sparse` is a list parallel to

@@ -50,6 +50,17 @@ The memory API (`remember`, `recall`, `forget`, `explain`) is described in
 [concepts](../concepts.md#memory-api). Stability promises per surface are in
 [security](../security.md#stability-and-compatibility).
 
+## Retained journal history
+
+`WarmCore::query_history` opens a read-only view on one retained journal generation. It supports bounds, document lookup, raw hypervector lookup, passage search and revision intervals. Use the journal position for exact snapshots and `HistoryTarget::TimeMs` for memory ingest-time anchors. `HistoryOptions` bounds the estimated decoded state. `HistoryControl` can cancel replay at frame boundaries or set a monotonic deadline.
+
+The Node engine uses `queryHistory`, and the in-process Python engine uses `query_history`. Both accept the same request shape as the [HTTP endpoint](../server/index.md#retained-history). The JS and Python HTTP SDKs expose the operation as `queryHistory` and `query_history`. Positions from an older generation become unavailable after compaction, including for verified deletion.
+
+The native API contract in `tests/fixtures/native_api_contract_v1.json` records stable Rust, Node
+and Python operation names and explains intentional gaps. The Node and Python package suites check
+that every declared native method remains available. History parity tests also cover the returned
+revision identity, passage byte spans and the stable error codes.
+
 ## Master key location
 
 An encrypted store keeps its master key in `<store>/master.key` unless told otherwise. Precedence: the

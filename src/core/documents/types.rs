@@ -144,6 +144,7 @@ pub struct DocumentChunk {
 
 #[cfg_attr(feature = "node-api", napi_derive::napi(object))]
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct SearchOptions {
     pub k: Option<u32>,
@@ -244,6 +245,7 @@ impl Bm25 {
 
 #[cfg_attr(feature = "node-api", napi_derive::napi(object))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentResult {
     pub id: String,

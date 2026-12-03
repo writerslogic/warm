@@ -1,0 +1,134 @@
+{
+  "after_compaction": {
+    ".hms.lock": [
+      11,
+      4096
+    ],
+    "audit.effects.bin": [
+      8,
+      4096
+    ],
+    "documents.text": [
+      1355102,
+      1355776
+    ],
+    "indices.json": [
+      158,
+      4096
+    ],
+    "store.json": [
+      383,
+      4096
+    ],
+    "store.json.crc32": [
+      9,
+      4096
+    ],
+    "vectors_data.bin/CURRENT": [
+      30,
+      4096
+    ],
+    "vectors_data.bin/format.json": [
+      98,
+      4096
+    ],
+    "vectors_data.bin/format.json.crc32": [
+      9,
+      4096
+    ],
+    "vectors_data.bin/gen-415187-1796171297856614198/committed_end": [
+      20,
+      4096
+    ],
+    "vectors_data.bin/gen-415187-1796171297856614198/format.json": [
+      98,
+      4096
+    ],
+    "vectors_data.bin/gen-415187-1796171297856614198/format.json.crc32": [
+      9,
+      4096
+    ],
+    "vectors_data.bin/gen-415187-1796171297856614198/seg_0.bin": [
+      8388608,
+      5881856
+    ]
+  },
+  "before_compaction": {
+    ".hms.lock": [
+      11,
+      4096
+    ],
+    "audit.effects.bin": [
+      8,
+      4096
+    ],
+    "documents.text": [
+      1355102,
+      1355776
+    ],
+    "store.json": [
+      383,
+      4096
+    ],
+    "store.json.crc32": [
+      9,
+      4096
+    ],
+    "vectors_data.bin/committed_end": [
+      20,
+      4096
+    ],
+    "vectors_data.bin/format.json": [
+      98,
+      4096
+    ],
+    "vectors_data.bin/format.json.crc32": [
+      9,
+      4096
+    ],
+    "vectors_data.bin/seg_0.bin": [
+      8388608,
+      5279744
+    ]
+  },
+  "checkpoint_serving": false,
+  "compact_seconds": 0.22734823,
+  "documents": 2371,
+  "file_bytes_columns": [
+    "logical",
+    "allocated"
+  ],
+  "hybrid_ms": {
+    "p50": 0.188224,
+    "p95": 0.272319
+  },
+  "ingest_seconds": 0.637281236,
+  "lexical_ms": {
+    "p50": 0.06757600000000001,
+    "p95": 0.120607
+  },
+  "reopen_seconds": 0.615882215,
+  "returned_hits": 3840,
+  "rss_kib": {
+    "after_queries": {
+      "RssAnon": 30628,
+      "RssFile": 13060,
+      "VmHWM": 43688,
+      "VmRSS": 43688
+    },
+    "initial": {
+      "RssAnon": 676,
+      "RssFile": 3012,
+      "VmHWM": 3688,
+      "VmRSS": 3688
+    },
+    "reopen": {
+      "RssAnon": 30628,
+      "RssFile": 12868,
+      "VmHWM": 43496,
+      "VmRSS": 43496
+    }
+  },
+  "source_bytes": 1355097,
+  "style": "dense"
+}

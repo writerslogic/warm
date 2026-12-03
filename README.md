@@ -17,6 +17,7 @@
 [Website](https://writerslogic.com/warm) ·
 [Docs](https://writerslogic.com/warm/docs/) ·
 [Quickstart](docs/quickstart.md) ·
+[Compatibility](docs/security.md#stability-and-compatibility) ·
 [Contribute](CONTRIBUTING.md)
 
 ---

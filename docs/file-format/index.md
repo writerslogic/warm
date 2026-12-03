@@ -36,6 +36,20 @@ error. The payload is a `HMS-TXN` transaction of JSON mutation records. Compacti
 generation, verifies it, and switches `CURRENT` atomically. The document store can also be
 checkpointed to `documents.ckpt` so that replay starts after it.
 
+### Write acknowledgment
+
+WARM syncs authoritative journal frames before it acknowledges a committed write. A batch shares
+one sync and one recovery boundary. Reopen truncates an incomplete tail and restores the last
+complete transaction. Writable stores keep one exclusive writer. A storage error can leave the
+operation outcome uncertain, and a post-commit maintenance error can occur after the frame was
+made durable. Check the typed error and reconcile before retrying.
+
+`flush()` writes pending store data and derived caches. Derived indexes can be reconstructed from
+the journal. Sync guarantees depend on the filesystem and storage device honoring the host's
+sync calls. Compaction publishes a verified generation using an atomic pointer update. Verified
+deletion describes the live store and its retained generations. It provides no guarantee for
+storage blocks, external replicas, or prior backups.
+
 ## Versions
 
 Each artefact has its own version; a store is the combination. The same numbers are constants in

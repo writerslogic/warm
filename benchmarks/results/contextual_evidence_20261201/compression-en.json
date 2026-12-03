@@ -1,0 +1,136 @@
+{
+  "baseline": {
+    "block_table_bytes": 4960,
+    "dictionary_bytes": 28160,
+    "literal_bytes": 163168,
+    "literal_zstd_bytes": 107955,
+    "lz4_block_bytes": 135344,
+    "lz4_decode_ns": 1015794,
+    "lz4_total_bytes": 168500,
+    "omitted_tokens": 75391,
+    "raw_bytes": 226229,
+    "raw_tokens": 53637,
+    "zstd_block_bytes": 145079,
+    "zstd_block_total_bytes": 150075,
+    "zstd_decode_ns": 1965299,
+    "zstd_whole_bytes": 85795
+  },
+  "blocks": 619,
+  "input_sha256": {
+    "austen-emma.txt": "71b0923d75fcf2f1faa897b22da8de8e2476d7478a2b22388eb58a3420e00215",
+    "bryant-stories.txt": "c87f2c50a00055010f02edb6bb643aabe2473465da7f62db43cb4cda1a1c768d",
+    "burgess-busterbrown.txt": "7d8b1648ffeaa7268819c62852e5653f2f295528411c8c895ce3941581146331",
+    "carroll-alice.txt": "5ce9042c0d8536b072b61d4c7c4e6d70c72d9dbb5f3d816261326d9280749266",
+    "chesterton-brown.txt": "67027976205b4b30e367c704807f56c8ffac3e8ea6037d993e57ab1fe28447ec",
+    "edgeworth-parents.txt": "543b2162782f839b9917b88956acbd7507df37c543286c16c228b36dda0cf950",
+    "melville-moby_dick.txt": "dc2466ee3c2e6e2ea1f86233d142e4b5578fdc1d6f0ca657bee7572202a980c7"
+  },
+  "language": "en",
+  "model": {
+    "isolated": {
+      "build_s": 0.096140814,
+      "bytes": 60741,
+      "load_s": 0.001984854,
+      "sha256": "174207cdc03f3495d5b12f2754aa2f8414561d9166d7645603562f851eb4cefe"
+    },
+    "paragraph": {
+      "build_s": 0.941911291,
+      "bytes": 282446,
+      "load_s": 0.030668095,
+      "sha256": "aa0c58d381cbd887780fc427ec557f538a08a1e5adf8cc07c6c8f513ea970a46"
+    },
+    "sentence": {
+      "build_s": 0.766371578,
+      "bytes": 213182,
+      "load_s": 0.017011912,
+      "sha256": "d9c1511a575c2c99e378af16d7e6c29e8240530614a37ef57805e9ad121312a8"
+    }
+  },
+  "peak_rss_kib": 195612,
+  "training_blocks": 1496,
+  "variants": {
+    "compositional": {
+      "ascii_wire_tokens": 150961,
+      "decode_p50_ms": 0.372408,
+      "decode_p95_ms": 1.588191,
+      "encode_ns": 29606849,
+      "exact_blocks": 619,
+      "exact_words": 42805,
+      "frame_bytes": 167673,
+      "glyph_tokens": 257536,
+      "glyph_utf8_bytes": 670692,
+      "model_and_glossary_bytes": 292191,
+      "residual_uncompressed_bytes": 72942,
+      "total_persistent_bytes": 464860,
+      "words": 42805
+    },
+    "glossary": {
+      "decode_p50_ms": 0.339913,
+      "decode_p95_ms": 1.654354,
+      "exact_blocks": 1,
+      "exact_words": 31989,
+      "model_and_glossary_bytes": 282446,
+      "total_persistent_bytes": 395397,
+      "words": 42805
+    },
+    "isolated": {
+      "decode_p50_ms": 0.224694,
+      "decode_p95_ms": 0.875711,
+      "exact_blocks": 0,
+      "exact_words": 29308,
+      "model_and_glossary_bytes": 60741,
+      "total_persistent_bytes": 173692,
+      "words": 42805
+    },
+    "paragraph": {
+      "decode_p50_ms": 0.430019,
+      "decode_p95_ms": 1.680197,
+      "exact_blocks": 1,
+      "exact_words": 31989,
+      "model_and_glossary_bytes": 282446,
+      "total_persistent_bytes": 395397,
+      "words": 42805
+    },
+    "residual": {
+      "decode_p50_ms": 0.360337,
+      "decode_p95_ms": 1.532149,
+      "encode_ns": 15559765,
+      "exact_blocks": 619,
+      "exact_words": 42805,
+      "frame_bytes": 170406,
+      "model_and_glossary_bytes": 282446,
+      "residual_uncompressed_bytes": 74251,
+      "total_persistent_bytes": 457848,
+      "words": 42805
+    },
+    "selective": {
+      "decode_p50_ms": 0.364031,
+      "decode_p95_ms": 1.522723,
+      "encode_ns": 15969944,
+      "exact_blocks": 619,
+      "exact_words": 42805,
+      "frame_bytes": 185082,
+      "model_and_glossary_bytes": 282446,
+      "residual_uncompressed_bytes": 97363,
+      "total_persistent_bytes": 472524,
+      "words": 42805
+    },
+    "sentence": {
+      "decode_p50_ms": 0.4114,
+      "decode_p95_ms": 1.565497,
+      "exact_blocks": 1,
+      "exact_words": 32022,
+      "model_and_glossary_bytes": 213182,
+      "total_persistent_bytes": 326133,
+      "words": 42805
+    },
+    "source_fallback": {
+      "decode_p50_ms": 0.004555,
+      "decode_p95_ms": 0.008926,
+      "decoded_bytes": 226110,
+      "model_and_glossary_bytes": 282446,
+      "source_reads": 618,
+      "total_persistent_bytes": 545514
+    }
+  }
+}

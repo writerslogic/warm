@@ -119,6 +119,11 @@ differ. Chunk spans and overlapping passages cannot recover discarded source
 whitespace or unretained data; this is not a lossless original-document export.
 This method requires a server exposing the chunk-read endpoint.
 
+`client.query_history({"kind": "bounds"})` reads the journal bounds on warm-server 0.8.0.
+Use a returned position to look up a document, search passages or list revisions. The async client
+offers the same method. Use `delete_document(id, synchronous=True)` to wait for verified compaction.
+[HTTP history contract](https://github.com/writerslogic/warm/blob/main/docs/server/index.md#retained-history).
+
 After bulk ingestion, `client.maintain_document_index()` explicitly builds the server's
 exact dense document index and returns `{"documentIndexTrained": true}` when the
 store is eligible. Smaller or unsupported stores return `false` and use exact scanning.

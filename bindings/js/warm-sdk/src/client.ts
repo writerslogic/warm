@@ -134,13 +134,24 @@ export class WarmClient {
     return this.#transport.request('POST', '/api/v1/documents/batch', payload, signal, response<T.Added>(schemas.added))
   }
 
-  async deleteDocument(id: string, options: T.RequestOptions = {}): Promise<T.Deleted> {
-    return this.#transport.request('DELETE', `/api/v1/documents/${v.segment(id)}`, undefined, v.requestSignal(options), response<T.Deleted>(schemas.deleted))
+  async deleteDocument(id: string, options: T.DeleteDocumentOptions = {}): Promise<T.Deleted> {
+    const source = v.record(options, 'delete options', ['signal', 'purge', 'synchronous'])
+    const query = new URLSearchParams()
+    for (const key of ['purge', 'synchronous']) {
+      if (source[key] !== undefined) query.set(key, String(v.boolean(source[key], key)))
+    }
+    const params = query.toString()
+    const path = `/api/v1/documents/${v.segment(id)}${params ? `?${params}` : ''}`
+    return this.#transport.request('DELETE', path, undefined, v.signal(source.signal), response<T.Deleted>(schemas.deleted))
   }
 
   async readDocumentChunk(id: string, index = 0, options: T.RequestOptions = {}): Promise<T.DocumentChunkRecord> {
     const path = `/api/v1/documents/${v.segment(id)}/chunks/${v.integer(index, 'chunk index')}`
     return this.#transport.request('GET', path, undefined, v.requestSignal(options), response<T.DocumentChunkRecord>(schemas.chunk))
+  }
+
+  async queryHistory(request: T.HistoryRequest, options: T.RequestOptions = {}): Promise<T.HistoryResponse> {
+    return this.#transport.request('POST', '/api/v1/history', v.json(request), v.requestSignal(options), response<T.HistoryResponse>(schemas.queryHistory))
   }
 
   async stats(options: T.RequestOptions = {}): Promise<T.Stats> {

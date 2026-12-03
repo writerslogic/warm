@@ -72,7 +72,7 @@ pub fn dense(values: &[f64], input_dim: usize, what: &str) -> Result<(), ApiErro
     Ok(())
 }
 
-fn validate_document_id(id: &str) -> Result<(), ApiError> {
+pub(crate) fn validate_document_id(id: &str) -> Result<(), ApiError> {
     if id.is_empty()
         || id.len() > MAX_ID_BYTES
         || id.chars().any(char::is_control)

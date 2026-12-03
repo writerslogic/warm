@@ -1,0 +1,141 @@
+{
+  "baseline": {
+    "block_table_bytes": 1520,
+    "dictionary_bytes": 31744,
+    "literal_bytes": 147921,
+    "literal_zstd_bytes": 60904,
+    "lz4_block_bytes": 98673,
+    "lz4_decode_ns": 477020,
+    "lz4_total_bytes": 131973,
+    "omitted_tokens": 33515,
+    "raw_bytes": 258009,
+    "raw_tokens": 118831,
+    "zstd_block_bytes": 101344,
+    "zstd_block_total_bytes": 102900,
+    "zstd_decode_ns": 929488,
+    "zstd_whole_bytes": 56204
+  },
+  "blocks": 189,
+  "input_sha256": {
+    "1Sam.xml": "960432732c22286b82d80b6b25af8d10dc5f2e82a4e5e48b2e3a1b1eea17f3cb",
+    "2Sam.xml": "e7793e141ed94eadbd2dfb23936abbb4062e81a7dcd41114a6e36644f50b8333",
+    "Deut.xml": "04f8087442a1e67a631cd70f2ac4e42fe0a780ae132edb165a3a29f3f290358f",
+    "Esth.xml": "f9b5b8adaf504dcac409bb6a27c9328967f47eeb4e920070cd53ef5301299019",
+    "Exod.xml": "04868367cdacb6ccdc61488e923e20f918172042e6437842a0621f63ac5b847f",
+    "Gen.xml": "0526e5c9a5fb4d907847645f954ed3d1268fa69decbd872056cedd2668d86449",
+    "Jonah.xml": "1e1afcc3aaba1399d5c884ee106894c6bfca87c8c81fa57783ab75a923eee17d",
+    "Josh.xml": "a066200ab2269c0a86a2e9ba119a3d0fce8c5f7ecc44bb53ec134b83dffc6006",
+    "Judg.xml": "3b3a909f04041dbd52dc6b7293a96ce75d94db8a90fdeda878943db7b8fac57f",
+    "Lev.xml": "e21e70265c9ef500182f8ccb4f4e1186e5a79e1169d24cef23cc479baf07b191",
+    "Num.xml": "02e4febfcc027d10b3e35e4f091eae67a40d26f37b6254faac6b4af053fe4896",
+    "Ruth.xml": "fb6a2660383c7176941cb87b2be182ef634b66d49d057635869f4d9cb1f0a11e"
+  },
+  "language": "he",
+  "model": {
+    "isolated": {
+      "build_s": 0.037145822,
+      "bytes": 62310,
+      "load_s": 0.002311513,
+      "sha256": "0129543bfdc97fd8093b44c6dfaef33b221c609adcdf412c262e3b2fef1c465f"
+    },
+    "paragraph": {
+      "build_s": 0.21675861,
+      "bytes": 127013,
+      "load_s": 0.007194507,
+      "sha256": "f9017040c3d16c09c3b9b407f2cc3b04439c7b8b68a176552f71138c697fa0bf"
+    },
+    "sentence": {
+      "build_s": 0.157067757,
+      "bytes": 95292,
+      "load_s": 0.005169668,
+      "sha256": "c7906c55449efb6568f9849eab1335fadf27cc9217b1e560a6687a5d0ceb456b"
+    }
+  },
+  "peak_rss_kib": 141808,
+  "training_blocks": 351,
+  "variants": {
+    "compositional": {
+      "ascii_wire_tokens": 97261,
+      "decode_p50_ms": 0.423395,
+      "decode_p95_ms": 0.683017,
+      "encode_ns": 21132396,
+      "exact_blocks": 189,
+      "exact_words": 16812,
+      "frame_bytes": 107878,
+      "glyph_tokens": 165731,
+      "glyph_utf8_bytes": 431512,
+      "model_and_glossary_bytes": 132860,
+      "residual_uncompressed_bytes": 120904,
+      "total_persistent_bytes": 242294,
+      "words": 16812
+    },
+    "glossary": {
+      "decode_p50_ms": 0.29133,
+      "decode_p95_ms": 0.543053,
+      "exact_blocks": 0,
+      "exact_words": 9957,
+      "model_and_glossary_bytes": 127013,
+      "total_persistent_bytes": 189473,
+      "words": 16812
+    },
+    "isolated": {
+      "decode_p50_ms": 0.25823,
+      "decode_p95_ms": 0.393718,
+      "exact_blocks": 0,
+      "exact_words": 9834,
+      "model_and_glossary_bytes": 62310,
+      "total_persistent_bytes": 124770,
+      "words": 16812
+    },
+    "paragraph": {
+      "decode_p50_ms": 0.35994,
+      "decode_p95_ms": 0.660757,
+      "exact_blocks": 0,
+      "exact_words": 9957,
+      "model_and_glossary_bytes": 127013,
+      "total_persistent_bytes": 189473,
+      "words": 16812
+    },
+    "residual": {
+      "decode_p50_ms": 0.330426,
+      "decode_p95_ms": 0.572058,
+      "encode_ns": 8856824,
+      "exact_blocks": 189,
+      "exact_words": 16812,
+      "frame_bytes": 124519,
+      "model_and_glossary_bytes": 127013,
+      "residual_uncompressed_bytes": 126874,
+      "total_persistent_bytes": 253088,
+      "words": 16812
+    },
+    "selective": {
+      "decode_p50_ms": 0.33271,
+      "decode_p95_ms": 0.587455,
+      "encode_ns": 8659808,
+      "exact_blocks": 189,
+      "exact_words": 16812,
+      "frame_bytes": 132907,
+      "model_and_glossary_bytes": 127013,
+      "residual_uncompressed_bytes": 148608,
+      "total_persistent_bytes": 261476,
+      "words": 16812
+    },
+    "sentence": {
+      "decode_p50_ms": 0.295159,
+      "decode_p95_ms": 0.455107,
+      "exact_blocks": 0,
+      "exact_words": 9942,
+      "model_and_glossary_bytes": 95292,
+      "total_persistent_bytes": 157752,
+      "words": 16812
+    },
+    "source_fallback": {
+      "decode_p50_ms": 0.00855,
+      "decode_p95_ms": 0.012481,
+      "decoded_bytes": 258009,
+      "model_and_glossary_bytes": 127013,
+      "source_reads": 189,
+      "total_persistent_bytes": 292361
+    }
+  }
+}

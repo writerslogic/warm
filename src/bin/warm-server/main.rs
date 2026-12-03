@@ -17,6 +17,7 @@ mod bearer;
 mod config;
 mod documents;
 mod error;
+mod history;
 #[cfg(test)]
 mod import_tests;
 mod limits;

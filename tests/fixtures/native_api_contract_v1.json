@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "constructors": {
+    "rust": "WarmCore::new",
+    "node": "WarmMemorySystem",
+    "python": "Warm"
+  },
+  "operations": [
+    {"operation": "store_document", "rust": "memorize_document", "node": "memorizeDocument", "python": "memorize_document"},
+    {"operation": "store_documents", "rust": "memorize_documents", "node": "memorizeDocuments", "python": "memorize_documents"},
+    {"operation": "atomic_document_changes", "rust": "write_batch", "node": "writeBatch", "python": "write_batch"},
+    {"operation": "delete_document", "rust": "delete_document", "node": "deleteDocument", "python": "delete_document"},
+    {"operation": "search_passages", "rust": "search_documents", "node": "searchDocuments", "python": "search_documents"},
+    {"operation": "search_lexical_postings", "rust": "search_lexical", "node": "searchLexical", "python": "search_lexical"},
+    {"operation": "read_retained_chunk", "rust": "read_document_chunk", "node": "readDocumentChunk", "python": "read_document_chunk"},
+    {"operation": "store_revision", "rust": "revision", "node": "revision", "python": "revision"},
+    {"operation": "search_raw_vectors", "rust": "query_vector", "node": "queryVector", "python": "query_vector"},
+    {"operation": "retained_history", "rust": "query_history", "node": "queryHistory", "python": "query_history"},
+    {"operation": "list_document_metadata", "rust": "list_document_info", "node": "listDocuments", "python": null, "exception": "Python currently exposes document search and the history request surface."},
+    {"operation": "flush", "rust": "flush", "node": "flush", "python": null, "exception": "Python exposes close and context-manager lifecycle."},
+    {"operation": "background_compaction", "rust": "start_compaction", "node": "startCompaction", "python": null, "exception": "The compaction job handle is available in Rust and Node."},
+    {"operation": "vector_retrieval_diagnostics", "rust": "explain_query", "node": "explainQuery", "python": null, "exception": "Python explains fact recall through the memory API."},
+    {"operation": "store_triplet", "rust": "memorize_triplet", "node": "memorizeTriplet", "python": null, "exception": "The native relation API is available in Rust and Node. Python exposes fact memory and the separate phase substrate."},
+    {"operation": "query_triplet", "rust": "query_triplet", "node": "queryTriplet", "python": null, "exception": "The native relation API is available in Rust and Node. Python exposes fact memory and the separate phase substrate."}
+  ]
+}

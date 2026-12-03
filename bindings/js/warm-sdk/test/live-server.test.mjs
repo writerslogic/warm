@@ -71,6 +71,23 @@ test('portable client against the actual warm-server HTTP API', { timeout: 60000
     await assert.rejects(() => warm.readDocumentChunk(id), serviceError(404, 'not_found'))
   })
 
+  await t.test('retained history returns precise old passages and invalidates them after purge', async () => {
+    const warm = client('journal_history')
+    const id = 'source'
+    await warm.addDocuments([{ id, text: 'café🙂 before', vector: vector(0) }])
+    const { bounds: { latest: position } } = await warm.queryHistory({ kind: 'bounds' })
+    const at = { position }
+    await warm.addDocuments([{ id, text: 'after', vector: vector(1) }])
+    const { document } = await warm.queryHistory({ kind: 'document', id, at })
+    assert.equal(document.text, 'café🙂 before')
+    const { results } = await warm.queryHistory({ kind: 'search', query: 'before', at })
+    assert.equal(results[0].text, document.text)
+    assert.equal(results[0].endByte, Buffer.byteLength(document.text))
+    await warm.deleteDocument(id, { synchronous: true })
+    await assert.rejects(() => warm.queryHistory({ kind: 'document', id, at }),
+      serviceError(409, 'history_unavailable'))
+  })
+
   await t.test('authentication and tenant isolation cover both document and memory APIs', async () => {
     const alice = client('tenant_alice')
     const bob = client('tenant_bob')

@@ -26,7 +26,10 @@ pub const CODES: &[(&str, u16, &str)] = &[
     ("not_found", 404, "Not found"),
     ("method_not_allowed", 405, "Method not allowed"),
     ("request_timeout", 408, "Request timed out"),
+    ("cancelled", 408, "Request cancelled"),
+    ("deadline_exceeded", 408, "Operation deadline exceeded"),
     ("conflict", 409, "Conflict"),
+    ("history_unavailable", 409, "Historical state unavailable"),
     ("index_unavailable", 409, "Graph index unavailable"),
     (
         "idempotency_in_flight",

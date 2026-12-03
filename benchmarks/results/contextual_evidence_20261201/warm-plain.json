@@ -1,0 +1,135 @@
+{
+  "after_compaction": {
+    ".hms.lock": [
+      11,
+      4096
+    ],
+    "audit.effects.bin": [
+      8,
+      4096
+    ],
+    "documents.text": [
+      1355102,
+      1355776
+    ],
+    "indices.json": [
+      152,
+      4096
+    ],
+    "store.json": [
+      225,
+      4096
+    ],
+    "store.json.crc32": [
+      9,
+      4096
+    ],
+    "vectors_data.bin/CURRENT": [
+      30,
+      4096
+    ],
+    "vectors_data.bin/format.json": [
+      98,
+      4096
+    ],
+    "vectors_data.bin/format.json.crc32": [
+      9,
+      4096
+    ],
+    "vectors_data.bin/gen-415213-1796171299356613931/committed_end": [
+      20,
+      4096
+    ],
+    "vectors_data.bin/gen-415213-1796171299356613931/documents.ckpt": [
+      2905518,
+      2908160
+    ],
+    "vectors_data.bin/gen-415213-1796171299356613931/format.json": [
+      98,
+      4096
+    ],
+    "vectors_data.bin/gen-415213-1796171299356613931/format.json.crc32": [
+      9,
+      4096
+    ],
+    "vectors_data.bin/gen-415213-1796171299356613931/seg_0.bin": [
+      1048576,
+      4096
+    ]
+  },
+  "before_compaction": {
+    ".hms.lock": [
+      11,
+      4096
+    ],
+    "audit.effects.bin": [
+      8,
+      4096
+    ],
+    "documents.text": [
+      1355102,
+      1355776
+    ],
+    "store.json": [
+      225,
+      4096
+    ],
+    "store.json.crc32": [
+      9,
+      4096
+    ],
+    "vectors_data.bin/committed_end": [
+      20,
+      4096
+    ],
+    "vectors_data.bin/format.json": [
+      98,
+      4096
+    ],
+    "vectors_data.bin/format.json.crc32": [
+      9,
+      4096
+    ],
+    "vectors_data.bin/seg_0.bin": [
+      2097152,
+      1536000
+    ]
+  },
+  "checkpoint_serving": true,
+  "compact_seconds": 0.152963998,
+  "documents": 2371,
+  "file_bytes_columns": [
+    "logical",
+    "allocated"
+  ],
+  "hybrid_ms": null,
+  "ingest_seconds": 0.537152358,
+  "lexical_ms": {
+    "p50": 0.063432,
+    "p95": 0.09239399999999999
+  },
+  "reopen_seconds": 0.001544168,
+  "returned_hits": 1920,
+  "rss_kib": {
+    "after_queries": {
+      "RssAnon": 16572,
+      "RssFile": 10600,
+      "VmHWM": 28020,
+      "VmRSS": 27172
+    },
+    "initial": {
+      "RssAnon": 680,
+      "RssFile": 3140,
+      "VmHWM": 3820,
+      "VmRSS": 3820
+    },
+    "reopen": {
+      "RssAnon": 16572,
+      "RssFile": 10600,
+      "VmHWM": 28020,
+      "VmRSS": 27172
+    }
+  },
+  "source_bytes": 1355097,
+  "style": "plain"
+}

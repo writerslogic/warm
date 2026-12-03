@@ -57,8 +57,17 @@ response. Size-limit violations remain 413, and body deadlines remain 408.
 ### request_timeout
 408. The body did not arrive within `--body-timeout-seconds`.
 
+### cancelled
+408. A historical query was cancelled at a replay or retrieval boundary.
+
+### deadline_exceeded
+408. A historical query exceeded `--history-timeout-ms`.
+
 ### conflict
 409. The request conflicts with the current state (for example a tenant store closed while the operation was starting; retry).
+
+### history_unavailable
+409. The requested historical state has no retained journal position. Re-read the history bounds after compaction or use a retained position for writes without an ingest-time anchor.
 
 ### index_unavailable
 409. A query explicitly requested `index: "graph"`, but no graph index is built. Select `index: "exact"` or `"auto"` to allow a scan, or run index maintenance

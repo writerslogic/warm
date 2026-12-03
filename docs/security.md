@@ -93,6 +93,11 @@ unsafe behavior in a patch release and says so in the changelog.
 | Go, Java, .NET | binding version over the C ABI | package availability |
 | Swift, Kotlin, WebAssembly | binding version | experimental until a stable contract is declared |
 
+The Rust minimum supported version is declared by `rust-version` and checked in CI. A release
+that raises it records the new floor and the first affected version in the changelog. The native
+Node declarations and HTTP OpenAPI schema are built from their implementation and checked for
+drift. Releases document compatibility breaks, deprecations and migration steps in the changelog.
+
 The file-format promise: a store written by any 1.x opens read-write in every later 1.x without a
 migration, and released 0.x stores (v0.6.1 is in `tests/golden/`) open in the current code. The
 engine never converts a store silently; `warm-format upgrade` writes a new store and leaves the

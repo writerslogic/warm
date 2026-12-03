@@ -59,6 +59,51 @@ def docs(prefix: str):
     ]
 
 
+def test_document_history_keeps_revisions_until_verified_purge(server):
+    with WarmClient(url=server, api_key=API_KEY, tenant_id="document_history") as client:
+        def latest():
+            return client.query_history({"kind": "bounds"})["bounds"]["latest"]
+
+        old = latest()
+        client.add_documents([{"id": "source", "text": "café🙂 original", "vector": embedding(0)}])
+        v1 = latest()
+        # A fact's ingestion time anchors the preceding ordinary document write.
+        anchor = client.memory.remember("first history anchor", id="anchor_one")
+        anchor_time = anchor.ingest_time
+        client.add_documents([{"id": "source", "text": "updated passage", "vector": embedding(1)}])
+        v2 = latest()
+        source_at = lambda position: {"kind": "document", "id": "source", "at": {"position": position}}
+        assert client.query_history(source_at(old))["document"] is None
+        first = client.query_history(source_at(v1))["document"]
+        second = client.query_history(source_at(v2))["document"]
+        assert first["text"] == "café🙂 original"
+        assert second["text"] == "updated passage" and first["version"] != second["version"]
+        by_time = client.query_history({"kind": "document", "id": "source", "at": {"timeMs": anchor_time}})
+        assert by_time["document"] == first
+
+        historical = client.query_history({
+            "kind": "search", "at": {"position": v1}, "query": "original",
+            "options": {"documentIds": ["source"], "embedding": embedding(0)},
+        })["results"]
+        assert len(historical) == 1
+        assert historical[0]["version"] == first["version"]
+        assert historical[0]["endByte"] == len(first["text"].encode())
+
+        revisions = client.query_history({"kind": "revisions", "from": v1, "to": v2})["revisions"]
+        versions = [(r["version"], r["ended"]) for r in revisions if r["id"] == "source"]
+        assert versions == [(first["version"], v2), (second["version"], None)]
+
+        async def read_async():
+            async with AsyncWarmClient(url=server, api_key=API_KEY, tenant_id="document_history") as scoped:
+                return await scoped.query_history(source_at(v1))
+
+        assert asyncio.run(read_async())["document"] == first
+        client.delete_document("source", synchronous=True)
+        with pytest.raises(WarmError) as invalidated:
+            client.query_history(source_at(v1))
+        assert invalidated.value.code == "history_unavailable"
+
+
 def test_sync_client_end_to_end(server):
     with WarmClient(url=server, api_key=API_KEY, tenant_id="sync") as client:
         client.add_documents(docs("s")[:1])

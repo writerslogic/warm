@@ -5,6 +5,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
+## [0.8.0] - Unreleased
+
+### Added
+
+- Read retained document and raw-vector state by journal position, memory ingest time, or
+  revision interval through Rust, native Node and Python, HTTP, and both HTTP SDKs.
+- Historical requests support bounded replay and typed unavailable-state and resource errors.
+  Rust and the server support cooperative cancellation and deadlines during replay.
+- Both HTTP SDKs let callers wait for verified compaction when deleting a document.
+
+### Compatibility
+
+- Existing stores open without migration. Compaction invalidates older journal positions.
+- The release lockfile uses `sha2` 0.11.3 in place of the yanked 0.11.2.
+
 ## [0.7.10] - 2026-12-10
 
 ### Performance
@@ -13,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Performance
 - Select large top-k lazily, rank unions of four or more terms in windows, count mid-size lists through a bitmap and merge conjunction candidates a block at a time; release 0.7.9
+
 ## [0.7.8] - 2026-12-01
 
 ### Added

@@ -13,6 +13,23 @@ import pytest
 import writerslogic_warm as hm
 
 
+def test_retained_history_preserves_document_versions(tmp_path):
+    store = hm.Warm(256, str(tmp_path / "history"))
+    store.memorize_document({"id": "scene", "version": "v1", "text": "café🙂 evidence"})
+    before = store.query_history({"kind": "bounds"})["bounds"]["latest"]
+    store.memorize_document({"id": "scene", "version": "v2", "text": "correction"})
+    after = store.query_history({"kind": "bounds"})["bounds"]["latest"]
+    at = {"position": before}
+    doc = store.query_history({"kind": "document", "at": at, "id": "scene"})["document"]
+    assert (doc["version"], doc["text"]) == ("v1", "café🙂 evidence")
+    matches = store.query_history({"kind": "search", "at": at, "query": "evidence"})["results"]
+    assert matches[0]["endByte"] == len(doc["text"].encode())
+    revisions = store.query_history({"kind": "revisions", "from": before, "to": after})
+    assert [r["version"] for r in revisions["revisions"]] == ["v1", "v2"]
+    with pytest.raises(ValueError, match=r"\[invalid_request\]"):
+        store.query_history({"kind": "unknown"})
+
+
 def test_document_search_memory_and_vectors(tmp_path):
     store = hm.Warm(1024, str(tmp_path / "store"))
     assert store.memorize_document({"id": "harbor", "text": "The harbor opens at six in the morning."}) >= 1

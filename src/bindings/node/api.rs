@@ -544,6 +544,42 @@ impl WarmMemorySystem {
         run_async(move || Ok(core.get_document_info(&id)?.map(ListedDocument::from))).await
     }
 
+    /// Read retained document and raw vector history by position, ingest time, or interval.
+    #[napi(
+        ts_args_type = "request: { kind: 'bounds' } | { kind: 'document' | 'vector'; at: { position: { generation: string; offset: number } } | { timeMs: number }; id: string } | { kind: 'search'; at: { position: { generation: string; offset: number } } | { timeMs: number }; query: string; options?: SearchOptions } | { kind: 'revisions'; from: { generation: string; offset: number }; to: { generation: string; offset: number }; limit?: number }, timeoutMs?: number",
+        ts_return_type = "Promise<{ kind: 'bounds'; bounds: Record<'oldest' | 'latest', { generation: string; offset: number }> } | { kind: 'document'; position: { generation: string; offset: number }; document: (Omit<ListedDocument, 'sourceUri' | 'metadata'> & { sourceUri: string | null; metadata: unknown; text: string | null }) | null } | { kind: 'vector'; position: { generation: string; offset: number }; vector: { dimensions: number; indices: number[] } | null } | { kind: 'search'; position: { generation: string; offset: number }; results: Array<Omit<DocumentResult, 'sourceUri' | 'text' | 'metadata' | 'semanticScore'> & { sourceUri: string | null; text: string | null; metadata: unknown; semanticScore: number | null }> } | { kind: 'revisions'; revisions: Array<{ kind: 'document' | 'vector'; id: string; version: string | null; written: { generation: string; offset: number } | null; ended: { generation: string; offset: number } | null; deleted: boolean }> }>"
+    )]
+    pub async fn query_history(
+        &self,
+        request: serde_json::Value,
+        timeout_ms: Option<f64>,
+    ) -> Result<serde_json::Value> {
+        let core = self.core()?;
+        run_async(move || {
+            let request = serde_json::from_value(request)
+                .map_err(|e| crate::HistoryRequestError::Invalid(e.to_string()))?;
+            let control = timeout_ms
+                .map(|ms| {
+                    if ms.fract() != 0.0 || !(1.0..=600_000.0).contains(&ms) {
+                        return Err(crate::HistoryRequestError::Invalid(
+                            "timeoutMs must be an integer in 1..=600000".into(),
+                        ));
+                    }
+                    Ok(crate::HistoryControl::with_deadline(
+                        std::time::Instant::now() + std::time::Duration::from_millis(ms as u64),
+                    ))
+                })
+                .transpose()?;
+            let result = core.query_history(
+                &request,
+                &crate::HistoryOptions::default(),
+                control.as_ref(),
+            )?;
+            Ok(serde_json::to_value(result)?)
+        })
+        .await
+    }
+
     /// Opaque store revision. Equal values bracket an unchanged store on this handle.
     #[napi]
     pub fn revision(&self) -> Result<String> {

@@ -1,0 +1,3056 @@
+{
+  "cases": 240,
+  "context_cache_bytes": 3159439,
+  "context_cache_sha256": "06672e307eb23b7a95a8acf242e1a497564b932fb2baf94ba281a4d47db5d43c",
+  "cost": {
+    "dense_passage_vectors": {
+      "mean_bytes_per_case": 15315.2,
+      "total_bytes": 3675648
+    },
+    "exact_source_uncompressed": {
+      "mean_bytes_per_case": 5729.020833333333,
+      "total_bytes": 1374965
+    },
+    "sentence_routing": {
+      "mean_bytes_per_case": 580.3,
+      "total_bytes": 139272
+    },
+    "source_frames": {
+      "mean_bytes_per_case": 3484.8875,
+      "total_bytes": 836373
+    },
+    "source_tables": {
+      "mean_bytes_per_case": 704.8166666666667,
+      "total_bytes": 169156
+    },
+    "source_titles": {
+      "mean_bytes_per_case": 211.35833333333332,
+      "total_bytes": 50726
+    },
+    "term_dictionary": {
+      "mean_bytes_per_case": 5452.583333333333,
+      "total_bytes": 1308620
+    },
+    "term_postings": {
+      "mean_bytes_per_case": 4609.166666666667,
+      "total_bytes": 1106200
+    },
+    "title_adjacency": {
+      "mean_bytes_per_case": 188.1,
+      "total_bytes": 45144
+    }
+  },
+  "diagnostics": {
+    "128": {
+      "delivered": 23,
+      "paragraph_only_over_budget": 178,
+      "selection": 7,
+      "sentence_oracle_over_budget": 32
+    },
+    "256": {
+      "delivered": 123,
+      "paragraph_only_over_budget": 38,
+      "selection": 79
+    },
+    "512": {
+      "delivered": 182,
+      "paragraph_only_over_budget": 1,
+      "selection": 57
+    },
+    "candidate_pool": {
+      "complete_top10": 240,
+      "complete_top3": 144,
+      "complete_top6": 201
+    }
+  },
+  "inputs": {
+    "case_ids": [
+      "5a80522b5542996402f6a4c1",
+      "5a89fc665542993b751ca9de",
+      "5ab96c93554299743d22eb63",
+      "5ab9587d55429970cfb8ea7e",
+      "5a7b23d355429931da12c9f1",
+      "5a77f4755542992a6e59e01f",
+      "5ab42d6055429942dd415eb0",
+      "5a79d2fe5542994f819ef0c3",
+      "5ae0a09a5542993d6555ebc9",
+      "5a732ab25542991f29ee2d25",
+      "5ab439bd55429942dd415eee",
+      "5a7e6c725542991319bc94a4",
+      "5ae0e8c35542997b2ef7d064",
+      "5ab90d2755429916710eb0f0",
+      "5abdaa0f55429965af743dad",
+      "5ab672165542995eadeeffe0",
+      "5a7dc3275542997cc2c4749c",
+      "5ac35a7e554299741d48a257",
+      "5ae2dfd155429928c423951b",
+      "5ae2c4d75542991a06ce98d0",
+      "5adecc7755429975fa854f9d",
+      "5ab9d2e255429955dce3ed90",
+      "5a72ba1a5542992359bc318b",
+      "5ab6c65e554299710c8d1f58",
+      "5a84edf65542994c784dda8d",
+      "5a84ad3a5542992a431d1a8b",
+      "5ab9fe1255429939ce03dc40",
+      "5a8e5f1f5542995a26add4d6",
+      "5add2dae5542992c1e3a2558",
+      "5a7ce50f55429909bec76869",
+      "5a7499eb55429929fddd8470",
+      "5a8b24f955429949d91db4cd",
+      "5a75da235542992db94736f9",
+      "5a775bab5542994aec3b72a8",
+      "5ae531a95542990ba0bbb1fc",
+      "5ae544d75542990ba0bbb249",
+      "5ac3dfee554299204fd21eab",
+      "5ae0d4c9554299603e418468",
+      "5ae7f1e65542994a481bbe4a",
+      "5a8f6b7c5542992414482abc",
+      "5ac0d981554299012d1db646",
+      "5ab4f8c95542990594ba9cbb",
+      "5a78e9d155429970f5fffdcc",
+      "5abd44d955429933744ab760",
+      "5a8777395542996e4f3087f3",
+      "5a818387554299260e20a291",
+      "5a810c44554299260e20a221",
+      "5ae6911955429908198fa626",
+      "5ab5d9af554299494045f07e",
+      "5a8f51695542992414482a3e",
+      "5ae0a48155429945ae9593df",
+      "5ab7fd6b5542990e739ec7b5",
+      "5ab529965542990594ba9d1e",
+      "5a7def0d5542990b8f503af9",
+      "5a790e69554299148911f9d7",
+      "5a8a70ea55429970aeb702e4",
+      "5ab840e255429934fafe6d3b",
+      "5a7f89c75542994857a76775",
+      "5ae4083755429970de88d885",
+      "5ab85c8d55429934fafe6d84",
+      "5a7302b75542991f9a20c5fd",
+      "5a8c78a8554299585d9e36bc",
+      "5adc0e395542996e685252c1",
+      "5ab322b1554299194fa93570",
+      "5a8b3de95542997f31a41cc3",
+      "5a8fc0065542997ba9cb3318",
+      "5ae5caff554299546bf82f69",
+      "5a7224ab55429971e9dc92dd",
+      "5a74c3f455429979e2882a0a",
+      "5ae357745542992f92d8229b",
+      "5a81db0b5542990a1d231ee2",
+      "5ab82e195542992aa3b8c8a8",
+      "5abde0655542991f6610608b",
+      "5a8b4fcc55429949d91db541",
+      "5ab846e155429919ba4e229c",
+      "5a8bc1565542996e8ac88a0c",
+      "5a7b695f5542997c3ec97156",
+      "5abca6375542993a06baf946",
+      "5a7e02e05542995ed0d1667c",
+      "5a773d8955429966f1a36cc4",
+      "5add3e2b5542997545bbbcf5",
+      "5adbe2c65542996e68525274",
+      "5ae3368b5542991a06ce995b",
+      "5ae68fb45542991bbc97612a",
+      "5a8ff83c55429916514e73f3",
+      "5a8d93bf554299068b959d46",
+      "5adfa6db55429942ec259ad6",
+      "5ae1436e55429901ffe4ae31",
+      "5a862974554299211dda2a95",
+      "5ab5fcae554299110f2199ad",
+      "5ab98608554299131ca42362",
+      "5ae234e85542994d89d5b395",
+      "5ade45c75542992fa25da720",
+      "5a86578755429960ec39b668",
+      "5a863b27554299211dda2ab6",
+      "5add78bf5542992ae4cec57b",
+      "5a7e0c045542995f4f4023c5",
+      "5a7cc59c55429909bec767fb",
+      "5a7c17c95542990527d5544d",
+      "5ae4c2b95542995dadf243ef",
+      "5a8efb5a55429918e830d172",
+      "5ae603a65542996de7b71af3",
+      "5a73987c55429978a71e9039",
+      "5a7a8a9c554299042af8f666",
+      "5adbcd475542996e68525240",
+      "5a85597c5542997175ce1fba",
+      "5abdc8e755429965af743e3f",
+      "5a810006554299260e20a1f6",
+      "5add15d15542994ed6169c70",
+      "5ae14b5c55429920d52343aa",
+      "5a877fa45542993e715abf84",
+      "5ae446175542995ad6573d1f",
+      "5ab95dd8554299743d22eb13",
+      "5a7bc42e554299294a54aabe",
+      "5a74b55455429974ef308c39",
+      "5a89fb525542993b751ca9d6",
+      "5a89217455429938390d4039",
+      "5a812d0555429938b61422e1",
+      "5a7f669a5542994857a76729",
+      "5a72f74a55429901807daf59",
+      "5ae39fb85542990afbd1e197",
+      "5a81d59a55429903bc27b9d6",
+      "5adbcc085542996e6852523c",
+      "5ab4071955429976abd1bd38",
+      "5ade3af855429939a52fe867",
+      "5a819e2755429903bc27b988",
+      "5adce36e5542990d50227d55",
+      "5a8e494e5542995a26add4c8",
+      "5ae38b115542990afbd1e183",
+      "5a86399e5542994775f60733",
+      "5ae31ca155429928c4239608",
+      "5ac39f7b554299218029dbe7",
+      "5abc0a5d5542993f40c73c64",
+      "5ae7535c5542997b22f6a6d8",
+      "5adface25542995ec70e906c",
+      "5adce0f455429947343537bd",
+      "5add60905542995b365fab1d",
+      "5adee8ff55429975fa854fb8",
+      "5ac2bbd0554299218029db09",
+      "5ac275e755429921a00aaf81",
+      "5a84b5ac5542991dd0999da4",
+      "5aba901055429955dce3ee87",
+      "5a7fc6e45542992e7d278d73",
+      "5a8f536c5542992414482a4e",
+      "5ae02b6c55429924de1b7044",
+      "5a716eeb5542994082a3e82e",
+      "5a7270395542992359bc30a8",
+      "5ab5e8935542997d4ad1f23b",
+      "5a7c6fde55429907fabeef87",
+      "5a7782b95542995d8318117f",
+      "5abd9b5255429924427fd06a",
+      "5ab3bb7b55429969a97a8198",
+      "5a7e02b75542997cc2c474f3",
+      "5ae444b55542996836b02c63",
+      "5ac406c155429919431738fc",
+      "5ade66dd55429975fa854ebe",
+      "5ac261265542992f1f2b3896",
+      "5a78b386554299148911f949",
+      "5a8e068b5542995085b37384",
+      "5abc0dfe55429959677d6a05",
+      "5ab9560855429970cfb8ea73",
+      "5ae048a255429924de1b708e",
+      "5ab6c47e55429954757d3368",
+      "5a7982435542994bb945701f",
+      "5ae490a85542995ad6573d9d",
+      "5ac2c4fe554299218029db3b",
+      "5ae1e4095542997283cd22bf",
+      "5a7d003b55429907fabef0a1",
+      "5a7f62405542992e7d278cf0",
+      "5abd0eae5542996e802b46d4",
+      "5a77a3905542992a6e59df40",
+      "5ae537a855429960a22e0266",
+      "5ae564a155429960a22e02e4",
+      "5ade1eda55429975fa854e71",
+      "5a8d7e1055429941ae14dfd8",
+      "5ac06191554299294b218fab",
+      "5ae13f3c5542997b2ef7d168",
+      "5a85b0c85542994c784ddb40",
+      "5a7a567255429941d65f25bd",
+      "5ac4deff554299076e296e26",
+      "5ac2db67554299657fa290a6",
+      "5abc2e1c554299700f9d7806",
+      "5a73984355429908901be307",
+      "5a77f2af5542995d83181333",
+      "5ac4ec9955429924173fb4da",
+      "5a7f660555429969796c1a2e",
+      "5a70f39c5542994082a3e429",
+      "5ae56a3f5542992663a4f1f4",
+      "5a7e05ba5542995f4f402392",
+      "5ab482815542990594ba9c3d",
+      "5a8ad8b65542992d82986fa2",
+      "5abf1a6b5542997ec76fd3c1",
+      "5a8ad6805542992d82986f93",
+      "5ae4ca6355429913cc204507",
+      "5ab7f22a5542991d322237d4",
+      "5ae5b06e554299546bf82f2a",
+      "5a79abef5542994bb9457035",
+      "5a82c51055429966c78a6a8d",
+      "5ab3d1b85542992ade7c6eba",
+      "5ac017f4554299012d1db5a2",
+      "5aba902455429901930fa834",
+      "5a7a05485542990783324def",
+      "5ae4f96755429913cc204551",
+      "5a87f3cb5542994846c1ce03",
+      "5a78d2b955429974737f78c0",
+      "5abb6ece5542992ccd8e7f40",
+      "5ac559bd5542993e66e82328",
+      "5a80f793554299260e20a1e1",
+      "5a84a1c85542992a431d1a7c",
+      "5a7ba8fc5542995eb53be986",
+      "5ac007cc5542996f0d89cb0b",
+      "5ae370295542992e3233c402",
+      "5ab6a3a3554299710c8d1f0d",
+      "5ac005a15542997719eab6fc",
+      "5ac24d725542996366519966",
+      "5ade618e554299728e26c700",
+      "5abf44025542993fe9a41def",
+      "5ade38d8554299728e26c680",
+      "5a7313865542994cef4bc442",
+      "5abd74c95542993062266ca2",
+      "5a8dd47c5542995a26add3fa",
+      "5ac3e0f7554299194317388b",
+      "5ae1681b554299422ee9967c",
+      "5adf5c175542995ec70e8fd0",
+      "5ac3a4ab5542993915413870",
+      "5abdc18555429965af743e2b",
+      "5a863d2d5542991e771815d2",
+      "5ab514dc5542990594ba9cfa",
+      "5a7647505542992d0ec06089",
+      "5a7f53445542992097ad2f15",
+      "5ae3e84b5542996836b02bf0",
+      "5ae4a75a55429913cc2044bc",
+      "5a8f84505542992414482aef",
+      "5a7b4073554299042af8f733",
+      "5abaa32655429955dce3eeaa",
+      "5abbf3845542993f40c73c2e",
+      "5a8db348554299068b959dc2",
+      "5ae00a27554299025d62a3bb",
+      "5a74b4e555429929fddd84c2",
+      "5abb2f245542996cc5e49fd2"
+    ],
+    "case_order_sha256": "7d5cb033c1f518a3382835d29b9a7c6b3c46cba9a557fe9719b4ec84d5818032",
+    "hotpot_sha256": "c20b638ca82b21d04fe12e14ff417ad05153d4d215a65de54497fca4e972f7c6",
+    "split": "hotpot",
+    "vectors": {
+      "legacy": false,
+      "pack_bytes": 34065777,
+      "pack_sha256": "6a1cc24734a57e4524ecdab1466b2c14535a059b393c76c418ca458ec29602dd",
+      "passages": {
+        "elapsed_s": 133.3532755489996,
+        "rows": 2393
+      },
+      "queries": {
+        "elapsed_s": 1.9359315519996017,
+        "rows": 240
+      }
+    },
+    "wiki_sha256": null
+  },
+  "primary_budget": 256,
+  "process_peak_rss_kib": 384016,
+  "results": {
+    "128": {
+      "adaptive": {
+        "complete": 70,
+        "complete_bits_little_endian": "208020384a2002e3062200a3825011504783653905045830a2a268940380",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 56,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 14,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 1437.9666666666667,
+        "mean_evidence_recall": 0.5989583333333334,
+        "mean_expanded_sources": 2.8833333333333333,
+        "mean_tokens": 122.4,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              11.25,
+              24.583333333333332
+            ],
+            "delta_pp": 17.916666666666668,
+            "exact_p": 6.114156572521502e-07,
+            "gained": 59,
+            "lost": 16
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -0.8333333333333334,
+              8.333333333333332
+            ],
+            "delta_pp": 3.75,
+            "exact_p": 0.16275565745308995,
+            "gained": 21,
+            "lost": 12
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              13.333333333333334,
+              25.833333333333336
+            ],
+            "delta_pp": 19.583333333333332,
+            "exact_p": 1.3477668518977772e-08,
+            "gained": 59,
+            "lost": 12
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 86,
+        "selector_ms": {
+          "p50": 0.1828785,
+          "p95": 0.3273374999999999
+        },
+        "source_ms": {
+          "p50": 0.0295525,
+          "p95": 0.05195659999999979
+        }
+      },
+      "always_closure": {
+        "complete": 67,
+        "complete_bits_little_endian": "208020384e2002e304220083825011504783651105045830a2a268940380",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 53,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 14,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 1404.9416666666666,
+        "mean_evidence_recall": 0.5902777777777779,
+        "mean_expanded_sources": 2.845833333333333,
+        "mean_tokens": 122.16666666666667,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              10.0,
+              23.333333333333332
+            ],
+            "delta_pp": 16.666666666666664,
+            "exact_p": 1.652519847797991e-06,
+            "gained": 55,
+            "lost": 15
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -2.083333333333333,
+              7.083333333333333
+            ],
+            "delta_pp": 2.5,
+            "exact_p": 0.37708558747544885,
+            "gained": 19,
+            "lost": 13
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              12.5,
+              24.583333333333332
+            ],
+            "delta_pp": 18.333333333333332,
+            "exact_p": 3.601449657605633e-08,
+            "gained": 55,
+            "lost": 11
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 84,
+        "selector_ms": {
+          "p50": 0.1836045,
+          "p95": 0.31757805
+        },
+        "source_ms": {
+          "p50": 0.030874,
+          "p95": 0.04916339999999998
+        }
+      },
+      "card_hops": {
+        "complete": 28,
+        "complete_bits_little_endian": "20c080100020004000000203805010000280a00040101030802000142000",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 24,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 4,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 768.8708333333333,
+        "mean_evidence_recall": 0.4486805555555555,
+        "mean_expanded_sources": 1.725,
+        "mean_tokens": 109.19583333333334,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -4.583333333333333,
+              5.416666666666667
+            ],
+            "delta_pp": 0.4166666666666667,
+            "exact_p": 1.0,
+            "gained": 21,
+            "lost": 20
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -19.166666666666668,
+              -8.75
+            ],
+            "delta_pp": -13.750000000000002,
+            "exact_p": 1.9646537765538596e-06,
+            "gained": 8,
+            "lost": 41
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -2.9166666666666665,
+              7.083333333333333
+            ],
+            "delta_pp": 2.083333333333333,
+            "exact_p": 0.5113757815852296,
+            "gained": 21,
+            "lost": 16
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 43,
+        "selector_ms": {
+          "p50": 0.213216,
+          "p95": 0.3588223999999999
+        },
+        "source_ms": {
+          "p50": 0.0341795,
+          "p95": 0.07059065
+        }
+      },
+      "dense": {
+        "complete": 27,
+        "complete_bits_little_endian": "0000060004000000002000c4005010020158024040001040c00088100090",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 17,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 10,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 434.20416666666665,
+        "mean_evidence_recall": 0.46631944444444445,
+        "mean_expanded_sources": 1.4,
+        "mean_tokens": 100.90833333333333,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              0.0,
+              0.0
+            ],
+            "delta_pp": 0.0,
+            "exact_p": 1.0,
+            "gained": 0,
+            "lost": 0
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -20.833333333333336,
+              -7.5
+            ],
+            "delta_pp": -14.166666666666666,
+            "exact_p": 9.612986582365393e-05,
+            "gained": 20,
+            "lost": 54
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              0.4166666666666667,
+              3.3333333333333335
+            ],
+            "delta_pp": 1.6666666666666667,
+            "exact_p": 0.125,
+            "gained": 4,
+            "lost": 0
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 53,
+        "selector_ms": {
+          "p50": 0.00109,
+          "p95": 0.001700399999999998
+        },
+        "source_ms": {
+          "p50": 0.019611999999999997,
+          "p95": 0.03771099999999999
+        }
+      },
+      "entity_filter": {
+        "complete": 12,
+        "complete_bits_little_endian": "000000000000000000000080001000000150004000000040c00088100000",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 3,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 9,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 328.6125,
+        "mean_evidence_recall": 0.41513888888888884,
+        "mean_expanded_sources": 1.0291666666666666,
+        "mean_tokens": 76.62916666666666,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -9.583333333333334,
+              -3.3333333333333335
+            ],
+            "delta_pp": -6.25,
+            "exact_p": 6.103515625e-05,
+            "gained": 0,
+            "lost": 15
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -26.666666666666668,
+              -14.583333333333334
+            ],
+            "delta_pp": -20.416666666666668,
+            "exact_p": 3.1632431884368734e-10,
+            "gained": 8,
+            "lost": 57
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -7.916666666666666,
+              -1.6666666666666667
+            ],
+            "delta_pp": -4.583333333333333,
+            "exact_p": 0.00738525390625,
+            "gained": 2,
+            "lost": 13
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 41,
+        "selector_ms": {
+          "p50": 0.000375,
+          "p95": 0.00114435
+        },
+        "source_ms": {
+          "p50": 0.014695,
+          "p95": 0.02503055
+        }
+      },
+      "flat": {
+        "complete": 61,
+        "complete_bits_little_endian": "20842039422002c1020208838310115052a1681006141d3082a248048380",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 46,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 15,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 1394.4083333333333,
+        "mean_evidence_recall": 0.5863888888888888,
+        "mean_expanded_sources": 2.8208333333333333,
+        "mean_tokens": 122.72083333333333,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              7.5,
+              20.833333333333336
+            ],
+            "delta_pp": 14.166666666666666,
+            "exact_p": 9.612986582365393e-05,
+            "gained": 54,
+            "lost": 20
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              0.0,
+              0.0
+            ],
+            "delta_pp": 0.0,
+            "exact_p": 1.0,
+            "gained": 0,
+            "lost": 0
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              9.583333333333334,
+              22.083333333333332
+            ],
+            "delta_pp": 15.833333333333332,
+            "exact_p": 5.85395552938811e-06,
+            "gained": 54,
+            "lost": 16
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 79,
+        "selector_ms": {
+          "p50": 0.160411,
+          "p95": 0.2657273999999998
+        },
+        "source_ms": {
+          "p50": 0.039886000000000005,
+          "p95": 0.08295939999999999
+        }
+      },
+      "lexical": {
+        "complete": 19,
+        "complete_bits_little_endian": "000004000400000000200084004010020158020000001000800080100090",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 13,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 6,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 440.9375,
+        "mean_evidence_recall": 0.4502083333333333,
+        "mean_expanded_sources": 1.4166666666666667,
+        "mean_tokens": 102.325,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -5.833333333333333,
+              -1.25
+            ],
+            "delta_pp": -3.3333333333333335,
+            "exact_p": 0.0078125,
+            "gained": 0,
+            "lost": 8
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -23.76041666666666,
+              -11.25
+            ],
+            "delta_pp": -17.5,
+            "exact_p": 4.3028401315359276e-07,
+            "gained": 14,
+            "lost": 56
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -3.75,
+              0.0
+            ],
+            "delta_pp": -1.6666666666666667,
+            "exact_p": 0.21875,
+            "gained": 1,
+            "lost": 5
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 50,
+        "selector_ms": {
+          "p50": 0.001071,
+          "p95": 0.0018495499999999958
+        },
+        "source_ms": {
+          "p50": 0.017901,
+          "p95": 0.03402934999999999
+        }
+      },
+      "no_bridges": {
+        "complete": 63,
+        "complete_bits_little_endian": "20802038422002e104220083825011504783e13804141830a2a260940380",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 50,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 13,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 1427.4666666666667,
+        "mean_evidence_recall": 0.5788194444444444,
+        "mean_expanded_sources": 2.841666666666667,
+        "mean_tokens": 122.57916666666667,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              8.333333333333332,
+              21.666666666666668
+            ],
+            "delta_pp": 15.0,
+            "exact_p": 1.919969240032143e-05,
+            "gained": 53,
+            "lost": 17
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -3.3333333333333335,
+              5.0
+            ],
+            "delta_pp": 0.8333333333333334,
+            "exact_p": 0.8505540192127228,
+            "gained": 15,
+            "lost": 13
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              10.416666666666668,
+              22.916666666666664
+            ],
+            "delta_pp": 16.666666666666664,
+            "exact_p": 7.237175237417024e-07,
+            "gained": 53,
+            "lost": 13
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 81,
+        "selector_ms": {
+          "p50": 0.1820835,
+          "p95": 0.32281784999999996
+        },
+        "source_ms": {
+          "p50": 0.0342325,
+          "p95": 0.06922084999999999
+        }
+      },
+      "no_closure": {
+        "complete": 70,
+        "complete_bits_little_endian": "208020b9422002c3c02208a3825011504783641905045d30a2a268940300",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 57,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 13,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 1505.5875,
+        "mean_evidence_recall": 0.601736111111111,
+        "mean_expanded_sources": 2.995833333333333,
+        "mean_tokens": 122.6625,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              11.25,
+              24.583333333333332
+            ],
+            "delta_pp": 17.916666666666668,
+            "exact_p": 8.909847968334874e-07,
+            "gained": 60,
+            "lost": 17
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -0.8333333333333334,
+              7.916666666666666
+            ],
+            "delta_pp": 3.75,
+            "exact_p": 0.13604594767093658,
+            "gained": 19,
+            "lost": 10
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              13.333333333333334,
+              26.25
+            ],
+            "delta_pp": 19.583333333333332,
+            "exact_p": 2.3070738505242644e-08,
+            "gained": 60,
+            "lost": 13
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 83,
+        "selector_ms": {
+          "p50": 0.187244,
+          "p95": 0.3079879
+        },
+        "source_ms": {
+          "p50": 0.032317,
+          "p95": 0.06353919999999995
+        }
+      },
+      "ppr_passages": {
+        "complete": 23,
+        "complete_bits_little_endian": "000006000000000000200084005010020158020040001000c00088100090",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 16,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 7,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 437.81666666666666,
+        "mean_evidence_recall": 0.46652777777777776,
+        "mean_expanded_sources": 1.4375,
+        "mean_tokens": 102.0125,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -3.3333333333333335,
+              -0.4166666666666667
+            ],
+            "delta_pp": -1.6666666666666667,
+            "exact_p": 0.125,
+            "gained": 0,
+            "lost": 4
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -22.083333333333332,
+              -9.583333333333334
+            ],
+            "delta_pp": -15.833333333333332,
+            "exact_p": 5.85395552938811e-06,
+            "gained": 16,
+            "lost": 54
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -1.25,
+              1.25
+            ],
+            "delta_pp": 0.0,
+            "exact_p": 1.0,
+            "gained": 1,
+            "lost": 1
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 50,
+        "selector_ms": {
+          "p50": 0.00172,
+          "p95": 0.0037498999999999996
+        },
+        "source_ms": {
+          "p50": 0.020596999999999997,
+          "p95": 0.03335869999999997
+        }
+      },
+      "qualifier": {
+        "complete": 65,
+        "complete_bits_little_endian": "20802038462402c1060208838310114012a3683016141d1022a05c148381",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 50,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 15,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 1354.2083333333333,
+        "mean_evidence_recall": 0.5935416666666666,
+        "mean_expanded_sources": 2.7916666666666665,
+        "mean_tokens": 122.81666666666666,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              9.166666666666666,
+              22.916666666666664
+            ],
+            "delta_pp": 15.833333333333332,
+            "exact_p": 1.4836899336372363e-05,
+            "gained": 57,
+            "lost": 19
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -1.6666666666666667,
+              5.0
+            ],
+            "delta_pp": 1.6666666666666667,
+            "exact_p": 0.480682373046875,
+            "gained": 11,
+            "lost": 7
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              11.25,
+              24.166666666666668
+            ],
+            "delta_pp": 17.5,
+            "exact_p": 6.539968221733264e-07,
+            "gained": 57,
+            "lost": 15
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 94,
+        "selector_ms": {
+          "p50": 0.14899400000000002,
+          "p95": 0.24033224999999994
+        },
+        "source_ms": {
+          "p50": 0.031098,
+          "p95": 0.06351394999999987
+        }
+      },
+      "ranked": {
+        "complete": 23,
+        "complete_bits_little_endian": "000006000400000000200084005010020158000040001000c00088100090",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 16,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 7,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 436.25,
+        "mean_evidence_recall": 0.4602777777777778,
+        "mean_expanded_sources": 1.4166666666666667,
+        "mean_tokens": 101.5,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -3.3333333333333335,
+              -0.4166666666666667
+            ],
+            "delta_pp": -1.6666666666666667,
+            "exact_p": 0.125,
+            "gained": 0,
+            "lost": 4
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -22.083333333333332,
+              -9.583333333333334
+            ],
+            "delta_pp": -15.833333333333332,
+            "exact_p": 5.85395552938811e-06,
+            "gained": 16,
+            "lost": 54
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              0.0,
+              0.0
+            ],
+            "delta_pp": 0.0,
+            "exact_p": 1.0,
+            "gained": 0,
+            "lost": 0
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 50,
+        "selector_ms": {
+          "p50": 0.001383,
+          "p95": 0.0018855999999999999
+        },
+        "source_ms": {
+          "p50": 0.0309995,
+          "p95": 0.05589534999999998
+        }
+      },
+      "ranked6": {
+        "complete": 20,
+        "complete_bits_little_endian": "000006000400000000200080005010000150000040001000c00088100090",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 13,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 7,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 426.4791666666667,
+        "mean_evidence_recall": 0.4519444444444444,
+        "mean_expanded_sources": 1.3708333333333333,
+        "mean_tokens": 99.11666666666666,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -5.416666666666667,
+              -0.8333333333333334
+            ],
+            "delta_pp": -2.9166666666666665,
+            "exact_p": 0.015625,
+            "gained": 0,
+            "lost": 7
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -23.333333333333332,
+              -10.833333333333334
+            ],
+            "delta_pp": -17.083333333333332,
+            "exact_p": 4.4658346801823307e-07,
+            "gained": 13,
+            "lost": 54
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -2.9166666666666665,
+              0.0
+            ],
+            "delta_pp": -1.25,
+            "exact_p": 0.25,
+            "gained": 0,
+            "lost": 3
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 47,
+        "selector_ms": {
+          "p50": 0.0009274999999999999,
+          "p95": 0.001630449999999998
+        },
+        "source_ms": {
+          "p50": 0.0159525,
+          "p95": 0.023542299999999995
+        }
+      },
+      "repair_coverage": {
+        "complete": 16,
+        "complete_bits_little_endian": "000006000000000000200080005010000150000000001000800088000090",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 9,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 7,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 398.275,
+        "mean_evidence_recall": 0.44222222222222224,
+        "mean_expanded_sources": 1.2583333333333333,
+        "mean_tokens": 92.54583333333333,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -7.5,
+              -2.083333333333333
+            ],
+            "delta_pp": -4.583333333333333,
+            "exact_p": 0.0009765625,
+            "gained": 0,
+            "lost": 11
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -24.583333333333332,
+              -12.916666666666668
+            ],
+            "delta_pp": -18.75,
+            "exact_p": 6.108279451688681e-09,
+            "gained": 9,
+            "lost": 54
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -5.0,
+              -0.8333333333333334
+            ],
+            "delta_pp": -2.9166666666666665,
+            "exact_p": 0.015625,
+            "gained": 0,
+            "lost": 7
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 45,
+        "selector_ms": {
+          "p50": 0.0403115,
+          "p95": 0.07122989999999998
+        },
+        "source_ms": {
+          "p50": 0.02205,
+          "p95": 0.03899884999999997
+        }
+      },
+      "uniform_diversity": {
+        "complete": 67,
+        "complete_bits_little_endian": "208020384a2002e3862200a382d01110478368380504483082a268940380",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 54,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 13,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 1500.35,
+        "mean_evidence_recall": 0.5868055555555555,
+        "mean_expanded_sources": 3.0166666666666666,
+        "mean_tokens": 122.30833333333334,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              10.0,
+              23.333333333333332
+            ],
+            "delta_pp": 16.666666666666664,
+            "exact_p": 3.3971668169915196e-06,
+            "gained": 57,
+            "lost": 17
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -2.083333333333333,
+              7.083333333333333
+            ],
+            "delta_pp": 2.5,
+            "exact_p": 0.37708558747544885,
+            "gained": 19,
+            "lost": 13
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              12.083333333333334,
+              24.583333333333332
+            ],
+            "delta_pp": 18.333333333333332,
+            "exact_p": 1.0289941458812896e-07,
+            "gained": 57,
+            "lost": 13
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 84,
+        "selector_ms": {
+          "p50": 0.1970045,
+          "p95": 0.32654559999999977
+        },
+        "source_ms": {
+          "p50": 0.0314135,
+          "p95": 0.05963724999999996
+        }
+      }
+    },
+    "256": {
+      "adaptive": {
+        "complete": 129,
+        "complete_bits_little_endian": "608e2ab94e6486cbc62342b383dc117157e3ed7ff734dd76b2a2fe97c397",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 95,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 34,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2326.575,
+        "mean_evidence_recall": 0.7723611111111112,
+        "mean_expanded_sources": 4.554166666666666,
+        "mean_tokens": 249.9125,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -2.5,
+              14.166666666666666
+            ],
+            "delta_pp": 5.833333333333333,
+            "exact_p": 0.20649820735970978,
+            "gained": 60,
+            "lost": 46
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -1.25,
+              7.916666666666666
+            ],
+            "delta_pp": 3.3333333333333335,
+            "exact_p": 0.21532714972272515,
+            "gained": 20,
+            "lost": 12
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -5.0,
+              10.416666666666668
+            ],
+            "delta_pp": 2.5,
+            "exact_p": 0.6024122776961509,
+            "gained": 49,
+            "lost": 43
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 132,
+        "selector_ms": {
+          "p50": 0.2922525,
+          "p95": 0.5497588499999999
+        },
+        "source_ms": {
+          "p50": 0.056292,
+          "p95": 0.11450204999999997
+        }
+      },
+      "always_closure": {
+        "complete": 130,
+        "complete_bits_little_endian": "608e2ab94e6586cbc62342b383dc317157e3ed7ff734dd76a2e27e97c397",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 96,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 34,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2287.9708333333333,
+        "mean_evidence_recall": 0.7731944444444444,
+        "mean_expanded_sources": 4.5,
+        "mean_tokens": 249.73333333333332,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -2.083333333333333,
+              14.583333333333334
+            ],
+            "delta_pp": 6.25,
+            "exact_p": 0.179671070794672,
+            "gained": 62,
+            "lost": 47
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -0.8333333333333334,
+              8.333333333333332
+            ],
+            "delta_pp": 3.75,
+            "exact_p": 0.16275565745308995,
+            "gained": 21,
+            "lost": 12
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -4.5937499999999964,
+              10.833333333333334
+            ],
+            "delta_pp": 2.9166666666666665,
+            "exact_p": 0.5340598617346067,
+            "gained": 50,
+            "lost": 43
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 132,
+        "selector_ms": {
+          "p50": 0.29318449999999996,
+          "p95": 0.5004592999999999
+        },
+        "source_ms": {
+          "p50": 0.0571925,
+          "p95": 0.10505299999999998
+        }
+      },
+      "card_hops": {
+        "complete": 86,
+        "complete_bits_little_endian": "28e0e0314aa12049e3a0530ba270d370aa80aa814710113281ba0456a042",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 79,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 7,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 1495.6958333333334,
+        "mean_evidence_recall": 0.6364583333333333,
+        "mean_expanded_sources": 3.0875,
+        "mean_tokens": 231.7875,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -20.833333333333336,
+              -3.3333333333333335
+            ],
+            "delta_pp": -12.083333333333334,
+            "exact_p": 0.011959013523238282,
+            "gained": 48,
+            "lost": 77
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -22.083333333333332,
+              -7.083333333333333
+            ],
+            "delta_pp": -14.583333333333334,
+            "exact_p": 0.00036579567696276875,
+            "gained": 29,
+            "lost": 64
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -23.75,
+              -7.083333333333333
+            ],
+            "delta_pp": -15.416666666666668,
+            "exact_p": 0.0005050343915302426,
+            "gained": 36,
+            "lost": 73
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 97,
+        "selector_ms": {
+          "p50": 0.21205049999999998,
+          "p95": 0.3255739999999998
+        },
+        "source_ms": {
+          "p50": 0.0654225,
+          "p95": 0.10104044999999998
+        }
+      },
+      "dense": {
+        "complete": 115,
+        "complete_bits_little_endian": "84848e3810a29000f6647cded3dc0b9b437b1b544e36bae859effb01d0d5",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 76,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 39,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 976.6708333333333,
+        "mean_evidence_recall": 0.7291666666666666,
+        "mean_expanded_sources": 2.55,
+        "mean_tokens": 225.12083333333334,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              0.0,
+              0.0
+            ],
+            "delta_pp": 0.0,
+            "exact_p": 1.0,
+            "gained": 0,
+            "lost": 0
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -10.0,
+              5.416666666666667
+            ],
+            "delta_pp": -2.5,
+            "exact_p": 0.5984117182335187,
+            "gained": 42,
+            "lost": 48
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -8.75,
+              2.083333333333333
+            ],
+            "delta_pp": -3.3333333333333335,
+            "exact_p": 0.3019956131896606,
+            "gained": 19,
+            "lost": 27
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 125,
+        "selector_ms": {
+          "p50": 0.0011684999999999998,
+          "p95": 0.001718649999999999
+        },
+        "source_ms": {
+          "p50": 0.039297,
+          "p95": 0.07653964999999999
+        }
+      },
+      "entity_filter": {
+        "complete": 69,
+        "complete_bits_little_endian": "a486083800831000045520b0c1900381097108452320aa4081a9eb015a40",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 34,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 35,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 650.2791666666667,
+        "mean_evidence_recall": 0.6091666666666666,
+        "mean_expanded_sources": 1.5958333333333334,
+        "mean_tokens": 150.0125,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -25.416666666666664,
+              -12.916666666666668
+            ],
+            "delta_pp": -19.166666666666668,
+            "exact_p": 3.808597848374418e-08,
+            "gained": 13,
+            "lost": 59
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -29.583333333333332,
+              -13.750000000000002
+            ],
+            "delta_pp": -21.666666666666668,
+            "exact_p": 4.327784883923506e-07,
+            "gained": 27,
+            "lost": 79
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -28.333333333333332,
+              -17.072916666666817
+            ],
+            "delta_pp": -22.5,
+            "exact_p": 9.002816938122327e-13,
+            "gained": 5,
+            "lost": 59
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 87,
+        "selector_ms": {
+          "p50": 0.000438,
+          "p95": 0.0012481
+        },
+        "source_ms": {
+          "p50": 0.0255125,
+          "p95": 0.04750364999999997
+        }
+      },
+      "flat": {
+        "complete": 121,
+        "complete_bits_little_endian": "e08e2a395f24a2c9e623489393dc915157e3a93116169d76a2eafe97c3d7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 88,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 33,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2334.054166666667,
+        "mean_evidence_recall": 0.7415277777777779,
+        "mean_expanded_sources": 4.616666666666666,
+        "mean_tokens": 250.7875,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -5.416666666666667,
+              10.0
+            ],
+            "delta_pp": 2.5,
+            "exact_p": 0.5984117182335187,
+            "gained": 48,
+            "lost": 42
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              0.0,
+              0.0
+            ],
+            "delta_pp": 0.0,
+            "exact_p": 1.0,
+            "gained": 0,
+            "lost": 0
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -8.333333333333332,
+              6.666666666666667
+            ],
+            "delta_pp": -0.8333333333333334,
+            "exact_p": 0.9121566075526039,
+            "gained": 40,
+            "lost": 42
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 128,
+        "selector_ms": {
+          "p50": 0.2097455,
+          "p95": 0.3840260999999997
+        },
+        "source_ms": {
+          "p50": 0.0645015,
+          "p95": 0.14498109999999997
+        }
+      },
+      "lexical": {
+        "complete": 104,
+        "complete_bits_little_endian": "2486643803a1b201ce35098282d413b06bb9ea11671c9e02926df247dad5",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 81,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 23,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 989.8333333333334,
+        "mean_evidence_recall": 0.6966666666666667,
+        "mean_expanded_sources": 2.495833333333333,
+        "mean_tokens": 226.6625,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -12.083333333333334,
+              2.9166666666666665
+            ],
+            "delta_pp": -4.583333333333333,
+            "exact_p": 0.26641230967132035,
+            "gained": 35,
+            "lost": 46
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -14.166666666666666,
+              0.0
+            ],
+            "delta_pp": -7.083333333333333,
+            "exact_p": 0.06754925145902678,
+            "gained": 30,
+            "lost": 47
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -13.750000000000002,
+              -2.5
+            ],
+            "delta_pp": -7.916666666666666,
+            "exact_p": 0.009399241523873059,
+            "gained": 15,
+            "lost": 34
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 110,
+        "selector_ms": {
+          "p50": 0.001189,
+          "p95": 0.0021885999999999997
+        },
+        "source_ms": {
+          "p50": 0.038598,
+          "p95": 0.07525724999999994
+        }
+      },
+      "no_bridges": {
+        "complete": 112,
+        "complete_bits_little_endian": "208e22394f6486c9c62340b383dc115157a3e93b26349d36a2a2fe96c397",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 85,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 27,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2304.7625,
+        "mean_evidence_recall": 0.7341666666666667,
+        "mean_expanded_sources": 4.479166666666667,
+        "mean_tokens": 250.0625,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -9.583333333333334,
+              7.083333333333333
+            ],
+            "delta_pp": -1.25,
+            "exact_p": 0.8453703188825519,
+            "gained": 51,
+            "lost": 54
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -7.916666666666666,
+              0.0
+            ],
+            "delta_pp": -3.75,
+            "exact_p": 0.10775214433670044,
+            "gained": 8,
+            "lost": 17
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -12.083333333333334,
+              2.9166666666666665
+            ],
+            "delta_pp": -4.583333333333333,
+            "exact_p": 0.2890960806960603,
+            "gained": 39,
+            "lost": 50
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 118,
+        "selector_ms": {
+          "p50": 0.2771045,
+          "p95": 0.5428681999999999
+        },
+        "source_ms": {
+          "p50": 0.0612435,
+          "p95": 0.12410084999999997
+        }
+      },
+      "no_closure": {
+        "complete": 130,
+        "complete_bits_little_endian": "608e2ab95e6486cbc6234ab383dc117157a3ed7f7734ddf6b2a2fe97c397",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 98,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 32,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2406.4583333333335,
+        "mean_evidence_recall": 0.7725694444444445,
+        "mean_expanded_sources": 4.720833333333333,
+        "mean_tokens": 250.37083333333334,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -2.083333333333333,
+              14.583333333333334
+            ],
+            "delta_pp": 6.25,
+            "exact_p": 0.1674443344120587,
+            "gained": 59,
+            "lost": 44
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -0.8333333333333334,
+              8.333333333333332
+            ],
+            "delta_pp": 3.75,
+            "exact_p": 0.14961278438568115,
+            "gained": 20,
+            "lost": 11
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -5.0,
+              10.833333333333334
+            ],
+            "delta_pp": 2.9166666666666665,
+            "exact_p": 0.5296020954762451,
+            "gained": 49,
+            "lost": 42
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 132,
+        "selector_ms": {
+          "p50": 0.3007075,
+          "p95": 0.5660661999999997
+        },
+        "source_ms": {
+          "p50": 0.057831,
+          "p95": 0.12592164999999997
+        }
+      },
+      "ppr_passages": {
+        "complete": 134,
+        "complete_bits_little_endian": "a4866e3e1ea39041de654bec23dc8bb0cbfbca516f36baeab9eefa4ddafd",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 100,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 34,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 980.3333333333334,
+        "mean_evidence_recall": 0.7615972222222221,
+        "mean_expanded_sources": 2.55,
+        "mean_tokens": 226.27083333333334,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              2.083333333333333,
+              14.166666666666666
+            ],
+            "delta_pp": 7.916666666666666,
+            "exact_p": 0.01634810389737615,
+            "gained": 38,
+            "lost": 19
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -2.083333333333333,
+              13.333333333333334
+            ],
+            "delta_pp": 5.416666666666667,
+            "exact_p": 0.1979791406725175,
+            "gained": 50,
+            "lost": 37
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              0.4166666666666667,
+              8.75
+            ],
+            "delta_pp": 4.583333333333333,
+            "exact_p": 0.052238985896110535,
+            "gained": 19,
+            "lost": 8
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 139,
+        "selector_ms": {
+          "p50": 0.0020585,
+          "p95": 0.00376505
+        },
+        "source_ms": {
+          "p50": 0.0405995,
+          "p95": 0.06979469999999996
+        }
+      },
+      "qualifier": {
+        "complete": 118,
+        "complete_bits_little_endian": "e08e2a394e2482c9c66248b393d4115017e3293f1e16bd56b2eafe97c3d7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 84,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 34,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2341.725,
+        "mean_evidence_recall": 0.7399305555555554,
+        "mean_expanded_sources": 4.629166666666666,
+        "mean_tokens": 250.89166666666668,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -6.25,
+              8.75
+            ],
+            "delta_pp": 1.25,
+            "exact_p": 0.8322577540225787,
+            "gained": 46,
+            "lost": 43
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -5.0,
+              2.083333333333333
+            ],
+            "delta_pp": -1.25,
+            "exact_p": 0.6476058959960938,
+            "gained": 8,
+            "lost": 11
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -9.166666666666666,
+              5.0
+            ],
+            "delta_pp": -2.083333333333333,
+            "exact_p": 0.6569924675863579,
+            "gained": 38,
+            "lost": 43
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 139,
+        "selector_ms": {
+          "p50": 0.2175965,
+          "p95": 0.3593981499999999
+        },
+        "source_ms": {
+          "p50": 0.0575705,
+          "p95": 0.0942195
+        }
+      },
+      "ranked": {
+        "complete": 123,
+        "complete_bits_little_endian": "a4864e3806a39081de7549eee3d483904b7b8a116736baeab9effb03dadd",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 89,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 34,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 983.3958333333334,
+        "mean_evidence_recall": 0.7418055555555554,
+        "mean_expanded_sources": 2.5625,
+        "mean_tokens": 226.575,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -2.083333333333333,
+              8.75
+            ],
+            "delta_pp": 3.3333333333333335,
+            "exact_p": 0.3019956131896606,
+            "gained": 27,
+            "lost": 19
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -6.666666666666667,
+              8.333333333333332
+            ],
+            "delta_pp": 0.8333333333333334,
+            "exact_p": 0.9121566075526039,
+            "gained": 42,
+            "lost": 40
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              0.0,
+              0.0
+            ],
+            "delta_pp": 0.0,
+            "exact_p": 1.0,
+            "gained": 0,
+            "lost": 0
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 132,
+        "selector_ms": {
+          "p50": 0.001961,
+          "p95": 0.0034635999999999994
+        },
+        "source_ms": {
+          "p50": 0.055584499999999995,
+          "p95": 0.09451844999999999
+        }
+      },
+      "ranked6": {
+        "complete": 119,
+        "complete_bits_little_endian": "a4864e3806a39081de7549eae3d483904b738a116736baeab9ebfb03dad5",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 85,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 34,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 959.3083333333333,
+        "mean_evidence_recall": 0.7334722222222221,
+        "mean_expanded_sources": 2.475,
+        "mean_tokens": 220.54583333333332,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -4.166666666666666,
+              7.5
+            ],
+            "delta_pp": 1.6666666666666667,
+            "exact_p": 0.6654658120766186,
+            "gained": 26,
+            "lost": 22
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -7.916666666666666,
+              6.666666666666667
+            ],
+            "delta_pp": -0.8333333333333334,
+            "exact_p": 0.9099464518745243,
+            "gained": 38,
+            "lost": 40
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -3.3333333333333335,
+              -0.4166666666666667
+            ],
+            "delta_pp": -1.6666666666666667,
+            "exact_p": 0.125,
+            "gained": 0,
+            "lost": 4
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 129,
+        "selector_ms": {
+          "p50": 0.001036,
+          "p95": 0.001982099999999998
+        },
+        "source_ms": {
+          "p50": 0.033363000000000004,
+          "p95": 0.04652649999999999
+        }
+      },
+      "repair_coverage": {
+        "complete": 112,
+        "complete_bits_little_endian": "a4864e3802a39081de7549eae3d483904b738a102732ba6ab0ebfb03dad5",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 78,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 34,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 915.5916666666667,
+        "mean_evidence_recall": 0.7188888888888888,
+        "mean_expanded_sources": 2.316666666666667,
+        "mean_tokens": 210.8125,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -7.083333333333333,
+              4.583333333333333
+            ],
+            "delta_pp": -1.25,
+            "exact_p": 0.7797679305530743,
+            "gained": 24,
+            "lost": 27
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -10.833333333333334,
+              3.3333333333333335
+            ],
+            "delta_pp": -3.75,
+            "exact_p": 0.36203179773966154,
+            "gained": 34,
+            "lost": 43
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -7.5,
+              -2.083333333333333
+            ],
+            "delta_pp": -4.583333333333333,
+            "exact_p": 0.0009765625,
+            "gained": 0,
+            "lost": 11
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 125,
+        "selector_ms": {
+          "p50": 0.04207,
+          "p95": 0.07472664999999998
+        },
+        "source_ms": {
+          "p50": 0.043090500000000004,
+          "p95": 0.07657359999999995
+        }
+      },
+      "uniform_diversity": {
+        "complete": 128,
+        "complete_bits_little_endian": "20862a794e6486cbc62343b3d3d8115157e3ed7ff716dd76e2a27e97e397",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 95,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 33,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2512.6041666666665,
+        "mean_evidence_recall": 0.775,
+        "mean_expanded_sources": 4.866666666666666,
+        "mean_tokens": 249.8875,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -2.9166666666666665,
+              13.750000000000002
+            ],
+            "delta_pp": 5.416666666666667,
+            "exact_p": 0.24143171756517745,
+            "gained": 59,
+            "lost": 46
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -2.083333333333333,
+              7.5
+            ],
+            "delta_pp": 2.9166666666666665,
+            "exact_p": 0.31050465907901525,
+            "gained": 21,
+            "lost": 14
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -5.833333333333333,
+              10.0
+            ],
+            "delta_pp": 2.083333333333333,
+            "exact_p": 0.6785320136533252,
+            "gained": 49,
+            "lost": 44
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 133,
+        "selector_ms": {
+          "p50": 0.3083105,
+          "p95": 0.5300249499999999
+        },
+        "source_ms": {
+          "p50": 0.057565500000000006,
+          "p95": 0.11074749999999997
+        }
+      }
+    },
+    "512": {
+      "adaptive": {
+        "complete": 195,
+        "complete_bits_little_endian": "fe9feeffdfefb7cfee776ff3f3debb71fff3effff7f6fffeb3efff97ffd7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 146,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 49,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 3107.4791666666665,
+        "mean_evidence_recall": 0.9094444444444444,
+        "mean_expanded_sources": 5.970833333333333,
+        "mean_tokens": 497.84583333333336,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              1.6666666666666667,
+              15.0
+            ],
+            "delta_pp": 8.333333333333332,
+            "exact_p": 0.018657260354021005,
+            "gained": 43,
+            "lost": 23
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              1.25,
+              8.75
+            ],
+            "delta_pp": 5.0,
+            "exact_p": 0.01690053939819336,
+            "gained": 17,
+            "lost": 5
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              0.0,
+              10.833333333333334
+            ],
+            "delta_pp": 5.416666666666667,
+            "exact_p": 0.07245426016254441,
+            "gained": 29,
+            "lost": 16
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 178,
+        "selector_ms": {
+          "p50": 0.43575600000000003,
+          "p95": 0.8180129999999999
+        },
+        "source_ms": {
+          "p50": 0.10143650000000001,
+          "p95": 0.19204614999999986
+        }
+      },
+      "always_closure": {
+        "complete": 197,
+        "complete_bits_little_endian": "fe9efeffdfefb7cfee776ffbf3febb71fff3effff7f6fffeb3efff97ffd7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 149,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 48,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 3083.9125,
+        "mean_evidence_recall": 0.9115277777777777,
+        "mean_expanded_sources": 5.9375,
+        "mean_tokens": 497.4625,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              2.5,
+              15.833333333333332
+            ],
+            "delta_pp": 9.166666666666666,
+            "exact_p": 0.008146902228698568,
+            "gained": 43,
+            "lost": 21
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              2.083333333333333,
+              10.0
+            ],
+            "delta_pp": 5.833333333333333,
+            "exact_p": 0.006610751152038574,
+            "gained": 19,
+            "lost": 5
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              0.8333333333333334,
+              11.666666666666666
+            ],
+            "delta_pp": 6.25,
+            "exact_p": 0.035697803555194696,
+            "gained": 30,
+            "lost": 15
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 179,
+        "selector_ms": {
+          "p50": 0.413723,
+          "p95": 0.7827836499999998
+        },
+        "source_ms": {
+          "p50": 0.0990835,
+          "p95": 0.1771447499999999
+        }
+      },
+      "card_hops": {
+        "complete": 122,
+        "complete_bits_little_endian": "6ae0e8f5ebb1a049fba9df0beaf0d370aa82afa14f50137681ba45d6a1d2",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 109,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 13,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2600.829166666667,
+        "mean_evidence_recall": 0.7309027777777778,
+        "mean_expanded_sources": 4.904166666666667,
+        "mean_tokens": 414.9125,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -30.416666666666664,
+              -13.333333333333334
+            ],
+            "delta_pp": -22.083333333333332,
+            "exact_p": 2.3655419809308213e-06,
+            "gained": 36,
+            "lost": 89
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -32.916666666666664,
+              -17.5
+            ],
+            "delta_pp": -25.416666666666664,
+            "exact_p": 1.0696750216702926e-09,
+            "gained": 21,
+            "lost": 82
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -32.916666666666664,
+              -17.083333333333332
+            ],
+            "delta_pp": -25.0,
+            "exact_p": 5.489868446239805e-09,
+            "gained": 24,
+            "lost": 84
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 127,
+        "selector_ms": {
+          "p50": 0.229217,
+          "p95": 0.3396073999999998
+        },
+        "source_ms": {
+          "p50": 0.106233,
+          "p95": 0.17687289999999994
+        }
+      },
+      "dense": {
+        "complete": 175,
+        "complete_bits_little_endian": "bf9f9e3adaa7949cfb657ffbffbdbf9fdf7b4b76ff76bbeefde7fff1dad7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 126,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 49,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2079.766666666667,
+        "mean_evidence_recall": 0.8618055555555555,
+        "mean_expanded_sources": 4.7,
+        "mean_tokens": 473.65833333333336,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              0.0,
+              0.0
+            ],
+            "delta_pp": 0.0,
+            "exact_p": 1.0,
+            "gained": 0,
+            "lost": 0
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -9.583333333333334,
+              2.9166666666666665
+            ],
+            "delta_pp": -3.3333333333333335,
+            "exact_p": 0.36629400670329104,
+            "gained": 26,
+            "lost": 34
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -8.75,
+              2.9166666666666665
+            ],
+            "delta_pp": -2.9166666666666665,
+            "exact_p": 0.4010619910279374,
+            "gained": 22,
+            "lost": 29
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 165,
+        "selector_ms": {
+          "p50": 0.001385,
+          "p95": 0.0022277999999999994
+        },
+        "source_ms": {
+          "p50": 0.0876555,
+          "p95": 0.17601799999999998
+        }
+      },
+      "entity_filter": {
+        "complete": 96,
+        "complete_bits_little_endian": "b58e8838108f1624244534b0d590238189712844a360aa5087a8ebb17b42",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 53,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 43,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 1007.0166666666667,
+        "mean_evidence_recall": 0.6746527777777779,
+        "mean_expanded_sources": 2.2291666666666665,
+        "mean_tokens": 228.8625,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -40.0,
+              -25.833333333333336
+            ],
+            "delta_pp": -32.916666666666664,
+            "exact_p": 5.521266925181343e-17,
+            "gained": 10,
+            "lost": 89
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -43.333333333333336,
+              -29.583333333333332
+            ],
+            "delta_pp": -36.25,
+            "exact_p": 5.109797372820077e-20,
+            "gained": 8,
+            "lost": 95
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -42.5,
+              -29.583333333333332
+            ],
+            "delta_pp": -35.833333333333336,
+            "exact_p": 3.219068471442615e-22,
+            "gained": 4,
+            "lost": 90
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 106,
+        "selector_ms": {
+          "p50": 0.0004940000000000001,
+          "p95": 0.0014813999999999997
+        },
+        "source_ms": {
+          "p50": 0.029944,
+          "p95": 0.08316444999999997
+        }
+      },
+      "flat": {
+        "complete": 183,
+        "complete_bits_little_endian": "f69e6e7fdfefa7cdee777df3f3dcb359dff3ebbfff76bffeb7ebffd7fbd7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 136,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 47,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 3070.1916666666666,
+        "mean_evidence_recall": 0.8896527777777777,
+        "mean_expanded_sources": 5.883333333333334,
+        "mean_tokens": 499.72083333333336,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -2.9166666666666665,
+              9.583333333333334
+            ],
+            "delta_pp": 3.3333333333333335,
+            "exact_p": 0.36629400670329104,
+            "gained": 34,
+            "lost": 26
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              0.0,
+              0.0
+            ],
+            "delta_pp": 0.0,
+            "exact_p": 1.0,
+            "gained": 0,
+            "lost": 0
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -4.583333333333333,
+              5.416666666666667
+            ],
+            "delta_pp": 0.4166666666666667,
+            "exact_p": 1.0,
+            "gained": 18,
+            "lost": 17
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 169,
+        "selector_ms": {
+          "p50": 0.32058600000000004,
+          "p95": 0.5018999499999999
+        },
+        "source_ms": {
+          "p50": 0.106972,
+          "p95": 0.2023235499999998
+        }
+      },
+      "lexical": {
+        "complete": 169,
+        "complete_bits_little_endian": "a487ee3f5fefb3edf6f56bd7affcb3f2ebfbabb1ff34ff7e9aeefb9dfad7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 129,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 40,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2087.4041666666667,
+        "mean_evidence_recall": 0.844375,
+        "mean_expanded_sources": 4.55,
+        "mean_tokens": 475.76666666666665,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -9.166666666666666,
+              4.583333333333333
+            ],
+            "delta_pp": -2.5,
+            "exact_p": 0.5665734423986847,
+            "gained": 35,
+            "lost": 41
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -11.666666666666666,
+              0.0
+            ],
+            "delta_pp": -5.833333333333333,
+            "exact_p": 0.07590472948910143,
+            "gained": 20,
+            "lost": 34
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -10.0,
+              -0.4166666666666667
+            ],
+            "delta_pp": -5.416666666666667,
+            "exact_p": 0.04703102743951604,
+            "gained": 12,
+            "lost": 25
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 160,
+        "selector_ms": {
+          "p50": 0.0015409999999999998,
+          "p95": 0.0036268999999999802
+        },
+        "source_ms": {
+          "p50": 0.0838575,
+          "p95": 0.14977979999999994
+        }
+      },
+      "no_bridges": {
+        "complete": 181,
+        "complete_bits_little_endian": "f69fee7fdfefb7cdee776df3f3dcb351fff3ebbff776bf7eb3ebff97fbd7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 133,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 48,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 3018.0333333333333,
+        "mean_evidence_recall": 0.8813194444444444,
+        "mean_expanded_sources": 5.808333333333334,
+        "mean_tokens": 496.5375,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -4.166666666666666,
+              9.166666666666666
+            ],
+            "delta_pp": 2.5,
+            "exact_p": 0.5323087760278421,
+            "gained": 35,
+            "lost": 29
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -3.3333333333333335,
+              1.6666666666666667
+            ],
+            "delta_pp": -0.8333333333333334,
+            "exact_p": 0.75390625,
+            "gained": 4,
+            "lost": 6
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -5.416666666666667,
+              4.583333333333333
+            ],
+            "delta_pp": -0.4166666666666667,
+            "exact_p": 1.0,
+            "gained": 18,
+            "lost": 19
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 169,
+        "selector_ms": {
+          "p50": 0.402887,
+          "p95": 0.7833512999999999
+        },
+        "source_ms": {
+          "p50": 0.10391449999999999,
+          "p95": 0.18850419999999996
+        }
+      },
+      "no_closure": {
+        "complete": 195,
+        "complete_bits_little_endian": "fe9feeffdfefb7cfee776ff3f3debb71fff3effff7f6fffeb3efff97ffd7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 146,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 49,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 3138.5333333333333,
+        "mean_evidence_recall": 0.9094444444444444,
+        "mean_expanded_sources": 6.016666666666667,
+        "mean_tokens": 498.39166666666665,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              1.6666666666666667,
+              15.0
+            ],
+            "delta_pp": 8.333333333333332,
+            "exact_p": 0.018657260354021005,
+            "gained": 43,
+            "lost": 23
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              1.25,
+              8.75
+            ],
+            "delta_pp": 5.0,
+            "exact_p": 0.01690053939819336,
+            "gained": 17,
+            "lost": 5
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              0.0,
+              10.833333333333334
+            ],
+            "delta_pp": 5.416666666666667,
+            "exact_p": 0.07245426016254441,
+            "gained": 29,
+            "lost": 16
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 178,
+        "selector_ms": {
+          "p50": 0.43710249999999995,
+          "p95": 0.8355010499999997
+        },
+        "source_ms": {
+          "p50": 0.1010925,
+          "p95": 0.18104989999999999
+        }
+      },
+      "ppr_passages": {
+        "complete": 203,
+        "complete_bits_little_endian": "ffffee3fdfafb4e7ff657ffffffeaff9ffffffd7fff2fffeb7feffcddeff",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 154,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 49,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2097.6291666666666,
+        "mean_evidence_recall": 0.9190972222222222,
+        "mean_expanded_sources": 4.645833333333333,
+        "mean_tokens": 479.12083333333334,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              5.833333333333333,
+              17.5
+            ],
+            "delta_pp": 11.666666666666666,
+            "exact_p": 0.00023444586091919684,
+            "gained": 42,
+            "lost": 14
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              2.5,
+              14.166666666666666
+            ],
+            "delta_pp": 8.333333333333332,
+            "exact_p": 0.0077874363057435225,
+            "gained": 36,
+            "lost": 16
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              3.75,
+              13.750000000000002
+            ],
+            "delta_pp": 8.75,
+            "exact_p": 0.0014504910141113214,
+            "gained": 31,
+            "lost": 10
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 186,
+        "selector_ms": {
+          "p50": 0.0025919999999999997,
+          "p95": 0.005955799999999997
+        },
+        "source_ms": {
+          "p50": 0.084899,
+          "p95": 0.15022184999999996
+        }
+      },
+      "qualifier": {
+        "complete": 176,
+        "complete_bits_little_endian": "f69e6e7fdf2fa6edf6766dfbf3fcb351dff3ebbfdf76bf7eb3eaffd7fbd7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 129,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 47,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 3054.4375,
+        "mean_evidence_recall": 0.8761111111111111,
+        "mean_expanded_sources": 5.8625,
+        "mean_tokens": 500.425,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -6.25,
+              7.083333333333333
+            ],
+            "delta_pp": 0.4166666666666667,
+            "exact_p": 1.0,
+            "gained": 33,
+            "lost": 32
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -6.25,
+              0.0
+            ],
+            "delta_pp": -2.9166666666666665,
+            "exact_p": 0.11846923828125,
+            "gained": 4,
+            "lost": 11
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -7.5,
+              2.5
+            ],
+            "delta_pp": -2.5,
+            "exact_p": 0.40503224614076316,
+            "gained": 15,
+            "lost": 21
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 172,
+        "selector_ms": {
+          "p50": 0.321774,
+          "p95": 0.5760341499999995
+        },
+        "source_ms": {
+          "p50": 0.10004650000000001,
+          "p95": 0.18735364999999998
+        }
+      },
+      "ranked": {
+        "complete": 182,
+        "complete_bits_little_endian": "a78fee3f5fefb6edfe657dfff7fcb3d3dffbfbb4ff72fbfeb6eefbf7fad7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 135,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 47,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2076.4166666666665,
+        "mean_evidence_recall": 0.8788194444444445,
+        "mean_expanded_sources": 4.608333333333333,
+        "mean_tokens": 473.8041666666667,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -2.9166666666666665,
+              8.75
+            ],
+            "delta_pp": 2.9166666666666665,
+            "exact_p": 0.4010619910279374,
+            "gained": 29,
+            "lost": 22
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -5.416666666666667,
+              4.583333333333333
+            ],
+            "delta_pp": -0.4166666666666667,
+            "exact_p": 1.0,
+            "gained": 17,
+            "lost": 18
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              0.0,
+              0.0
+            ],
+            "delta_pp": 0.0,
+            "exact_p": 1.0,
+            "gained": 0,
+            "lost": 0
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 168,
+        "selector_ms": {
+          "p50": 0.0025659999999999997,
+          "p95": 0.0053832499999999965
+        },
+        "source_ms": {
+          "p50": 0.114174,
+          "p95": 0.19132774999999996
+        }
+      },
+      "ranked6": {
+        "complete": 176,
+        "complete_bits_little_endian": "a78fee3f5fefb6edfe657dfbf7fcb3d1dff3ebb4ff72bbfeb6eafbf7fad7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 129,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 47,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 2002.625,
+        "mean_evidence_recall": 0.865625,
+        "mean_expanded_sources": 4.370833333333334,
+        "mean_tokens": 456.51666666666665,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -5.416666666666667,
+              6.25
+            ],
+            "delta_pp": 0.4166666666666667,
+            "exact_p": 1.0,
+            "gained": 26,
+            "lost": 25
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -7.5,
+              1.6666666666666667
+            ],
+            "delta_pp": -2.9166666666666665,
+            "exact_p": 0.26493089646101,
+            "gained": 11,
+            "lost": 18
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -4.583333333333333,
+              -0.8333333333333334
+            ],
+            "delta_pp": -2.5,
+            "exact_p": 0.03125,
+            "gained": 0,
+            "lost": 6
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 163,
+        "selector_ms": {
+          "p50": 0.0013245000000000002,
+          "p95": 0.0028184499999999997
+        },
+        "source_ms": {
+          "p50": 0.067133,
+          "p95": 0.10404039999999998
+        }
+      },
+      "repair_coverage": {
+        "complete": 166,
+        "complete_bits_little_endian": "a78f6e3f5befb6e5fe6579fbf7fcb3d1dff3eb32bf72bb7eb2eafba7fad7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 120,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 46,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 1785.325,
+        "mean_evidence_recall": 0.8420138888888888,
+        "mean_expanded_sources": 3.8,
+        "mean_tokens": 406.8666666666667,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              -10.0,
+              2.5
+            ],
+            "delta_pp": -3.75,
+            "exact_p": 0.2892437471090205,
+            "gained": 24,
+            "lost": 33
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              -12.083333333333334,
+              -2.083333333333333
+            ],
+            "delta_pp": -7.083333333333333,
+            "exact_p": 0.007632078602910042,
+            "gained": 10,
+            "lost": 27
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              -10.0,
+              -3.3333333333333335
+            ],
+            "delta_pp": -6.666666666666667,
+            "exact_p": 0.00014495849609375,
+            "gained": 1,
+            "lost": 17
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 157,
+        "selector_ms": {
+          "p50": 0.0452905,
+          "p95": 0.0771935
+        },
+        "source_ms": {
+          "p50": 0.076834,
+          "p95": 0.1361209
+        }
+      },
+      "uniform_diversity": {
+        "complete": 197,
+        "complete_bits_little_endian": "fe9eeeffdfefb7cffe776ffbf3debb79fff3effff7b6fffef7effe97ffd7",
+        "complete_by_category": {
+          "bridge": {
+            "complete": 150,
+            "n": 190
+          },
+          "comparison": {
+            "complete": 47,
+            "n": 50
+          }
+        },
+        "mean_decoded_source_bytes": 3202.3166666666666,
+        "mean_evidence_recall": 0.9170833333333334,
+        "mean_expanded_sources": 6.1,
+        "mean_tokens": 498.1375,
+        "paired": {
+          "dense": {
+            "bootstrap_95_pp": [
+              2.9166666666666665,
+              15.416666666666668
+            ],
+            "delta_pp": 9.166666666666666,
+            "exact_p": 0.008146902228698568,
+            "gained": 43,
+            "lost": 21
+          },
+          "flat": {
+            "bootstrap_95_pp": [
+              2.083333333333333,
+              10.0
+            ],
+            "delta_pp": 5.833333333333333,
+            "exact_p": 0.006610751152038574,
+            "gained": 19,
+            "lost": 5
+          },
+          "ranked": {
+            "bootstrap_95_pp": [
+              0.8333333333333334,
+              12.083333333333334
+            ],
+            "delta_pp": 6.25,
+            "exact_p": 0.03998605682605216,
+            "gained": 31,
+            "lost": 16
+          }
+        },
+        "qualified_evidence_cases": 211,
+        "qualified_evidence_complete": 179,
+        "selector_ms": {
+          "p50": 0.44336699999999996,
+          "p95": 0.7759959999999999
+        },
+        "source_ms": {
+          "p50": 0.10249749999999999,
+          "p95": 0.1818040999999999
+        }
+      }
+    }
+  },
+  "timing_ms": {
+    "paragraph_search_ms": {
+      "p50": 0.4154015,
+      "p95": 0.55637395
+    },
+    "ppr_extra_ms": {
+      "p50": 0.0648865,
+      "p95": 0.09824644999999997
+    },
+    "router_build_ms": {
+      "p50": 1.0177445,
+      "p95": 1.5497182499999993
+    },
+    "source_build_ms": {
+      "p50": 0.754604,
+      "p95": 1.1462724499999997
+    }
+  },
+  "tokenizer": "o200k_base"
+}

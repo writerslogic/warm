@@ -141,7 +141,7 @@ impl ReplayState {
 
 /// The view the replaced builder produced at `at`.
 fn oracle_view<'a>(core: &'a WarmCore, at: &JournalPosition) -> Result<HistoryView<'a>> {
-    let pinned = core.pin_history()?;
+    let pinned = core.pin_history(None)?;
     let target = pinned.check(at)?;
     let mut state = ReplayState::new(DEFAULT_MAX_STATE_BYTES);
     let mut offset = 0;
@@ -454,7 +454,7 @@ fn the_state_bound_trips_where_replay_tripped() {
     let mut outcomes = HashSet::new();
     for at in &positions {
         for limit in [2_000, 8_000, 20_000] {
-            let pinned = core.pin_history().unwrap();
+            let pinned = core.pin_history(None).unwrap();
             let target = pinned.check(at).unwrap();
             let mut state = ReplayState::new(limit);
             let mut offset = 0;

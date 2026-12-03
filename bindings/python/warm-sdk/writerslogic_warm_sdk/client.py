@@ -65,6 +65,7 @@ class _Routes:
         self.batch = httpx.URL(f"{base}/api/v1/documents/batch")
         self.document = httpx.URL(f"{base}/api/v1/documents")
         self.query = httpx.URL(f"{base}/api/v1/query")
+        self.history = httpx.URL(f"{base}/api/v1/history")
         self.maintain = httpx.URL(f"{base}/api/v1/index/maintain")
         self.stats = httpx.URL(f"{base}/api/v1/stats")
 
@@ -76,6 +77,23 @@ def _get_headers(api_key: Optional[str], tenant_id: Optional[str]) -> Dict[str, 
     if tenant_id:
         headers["X-Tenant-ID"] = tenant_id
     return headers
+
+
+def _history_payload(request: Dict[str, Any], mask: Optional["VectorMask"]) -> bytes:
+    if mask is not None and request.get("kind") == "search":
+        options = request.get("options")
+        if isinstance(options, dict) and options.get("embedding"):
+            request = {**request, "options": {**options, "embedding": mask.apply(options["embedding"])}}
+    return _dumps(request)
+
+
+def _delete_params(purge: bool, synchronous: bool) -> Dict[str, bool]:
+    params = {}
+    if not purge:
+        params["purge"] = False
+    if synchronous:
+        params["synchronous"] = True
+    return params
 
 
 class VectorMask:
@@ -188,8 +206,12 @@ class WarmClient:
         else:
             _check(res)
 
-    def delete_document(self, doc_id: str) -> None:
-        res = self.client.delete(f"{self.url}/api/v1/documents/{quote(doc_id, safe='')}")
+    def delete_document(self, doc_id: str, *, purge: bool = True, synchronous: bool = False) -> None:
+        """Delete a document. Synchronous purge waits for verified compaction."""
+        res = self.client.delete(
+            f"{self.url}/api/v1/documents/{quote(doc_id, safe='')}",
+            params=_delete_params(purge, synchronous),
+        )
         _check(res)
 
     def read_document_chunk(self, doc_id: str, index: int = 0) -> Dict[str, Any]:
@@ -201,6 +223,12 @@ class WarmClient:
 
     def stats(self) -> Dict[str, Any]:
         res = self.client.get(self._routes.stats)
+        _check(res)
+        return res.json()
+
+    def query_history(self, request: Dict[str, Any]) -> Dict[str, Any]:
+        """Read retained state by journal position, ingest time, or interval."""
+        res = self.client.post(self._routes.history, content=_history_payload(request, self._mask))
         _check(res)
         return res.json()
 
@@ -274,8 +302,12 @@ class AsyncWarmClient:
         else:
             _check(res)
 
-    async def delete_document(self, doc_id: str) -> None:
-        res = await self.client.delete(f"{self.url}/api/v1/documents/{quote(doc_id, safe='')}")
+    async def delete_document(self, doc_id: str, *, purge: bool = True, synchronous: bool = False) -> None:
+        """Delete a document. Synchronous purge waits for verified compaction."""
+        res = await self.client.delete(
+            f"{self.url}/api/v1/documents/{quote(doc_id, safe='')}",
+            params=_delete_params(purge, synchronous),
+        )
         _check(res)
 
     async def read_document_chunk(self, doc_id: str, index: int = 0) -> Dict[str, Any]:
@@ -287,6 +319,12 @@ class AsyncWarmClient:
 
     async def stats(self) -> Dict[str, Any]:
         res = await self.client.get(self._routes.stats)
+        _check(res)
+        return res.json()
+
+    async def query_history(self, request: Dict[str, Any]) -> Dict[str, Any]:
+        """Read retained state by journal position, ingest time, or interval."""
+        res = await self.client.post(self._routes.history, content=_history_payload(request, self._mask))
         _check(res)
         return res.json()
 

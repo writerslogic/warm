@@ -1,0 +1,21 @@
+# Confirmation protocol
+
+## Corpus and diagnostics
+
+Use one shared inventory per dataset formed from the union of passage revisions in the sampled question rows and 320 independently ordered background rows. No retriever receives a question's original distractor bundle, evidence indices or answer. A document ID hashes its title and all of its normalized benchmark sentences. Duplicate titles with different text remain distinct. The earlier 240-question HotpotQA cohort is development. The 320 HotpotQA and 320 2WikiMultiHopQA confirmation questions exclude previously tested IDs and normalized question duplicates. Keep every sampled question, including false routes, ambiguous entities and queries without an exact anchor. Articles may occur in multiple validation rows. These experiments measure a pooled subset of Wikipedia abstracts.
+
+In development diagnose first loss against native BM25/Granite reciprocal rank fusion with the shared title lookup. Distinguish absent evidence, missing from the 12-read pool, ranked below the six-source delivery pool, exact evidence over the ceiling, selection loss and fixed-reader loss. Score the first 64 native hybrid hits and exact annotated context only as diagnostics.
+
+## Limits and comparisons
+
+Use at most 12 WARM source materializations including repeated hits, six sources entering the packer, 256 evidence tokens under `o200k_base`, and a native fusion candidate depth of 64. Score WARM ranked paragraphs, ranked exact sentences, the six-read variant, an additional exact-postings arm, exact title lookup, compressed adjacency after hybrid and after lexical seeds, and the forward-witness retrieval arms. All arms get the same normalized title lookup, two-title shortcut and literal title boost in the text index.
+
+The primary experimental arms are `gaps_lead` for active acquisition and `planned_gap_lead` for cost-aware planning. Freeze the selection after the three development passes. Retain the try-all exact and full-ranking controls. Match the lead-based packer across the experimental and adjacency arms. Ablate the unbound-name and revision probes with `acquire_original_lead`, removal of the live witness emphasis with `acquire_unpinned_lead`, and stopping with `planned_gap_open_lead`. The unchecked plan retains the same first access path and closes all scoped bindings. It measures the effects of false early closure. No mechanism uses VSA or alters stored source text.
+
+Measure complete annotated sentence recovery, complete candidate coverage, delivered sets that contain evidence outside each control's reads, gained/lost counts, paired 95% bootstrap intervals and exact McNemar tests. Show route counts and incomplete routes, including the common title pairs. Report exact match and token F1 with the unchanged FLAN-T5-small prompt, checkpoint, decoding and grader. The reader receives the 256-token contexts and sees every query in each reader arm.
+
+The quality route for promotion requires at least five percentage points of complete-delivery improvement and a paired interval above zero in each corpus against its strongest matched control. No category with at least 20 questions may lose more than five percentage points. The fixed reader must avoid an observed three-point or larger exact-match loss in either corpus. Attribute the improvement with acquisition and witness ablations. The resource route requires the strong matched comparator's delivery within a two-point paired noninferiority margin in each corpus and at least 15% smaller mean source work, with no p95 latency increase over five milliseconds on Linux. Keep the same reader condition. Both routes require a demonstrated effect from the mechanism after ablation.
+
+## Resource accounting
+
+Measure hits materialized and bytes returned from WARM, local query inference and search calls, warm and process-cold latency, resident memory and total store/index/model bytes. Lexical arms without query inference still use the same native store in the quality comparison. Their potential independent storage saving is unmeasured. Process-cold means a fresh WARM process with a fresh model instance. File-cache eviction is best effort where provided. Report the Windows runtime separately. Keep FLAN reader model bytes, inference costs and its RSS in the reader artifact.
