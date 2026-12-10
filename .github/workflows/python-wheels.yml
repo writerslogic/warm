@@ -92,8 +92,8 @@ jobs:
           docker run --rm -v "$PWD:/w" -w /w "$IMAGE" sh -c '
             if ! command -v bash >/dev/null; then apk add --no-cache bash >/dev/null; fi
             bash scripts/ci/smoke-wheel.sh python /w/dist'
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-cyclonedx
       - name: CycloneDX SBOM
@@ -137,8 +137,8 @@ jobs:
           python3 -m venv /tmp/sdist-venv
           /tmp/sdist-venv/bin/pip install --quiet dist/*.tar.gz
           /tmp/sdist-venv/bin/python -I scripts/ci/smoke_python.py
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-cyclonedx
       - name: CycloneDX SBOM
