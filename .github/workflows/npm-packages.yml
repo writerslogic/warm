@@ -79,7 +79,7 @@ jobs:
         if: ${{ matrix.zig }}
         with:
           version: 0.15.2
-      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         if: ${{ matrix.zig }}
         with:
           tool: cargo-zigbuild
@@ -99,7 +99,7 @@ jobs:
           # shellcheck disable=SC2086
           npm run build:platform -- --target "$TARGET" $FLAGS
           ls -l ./*.node
-      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-cyclonedx
       - name: CycloneDX SBOM
