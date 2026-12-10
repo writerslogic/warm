@@ -110,7 +110,7 @@ candle-transformers = { version = "0.11.1", features = ["metal"], optional = tru
 secret-service = { version = "5.2", default-features = false, features = ["rt-async-io-crypto-rust"], optional = true }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_System_Memory"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_System_Memory"] }
 
 # CUDA for the Modal image only, enabled from outside the crate with RUSTFLAGS="--cfg warm_cuda",
 # so `--all-features` never needs nvcc.
@@ -134,7 +134,7 @@ rcgen = { version = "0.14", default-features = false, features = ["crypto", "rin
 
 [target.'cfg(windows)'.dev-dependencies]
 fastrand = "2.5"
-windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_System_Threading"] }
+windows-sys = { version = "0.101", features = ["Win32_System_Console", "Win32_System_Threading"] }
 
 [[bench]]
 name = "warm_benchmark"

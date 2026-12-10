@@ -430,6 +430,8 @@ mod tests {
     #[tokio::test]
     async fn production_introspection_client_rejects_untrusted_tls_peers() {
         let signed = rcgen::generate_simple_self_signed(vec!["127.0.0.1".into()]).unwrap();
+        // ring needs no C toolchain; rustls 0.23.48 deprecates it for lacking post-quantum key exchange.
+        #[allow(deprecated)]
         let config = rustls::ServerConfig::builder_with_provider(Arc::new(
             rustls::crypto::ring::default_provider(),
         ))

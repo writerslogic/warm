@@ -10,7 +10,7 @@
     "typescript": "6.0.3"
   },
   "overrides": {
-    "minimatch": "11.0.1"
+    "minimatch": "11.0.12"
   },
   "scripts": {
     "postinstall": "node patch-typedoc.cjs",
