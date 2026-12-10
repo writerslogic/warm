@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
+## [0.7.10] - 2026-12-10
+
+### Performance
+- Rank deep required-optional queries in one pass, score with the norm table, and pass block-max blocks below the floor before moving the other lists' cursors; release 0.7.10
 ## [0.7.9] - 2026-12-10
 
 ### Performance
