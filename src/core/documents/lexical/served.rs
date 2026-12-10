@@ -15,9 +15,11 @@ use std::cmp::Ordering;
 
 mod count;
 mod lazy;
+mod merge;
 
-use self::count::keep_probed;
+use self::count::{bitmap_common, keep_probed, tabled_count};
 use self::lazy::keep_common_lazy;
+use self::merge::merge_block;
 use super::wand::{sum_bound, Bound};
 use super::*;
 use crate::core::documents::image::{Champions, ServingImage, CHAMPIONS};
@@ -334,29 +336,87 @@ impl Entry {
 
 /// The k best hits so far: a binary heap whose root is the worst. A hit that scores below the
 /// root is dropped without reading its id.
+///
+/// From [`LAZY_TOP_K`] the heap is replaced by a buffer: hits that can still enter are appended
+/// unordered, and when it holds `2k` entries one selection (`select_nth_unstable_by` under the
+/// heap's own total order: score key, then id tie order) keeps the best `k` and fixes the bar,
+/// the k-th best. Between selections the bar is the k-th best of an earlier subset, so it is
+/// never above the true k-th best: a caller prunes less, never wrongly. The kept set is the same
+/// k best of everything offered, and `ranked` orders it as before.
 struct Top<'a> {
     image: &'a ServingImage,
     k: usize,
     heap: Vec<Entry>,
+    /// Lazy mode: the k-th best entry of the last selection.
+    bar: Option<Entry>,
+    lazy: bool,
 }
+
+/// The `k` from which [`Top`] collects into a buffer instead of sifting a heap: at this size a
+/// heap sift costs about ten compares per kept hit, a selection amortises to a few per offer.
+const LAZY_TOP_K: usize = 512;
 
 impl<'a> Top<'a> {
     fn new(image: &'a ServingImage, k: usize) -> Self {
+        let lazy = k >= LAZY_TOP_K;
         Self {
             image,
             k,
-            heap: Vec::with_capacity(k + 1),
+            lazy,
+            heap: Vec::with_capacity(if lazy { 2 * k } else { k + 1 }),
+            bar: None,
         }
     }
 
     /// The k-th best score so far, once there are k.
     fn floor(&self) -> Option<f64> {
+        if self.lazy {
+            return self.bar.map(|bar| key_score(bar.key));
+        }
         (self.k > 0 && self.heap.len() == self.k).then(|| key_score(self.heap[0].key))
+    }
+
+    /// Best first under the heap's total order.
+    fn cmp_best(image: &ServingImage, a: &Entry, b: &Entry) -> Ordering {
+        a.key.cmp(&b.key).then_with(|| {
+            if a.slot == b.slot {
+                Ordering::Equal
+            } else {
+                image
+                    .slot_tie_key(a.slot as usize)
+                    .cmp(&image.slot_tie_key(b.slot as usize))
+            }
+        })
+    }
+
+    /// Keeps the best `k` of the buffer and sets the bar to the k-th.
+    fn settle(&mut self) {
+        let image = self.image;
+        let k = self.k;
+        self.heap
+            .select_nth_unstable_by(k - 1, |a, b| Self::cmp_best(image, a, b));
+        self.heap.truncate(k);
+        self.bar = Some(self.heap[k - 1]);
+    }
+
+    fn offer_lazy(&mut self, score: f64, slot: u32) {
+        let key = worse_key(score);
+        if self.bar.is_some_and(|bar| key > bar.key) {
+            return;
+        }
+        self.heap.push(Entry { key, slot });
+        let len = self.heap.len();
+        if len >= 2 * self.k || (self.bar.is_none() && len == self.k) {
+            self.settle();
+        }
     }
 
     fn offer(&mut self, score: f64, slot: u32) {
         if self.k == 0 {
             return;
+        }
+        if self.lazy {
+            return self.offer_lazy(score, slot);
         }
         let image = self.image;
         let key = worse_key(score);
@@ -399,8 +459,11 @@ impl<'a> Top<'a> {
     }
 
     /// The hits best first as `(score, slot)`.
-    fn ranked(self) -> Vec<(f64, u32)> {
+    fn ranked(mut self) -> Vec<(f64, u32)> {
         let image = self.image;
+        if self.lazy && self.heap.len() > self.k {
+            self.settle();
+        }
         let mut keyed: Vec<(f64, u64, u32)> = self
             .heap
             .into_iter()
@@ -769,14 +832,18 @@ pub(in crate::core::documents) fn execute(
         if excluded.is_empty()
             && ranker.is_some()
             && (2..=6).contains(&optional.len())
+            // The classes of n terms number 2^n - 2, and each opens its lists afresh, while the
+            // ranker's windows read every list once whatever n is. Past three terms (six
+            // classes) the classes are taken only at k = 10, whose cover is a different plan.
             // Two lists of a fifth of the chunks or more leave the classes as costly as the
             // ranker's windows: the narrow ones are not skipped and each walks a dense list.
             && (optional.len() <= 3
-                || optional
-                    .iter()
-                    .filter(|rt| rt.rarest() * 5 >= image.chunk_count())
-                    .count()
-                    <= 1)
+                || (k == 10
+                    && optional
+                        .iter()
+                        .filter(|rt| rt.rarest() * 5 >= image.chunk_count())
+                        .count()
+                        <= 1))
             && optional.iter().all(|rt| !rt.phrase && rt.bound.is_some())
             && distinct_words(query, form, &optional)
         {
@@ -2525,25 +2592,8 @@ fn keep_common(
                 at += 1;
             }
         } else {
-            // Many: a branch-free merge, each step advancing whichever side is behind.
-            let mut j = 0usize;
-            let mut at = i;
-            // The merge's speed depends on where its loop falls against the 64-byte lines the
-            // code is fetched in, which moves with every unrelated change to the binary.
-            #[cfg(target_arch = "x86_64")]
-            // SAFETY: only pads the instruction stream.
-            unsafe {
-                std::arch::asm!(".p2align 6", options(nomem, nostack, preserves_flags));
-            }
-            while at < end && j < block.len() {
-                let (value, posting) = (slots[at], block[j]);
-                slots[k] = value;
-                matched[k] = j as u8;
-                source[k] = at as u8;
-                k += usize::from(value == posting);
-                at += usize::from(value <= posting);
-                j += usize::from(posting <= value);
-            }
+            // Many: the merge of the block with the candidates.
+            k = merge_block(slots, i, end, block, &mut matched, &mut source, k);
         }
         i = end;
         // The carried rows move after the block, a row at a time: moved per candidate across
@@ -2590,6 +2640,33 @@ fn intersect_count<'a, T: Lead<'a>>(image: &ServingImage, terms: &mut [T]) -> us
         .iter()
         .map(|rt| image.frequency_table(rt.lead().list()))
         .collect();
+    // The rarest list is tabled, so every list is: the tables are ANDed without decoding.
+    if let Some(first) = image.frequency_table(terms[0].lead().list()) {
+        if tables.iter().all(Option::is_some) {
+            let mut bytes: Vec<&[u8]> = vec![first.nibble_bytes()];
+            bytes.extend(tables.iter().flatten().map(|t| t.nibble_bytes()));
+            return tabled_count(&bytes, true);
+        }
+    }
+    {
+        let (first, last) = terms[0].lead().slot_span();
+        let words = ((last - (first & !63)) as usize >> 6) + 1;
+        let lead_len = terms[0].lead().len();
+        let total: usize = terms.iter().map(|rt| rt.lead().len()).sum();
+        // Counting merges blocks of the rarest list against the others', and a block of another
+        // list goes undecoded only when it holds few of the rarest list's slots: with `r` times
+        // the postings, a block of 128 holds `128 / r` of them on average and is skipped with
+        // probability about `e^(-128 / r)`. Below a ratio of 64 that is under one in seven, so
+        // every list is decoded either way and the bitmap saves the merge. Clearing a word of
+        // the bitmap costs a fraction of decoding a posting, so its span stays within four
+        // words a posting of the lists.
+        if terms.iter().all(|rt| rt.lead().dense().is_none())
+            && terms.iter().all(|rt| rt.lead().len() < 64 * lead_len)
+            && words <= 4 * total
+        {
+            return bitmap_common(terms);
+        }
+    }
     let (lead, rest) = terms.split_first_mut().expect("two or more lists");
     let lead = lead.lead_mut();
     let mut count = 0usize;
@@ -3056,6 +3133,17 @@ fn keep_counted<'a, T: Lead<'a>>(
 fn union_count(image: &ServingImage, optional: &mut [Rt<'_>], slots: usize) -> usize {
     if optional.len() == 1 {
         return optional[0].cursors[0].len();
+    }
+    // Lists that all have direct tables are combined from the tables alone.
+    let tables: Vec<_> = optional
+        .iter()
+        .filter_map(|rt| image.frequency_table(rt.cursors[0].list()))
+        .collect();
+    if tables.len() == optional.len() {
+        let bytes: Vec<&[u8]> = tables.iter().map(|t| t.nibble_bytes()).collect();
+        if bytes.iter().all(|b| b.len() == bytes[0].len()) {
+            return tabled_count(&bytes, false);
+        }
     }
     if let [a, b] = optional {
         // |a ∪ b| = |a| + |b| - |a ∩ b|, the intersection counted from the rarer list by probes
@@ -4687,6 +4775,61 @@ mod tests {
             "w3 w4 w5",
             "w0 w2 w3",
             "w2 w3 w4 w5",
+            "w2 w3",
+            "w1 w2 w3",
+            "+w2 +w3",
+            "+w1 +w2 +w3",
+            "+w2 +w3 +w4",
+        ] {
+            let query = LexicalQuery::parse(text).unwrap();
+            let options = LexicalOptions {
+                k: 0,
+                count: true,
+                ..Default::default()
+            };
+            assert!(assert_same(&image, &live, &query, &options), "{text}");
+        }
+    }
+
+    #[test]
+    fn counts_through_a_bitmap_match_across_the_length_ratio_boundary() {
+        // `w0` holds 48 slots; `w1`, `w2` and `w3` hold 63, 64 and 65 times as many, spread over
+        // 100000 slots so that no list is dense or has a table.
+        let a = 48usize;
+        let docs: Vec<Vec<u8>> = (0..100_000u32)
+            .map(|i| {
+                let mut words = vec![9u8];
+                if i % 2100 == 0 {
+                    words.push(0);
+                }
+                for (word, times) in [(1u8, 63usize), (2, 64), (3, 65)] {
+                    if i % 31 == 0 && (i / 31) as usize <= times * a {
+                        words.push(word);
+                    }
+                }
+                if i % 37 == 0 && i < 40_000 {
+                    words.push(4);
+                }
+                words
+            })
+            .collect();
+        let live = corpus(&docs, false);
+        let image = image_of(&live);
+        for word in ["w1", "w2", "w3"] {
+            let list = image.list(0, word).unwrap();
+            assert!(image.frequency_table(list).is_none() && Cursor::open(list).dense().is_none());
+        }
+        for text in [
+            "w0 w1",
+            "w0 w2",
+            "w0 w3",
+            "+w0 +w1",
+            "+w0 +w2",
+            "+w0 +w3",
+            "+w0 +w1 +w2",
+            "+w0 +w2 +w3 +w4",
+            "+w1 +w4",
+            "w1 w4",
         ] {
             let query = LexicalQuery::parse(text).unwrap();
             let options = LexicalOptions {
@@ -4896,6 +5039,49 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// The lazy buffer keeps exactly what the sifted heap keeps, in the same order, on many tied
+    /// scores, and its floor never rises above the true k-th best score.
+    #[test]
+    fn the_lazy_top_buffer_selects_the_hits_the_sorted_order_selects() {
+        let docs: Vec<Vec<u8>> = (0..3000u32).map(|i| vec![(i % 5) as u8 + 20]).collect();
+        let live = corpus(&docs, false);
+        let image = image_of(&live);
+        let slots = image.slot_count() as u32;
+        let mut state = 0x2545_f491_4f6c_dd1du64;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        for k in [LAZY_TOP_K - 1, LAZY_TOP_K, LAZY_TOP_K + 1, 1000, 2500] {
+            let mut top = Top::new(&image, k);
+            let mut offered: Vec<(f64, u32)> = Vec::new();
+            for slot in 0..slots {
+                // Eight distinct scores, so most hits tie.
+                let score = 1.0 + (next() % 8) as f64 * 0.25;
+                top.offer(score, slot);
+                offered.push((score, slot));
+                if slot % 257 == 0 {
+                    if let Some(floor) = top.floor() {
+                        let mut scores: Vec<f64> = offered.iter().map(|o| o.0).collect();
+                        scores.sort_by(|a, b| b.total_cmp(a));
+                        assert!(floor <= scores[k - 1], "k {k} slot {slot}");
+                    }
+                }
+            }
+            offered.sort_by(|a, b| {
+                b.0.total_cmp(&a.0).then_with(|| {
+                    image
+                        .slot_tie_key(a.1 as usize)
+                        .cmp(&image.slot_tie_key(b.1 as usize))
+                })
+            });
+            offered.truncate(k);
+            assert_eq!(top.ranked(), offered, "k {k}");
         }
     }
 }
