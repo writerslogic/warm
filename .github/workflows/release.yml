@@ -25,7 +25,6 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
-      - Cargo.toml
       - scripts/ci/pair-sboms.py
       - scripts/ci/check-versions.py
 

@@ -26,8 +26,8 @@ on:
       - scripts/ci/smoke-node.cjs
       - index.js
       - package.json
-      - Cargo.toml
-      - Cargo.lock
+      - src/bindings/node/**
+      - src/bindings/mod.rs
 
 permissions:
   contents: read

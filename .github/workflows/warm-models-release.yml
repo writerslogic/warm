@@ -17,8 +17,6 @@ on:
       - bindings/embed-models/python/**
       - src/core/embed/**
       - src/bin/warm-embed.rs
-      - Cargo.toml
-      - Cargo.lock
 
 permissions:
   contents: read

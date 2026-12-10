@@ -17,10 +17,6 @@ on:
       - .github/workflows/reproducible.yml
       - scripts/ci/repro-build.sh
       - scripts/ci/compare-hashes.py
-      - Cargo.toml
-      - Cargo.lock
-      - build.rs
-      - pyproject.toml
 
 permissions:
   contents: read

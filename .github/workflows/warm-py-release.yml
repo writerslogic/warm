@@ -22,8 +22,6 @@ on:
       - src/bindings/python/**
       - src/bindings/mod.rs
       - tests/python/**
-      - Cargo.toml
-      - Cargo.lock
 
 permissions:
   contents: read
