@@ -539,6 +539,16 @@ impl<'a> Cursor<'a> {
         self.list.count as usize
     }
 
+    /// The first and last slots of the whole list, for a cursor that has not moved.
+    pub(super) fn slot_span(&self) -> (u32, u32) {
+        debug_assert_eq!(self.block, 0);
+        if self.blocks < 2 {
+            (self.first, self.last)
+        } else {
+            (self.first, self.skip(0, self.blocks - 1))
+        }
+    }
+
     /// The largest frequency and least word count of the whole list.
     pub(super) fn list_bounds(&self) -> (u32, u32) {
         (self.list_frequency, self.list_words)
