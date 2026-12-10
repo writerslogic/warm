@@ -125,6 +125,58 @@ unsafe fn merge_hits_avx2(candidates: &[u32], block: &[u32]) -> u128 {
     merge_hits_scalar(candidates, block, at, from, hits | partial)
 }
 
+/// The slots every list holds, the lists unmoved and the first the rarest: its slots set in a
+/// bitmap over its span, each following list's postings within that span kept in the bitmap
+/// where they are already set, and the last list's counted. No list is merged, so the cost is
+/// one decode of each and a bit test a posting, with no comparison between blocks.
+#[inline(never)]
+pub(super) fn bitmap_common<'a, T: super::Lead<'a>>(terms: &mut [T]) -> usize {
+    let (first, last) = terms[0].lead().slot_span();
+    let base = first & !63;
+    let words = ((last - base) as usize >> 6) + 1;
+    let mut bits = vec![0u64; words];
+    terms[0].lead_mut().for_each_block(|block| {
+        for &slot in block {
+            let at = (slot - base) as usize;
+            bits[at >> 6] |= 1 << (at & 63);
+        }
+    });
+    let lists = terms.len();
+    for (index, term) in terms.iter_mut().enumerate().skip(1) {
+        let other = term.lead_mut();
+        if !other.advance_block(first) {
+            return 0;
+        }
+        let counting = index + 1 == lists;
+        let mut kept = if counting {
+            Vec::new()
+        } else {
+            vec![0u64; words]
+        };
+        let mut common = 0usize;
+        loop {
+            let block_last = other.block_last();
+            for &slot in other.block_slots() {
+                let at = slot.wrapping_sub(base) as usize >> 6;
+                let bit = bits.get(at).map_or(0, |word| word >> (slot & 63) & 1);
+                if counting {
+                    common += bit as usize;
+                } else if let Some(word) = kept.get_mut(at) {
+                    *word |= bit << (slot & 63);
+                }
+            }
+            if block_last >= last || !other.advance_block(block_last + 1) {
+                break;
+            }
+        }
+        if counting {
+            return common;
+        }
+        bits = kept;
+    }
+    unreachable!("two or more lists")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

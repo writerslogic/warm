@@ -1,5 +1,6 @@
 //! The conjunction's filter through a list whose frequencies it records.
 
+use super::merge::merge_block;
 use super::CHECKPOINT_BLOCK;
 use crate::core::documents::lists::Cursor;
 
@@ -55,18 +56,8 @@ pub(super) fn keep_common_lazy(
                 at += 1;
             }
         } else {
-            // Many: a branch-free merge, each step advancing whichever side is behind.
-            let mut j = 0usize;
-            let mut at = i;
-            while at < end && j < block.len() {
-                let (value, posting) = (slots[at], block[j]);
-                slots[k] = value;
-                matched[k] = j as u8;
-                source[k] = at as u8;
-                k += usize::from(value == posting);
-                at += usize::from(value <= posting);
-                j += usize::from(posting <= value);
-            }
+            // Many: the merge of the block with the candidates.
+            k = merge_block(slots, i, end, block, &mut matched, &mut source, k);
         }
         i = end;
         // The carried rows move after the block, a row at a time: moved per candidate across
