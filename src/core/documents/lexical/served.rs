@@ -536,10 +536,9 @@ fn exact_score(
     query: &LexicalQuery,
     frequencies: &[u32],
     idfs: &[f64],
-    word_count: u32,
+    norm: f64,
     shape: &Shape,
 ) -> Result<f64> {
-    let norm = shape.bm25.norm(f64::from(word_count), shape.average);
     let mut score = 0.0;
     for ((clause, &frequency), &idf) in query.clauses.iter().zip(frequencies).zip(idfs) {
         if clause.occur != Occur::MustNot && frequency > 0 {
@@ -726,6 +725,14 @@ pub(in crate::core::documents) fn execute(
         count: options.count,
         frequencies,
         word_counts: if k > 0 { image.word_counts() } else { &[] },
+        norms: if k > 0
+            && image.tables_for(shape.bm25)
+            && shape.average.to_bits() == image.norm_average().to_bits()
+        {
+            image.norm_table()
+        } else {
+            &[]
+        },
     };
     let reopen = |index: usize| -> Option<Rt<'_>> {
         open_clause(image, &query.clauses[index], index, form, k, n, &shape).map(|(rt, _)| rt)
@@ -903,6 +910,9 @@ struct Run<'a, 'q> {
     frequencies: Vec<u32>,
     /// Per slot its word count, `u16::MAX` where the slot table holds it.
     word_counts: &'a [u16],
+    /// The length normalization by word count, when the image's table is the one this query's
+    /// constants and average give (empty otherwise): the same expression, computed once.
+    norms: &'a [f64],
 }
 
 /// From this `k` a union of two or three terms goes through its classes even when the
@@ -921,13 +931,12 @@ impl<'a> Run<'a, '_> {
 
     /// Scores the chunk in `slot` from the frequencies set in `self.frequencies`.
     fn score(&self, slot: u32) -> Result<f64> {
-        exact_score(
-            self.query,
-            &self.frequencies,
-            self.idfs,
-            self.words(slot),
-            self.shape,
-        )
+        let words = self.words(slot);
+        let norm = match self.norms.get(words as usize) {
+            Some(&norm) => norm,
+            None => self.shape.bm25.norm(f64::from(words), self.shape.average),
+        };
+        exact_score(self.query, &self.frequencies, self.idfs, norm, self.shape)
     }
 
     /// Documents every required clause matches, none excluded, scored with the optional ones.
@@ -1118,6 +1127,13 @@ impl<'a> Run<'a, '_> {
         let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; lists];
         let (lead, rest) = terms.split_first_mut().expect("two or more lists");
         let lead_bound = lead.bound.expect("a bounded term");
+        // The other lists' ceilings: a lead block whose bound with them is below the k-th best
+        // score is passed without moving the other cursors through their blocks.
+        let rest_ceiling: f64 = rest
+            .iter()
+            .zip(&times[1..])
+            .map(|(rt, t)| rt.ceiling * t)
+            .sum();
         'blocks: loop {
             let floor = top.floor();
             if !self.count && floor.is_some_and(|floor| ceiling < floor) {
@@ -1131,7 +1147,14 @@ impl<'a> Run<'a, '_> {
             let mut scored = true;
             let mut rest_sum = 0.0f64;
             if let Some(floor) = floor {
-                let mut sum = cursor.block_weight(lead_bound) * times[0];
+                let lead_weight = cursor.block_weight(lead_bound) * times[0];
+                if !self.count && sum_bound(lead_weight + rest_ceiling, clauses) < floor {
+                    if !cursor.advance_block(last.saturating_add(1)) {
+                        break;
+                    }
+                    continue;
+                }
+                let mut sum = lead_weight;
                 for (other, t) in rest.iter_mut().zip(&times[1..]) {
                     let c = &mut other.cursors[0];
                     if !c.advance_block(first) {
@@ -1279,7 +1302,8 @@ impl<'a> Run<'a, '_> {
     /// first optional clause they lack, taking the optional clauses strongest first: class `j`
     /// has the first `j` and lacks the next, so a document is in one class only. Each class is
     /// walked with the floor found so far, and the strongest clause's class, the widest, is the
-    /// one its weight makes cheapest to prune.
+    /// one its weight makes cheapest to prune. From [`LAZY_TOP_K`], with two optional clauses or
+    /// more, one pass over the required lists probes every optional list instead.
     /// `reopen` opens fresh cursors on a clause by its index.
     #[inline(never)]
     fn required_optional(
@@ -1297,6 +1321,22 @@ impl<'a> Run<'a, '_> {
         strongest.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let musts: Vec<usize> = required.iter().map(|rt| rt.clause).collect();
         let order: Vec<usize> = strongest.iter().map(|&(_, clause)| clause).collect();
+        if self.k >= LAZY_TOP_K && optional.len() >= 2 {
+            // From this k the floor stays low enough that the classes prune little, and each
+            // walks the required lists again: one pass reads them once, probing every optional
+            // list. With one optional clause there are only two classes, the cheaper plan.
+            let mut required = required;
+            required.sort_by_key(Rt::rarest);
+            let filters = required.split_off(1);
+            let lead = required.pop().expect("a required list");
+            self.lead_top(lead, filters, None, optional, &mut top)?;
+            let found = if count {
+                self.joint(self.opened(reopen, &musts))
+            } else {
+                0
+            };
+            return Ok((top.finish(), found));
+        }
         let mut all = required;
         all.extend(optional);
         merge_twins(&mut all);
@@ -1323,7 +1363,7 @@ impl<'a> Run<'a, '_> {
                     reached(6);
                     let filters = required.split_off(1);
                     let lead = required.pop().expect("a required list");
-                    self.lead_top(lead, filters, dropped, optional, &mut top)?;
+                    self.lead_top(lead, filters, Some(dropped), optional, &mut top)?;
                 }
             }
         } else {
@@ -1340,16 +1380,16 @@ impl<'a> Run<'a, '_> {
         Ok((top.finish(), found))
     }
 
-    /// Offers to `top` the documents `lead` has and `dropped` lacks, scored with the `optional`
-    /// clauses that have them: `lead` a block at a time, a block whose bounds, with those of the
-    /// optional lists over it, are below the k-th best score skipped, the rest filtered through
-    /// `dropped` and probed in the optional lists.
+    /// Offers to `top` the documents `lead` has and `dropped` (when given) lacks, scored with the
+    /// `optional` clauses that have them: `lead` a block at a time, a block whose bounds, with
+    /// those of the optional lists over it, are below the k-th best score skipped, the rest
+    /// filtered through `dropped` and probed in the optional lists.
     #[inline(never)]
     fn lead_top(
         &mut self,
         mut lead: Rt<'a>,
         filters: Vec<Rt<'a>>,
-        mut dropped: Rt<'a>,
+        mut dropped: Option<Rt<'a>>,
         optional: Vec<Rt<'a>>,
         top: &mut Top<'a>,
     ) -> Result<()> {
@@ -1369,6 +1409,9 @@ impl<'a> Run<'a, '_> {
         let mut slots = [0u32; CHECKPOINT_BLOCK];
         let mut index = [0u32; CHECKPOINT_BLOCK];
         let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; optional.len()];
+        // See `terms_top_into`: a lead block below the floor with every other list's ceiling is
+        // passed without moving the other cursors.
+        let rest_ceiling: f64 = optional.iter().map(|rt| rt.ceiling).sum();
         'blocks: loop {
             let floor = top.floor();
             if floor.is_some_and(|floor| ceiling < floor) {
@@ -1381,7 +1424,14 @@ impl<'a> Run<'a, '_> {
             let (first, last) = (cursor.block_first(), cursor.block_last());
             let mut rest_sum = 0.0f64;
             if let Some(floor) = floor {
-                let mut sum = cursor.block_weight(lead_bound);
+                let lead_weight = cursor.block_weight(lead_bound);
+                if sum_bound(lead_weight + rest_ceiling, clauses) < floor {
+                    if !cursor.advance_block(last.saturating_add(1)) {
+                        break;
+                    }
+                    continue;
+                }
+                let mut sum = lead_weight;
                 for (o, other) in optional.iter_mut().enumerate() {
                     let bound = other.bound.expect("a bounded term");
                     let c = &mut other.cursors[0];
@@ -1442,7 +1492,9 @@ impl<'a> Run<'a, '_> {
                     *value = i as u32;
                 }
             }
-            n = drop_common(&mut dropped.cursors[0], &mut slots, &mut index, n);
+            if let Some(dropped) = dropped.as_mut() {
+                n = drop_common(&mut dropped.cursors[0], &mut slots, &mut index, n);
+            }
             for f in 0..filtering {
                 if n == 0 {
                     break;
@@ -3759,7 +3811,7 @@ mod tests {
             "+w4 w5 +w6 -w1 -w2",
         ] {
             let query = LexicalQuery::parse(text).unwrap();
-            for k in [0, 1, 10, 100] {
+            for k in [0, 1, 10, 100, LAZY_TOP_K - 1, LAZY_TOP_K, LAZY_TOP_K + 1] {
                 for count in [false, true] {
                     let options = LexicalOptions {
                         k,
@@ -3946,7 +3998,7 @@ mod tests {
         PATHS.with(|c| c.set([0; 11]));
         for text in ["+w0 w1 w9", "+w0 w9", "+w9 w0 w1", "+w1 w2 w9 w0"] {
             let query = LexicalQuery::parse(text).unwrap();
-            for k in [1, 10, 100] {
+            for k in [1, 10, 100, LAZY_TOP_K - 1, LAZY_TOP_K, LAZY_TOP_K + 1] {
                 for count in [false, true] {
                     let options = LexicalOptions {
                         k,
