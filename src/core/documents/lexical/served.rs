@@ -15,9 +15,11 @@ use std::cmp::Ordering;
 
 mod count;
 mod lazy;
+mod merge;
 
 use self::count::keep_probed;
 use self::lazy::keep_common_lazy;
+use self::merge::merge_block;
 use super::wand::{sum_bound, Bound};
 use super::*;
 use crate::core::documents::image::{Champions, ServingImage, CHAMPIONS};
@@ -2525,25 +2527,8 @@ fn keep_common(
                 at += 1;
             }
         } else {
-            // Many: a branch-free merge, each step advancing whichever side is behind.
-            let mut j = 0usize;
-            let mut at = i;
-            // The merge's speed depends on where its loop falls against the 64-byte lines the
-            // code is fetched in, which moves with every unrelated change to the binary.
-            #[cfg(target_arch = "x86_64")]
-            // SAFETY: only pads the instruction stream.
-            unsafe {
-                std::arch::asm!(".p2align 6", options(nomem, nostack, preserves_flags));
-            }
-            while at < end && j < block.len() {
-                let (value, posting) = (slots[at], block[j]);
-                slots[k] = value;
-                matched[k] = j as u8;
-                source[k] = at as u8;
-                k += usize::from(value == posting);
-                at += usize::from(value <= posting);
-                j += usize::from(posting <= value);
-            }
+            // Many: the merge of the block with the candidates.
+            k = merge_block(slots, i, end, block, &mut matched, &mut source, k);
         }
         i = end;
         // The carried rows move after the block, a row at a time: moved per candidate across
