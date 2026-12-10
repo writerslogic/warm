@@ -437,6 +437,8 @@ fn tls_stream(tcp: TcpStream, root_pem: &[u8]) -> impl Read + Write {
     for cert in CertificateDer::pem_slice_iter(root_pem) {
         roots.add(cert.unwrap()).unwrap();
     }
+    // ring needs no C toolchain; rustls 0.23.48 deprecates it for lacking post-quantum key exchange.
+    #[allow(deprecated)]
     let config = rustls::ClientConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))

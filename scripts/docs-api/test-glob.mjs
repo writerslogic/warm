@@ -54,8 +54,15 @@ test('entry point matching retains literal and glob semantics at optimization le
 
 test('globstar parent segments respect the expansion bound', () => {
   const pattern = `${'**/../a/b/'.repeat(10)}file.ts`
+  // The expansion either stays within the bound or is refused (minimatch 11.0.8 and later throw).
   for (const braceExpandMax of [63, 64, 65]) {
-    const matcher = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax })
+    let matcher
+    try {
+      matcher = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax })
+    } catch (error) {
+      assert.ok(error instanceof RangeError && /too many patterns/.test(error.message), error)
+      continue
+    }
     assert.ok(matcher.globParts.length > 0)
     assert.ok(matcher.globParts.length <= braceExpandMax)
   }

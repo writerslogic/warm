@@ -120,6 +120,8 @@ fn load_tls(cert: &Path, key: &Path) -> Result<TlsAcceptor> {
     }
     let key = PrivateKeyDer::from_pem_file(key)
         .with_context(|| format!("cannot read a private key from {}", key.display()))?;
+    // ring needs no C toolchain; rustls 0.23.48 deprecates it for lacking post-quantum key exchange.
+    #[allow(deprecated)]
     let mut config = rustls::ServerConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))
