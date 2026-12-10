@@ -1213,6 +1213,8 @@ pub(super) fn rank<S: LexicalSource>(
     let mut quiet = 0usize;
     let mut scored = 0usize;
     let mut window_bounds = [0.0f64; MAX_TERMS];
+    let mut before = [0.0f64; MAX_TERMS];
+    let mut after = [0.0f64; MAX_TERMS];
     // Whether a lookup term's window bound is part of a candidate's `upper`.
     let mut deferred = [false; MAX_TERMS];
     let mut demoted: Vec<usize> = Vec::with_capacity(count);
@@ -1357,6 +1359,26 @@ pub(super) fn rank<S: LexicalSource>(
         } else {
             0
         };
+        // `before[i]` and `after[i]` sum the window bounds of the terms below and above `i`, so
+        // the other terms' bound `before[i] + after[i]` costs O(1) per term instead of O(count).
+        // The sum is only ever used as `sum_bound(others + block bound, count)`, whose factor
+        // `1 + 2 * count * EPSILON` covers the rounding of any order of at most `count` additions
+        // of these non-negative values. Both this order and the old left-to-right one therefore
+        // give a value at least the real sum of the other terms' bounds plus the block's, and
+        // a block is passed over only when that real bound is below the threshold: no chunk of
+        // it can reach the threshold, so nothing the old code kept as a top-`limit` member is
+        // dropped (the old order could differ from this one only in the last bits of a value
+        // already rounded up by `sum_bound`).
+        let mut running = 0.0f64;
+        for j in 0..count {
+            before[j] = running;
+            running += window_bounds[j];
+        }
+        running = 0.0;
+        for j in (0..count).rev() {
+            after[j] = running;
+            running += window_bounds[j];
+        }
         single.clear();
         for (position, &i) in by_bound[quiet..].iter().enumerate() {
             let idf = terms[i].idf;
@@ -1379,12 +1401,7 @@ pub(super) fn rank<S: LexicalSource>(
             };
             // A block whose bound with every other term's window bound is below the threshold
             // holds no chunk that can reach it: its weights are not needed.
-            let mut others = 0.0f64;
-            for (j, &weight) in window_bounds[..count].iter().enumerate() {
-                if j != i {
-                    others += weight;
-                }
-            }
+            let others = before[i] + after[i];
             let term = &terms[i];
             let blocks = windows[i].as_ref();
             let lone = alone && prefilter;
