@@ -148,7 +148,11 @@ pub(super) fn bitmap_common<'a, T: super::Lead<'a>>(terms: &mut [T]) -> usize {
             return 0;
         }
         let counting = index + 1 == lists;
-        let mut kept = if counting { Vec::new() } else { vec![0u64; words] };
+        let mut kept = if counting {
+            Vec::new()
+        } else {
+            vec![0u64; words]
+        };
         let mut common = 0usize;
         loop {
             let block_last = other.block_last();
@@ -217,7 +221,10 @@ pub(super) fn tabled_count(tables: &[&[u8]], all: bool) -> usize {
                 }
             }
         }
-        total += acc[..n].iter().map(|w| w.count_ones() as usize).sum::<usize>();
+        total += acc[..n]
+            .iter()
+            .map(|w| w.count_ones() as usize)
+            .sum::<usize>();
         at = end;
     }
     total

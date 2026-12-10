@@ -3919,7 +3919,9 @@ mod tests {
                 let ranker =
                     (k > 0).then_some(&declined as &dyn Fn() -> Result<Option<Vec<LexicalHit>>>);
                 let ranked = assert_same_ranked(&image, &live, &query, &options, ranker);
-                assert_eq!(ranked, words <= 6 || k == 0, "{text} {options:?}");
+                // Past three terms the classes rank only at k = 10; other k go to the ranker.
+                let classes = words <= 3 || (k == 10 && words <= 6);
+                assert_eq!(ranked, classes || k == 0, "{text} {options:?}");
                 assert_eq!(
                     CLASS_COVERS.with(|calls| calls.get()),
                     usize::from(k == 10 && !count && (4..=6).contains(&words)),
