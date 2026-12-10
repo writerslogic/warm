@@ -334,29 +334,87 @@ impl Entry {
 
 /// The k best hits so far: a binary heap whose root is the worst. A hit that scores below the
 /// root is dropped without reading its id.
+///
+/// From [`LAZY_TOP_K`] the heap is replaced by a buffer: hits that can still enter are appended
+/// unordered, and when it holds `2k` entries one selection (`select_nth_unstable_by` under the
+/// heap's own total order: score key, then id tie order) keeps the best `k` and fixes the bar,
+/// the k-th best. Between selections the bar is the k-th best of an earlier subset, so it is
+/// never above the true k-th best: a caller prunes less, never wrongly. The kept set is the same
+/// k best of everything offered, and `ranked` orders it as before.
 struct Top<'a> {
     image: &'a ServingImage,
     k: usize,
     heap: Vec<Entry>,
+    /// Lazy mode: the k-th best entry of the last selection.
+    bar: Option<Entry>,
+    lazy: bool,
 }
+
+/// The `k` from which [`Top`] collects into a buffer instead of sifting a heap: at this size a
+/// heap sift costs about ten compares per kept hit, a selection amortises to a few per offer.
+const LAZY_TOP_K: usize = 512;
 
 impl<'a> Top<'a> {
     fn new(image: &'a ServingImage, k: usize) -> Self {
+        let lazy = k >= LAZY_TOP_K;
         Self {
             image,
             k,
-            heap: Vec::with_capacity(k + 1),
+            lazy,
+            heap: Vec::with_capacity(if lazy { 2 * k } else { k + 1 }),
+            bar: None,
         }
     }
 
     /// The k-th best score so far, once there are k.
     fn floor(&self) -> Option<f64> {
+        if self.lazy {
+            return self.bar.map(|bar| key_score(bar.key));
+        }
         (self.k > 0 && self.heap.len() == self.k).then(|| key_score(self.heap[0].key))
+    }
+
+    /// Best first under the heap's total order.
+    fn cmp_best(image: &ServingImage, a: &Entry, b: &Entry) -> Ordering {
+        a.key.cmp(&b.key).then_with(|| {
+            if a.slot == b.slot {
+                Ordering::Equal
+            } else {
+                image
+                    .slot_tie_key(a.slot as usize)
+                    .cmp(&image.slot_tie_key(b.slot as usize))
+            }
+        })
+    }
+
+    /// Keeps the best `k` of the buffer and sets the bar to the k-th.
+    fn settle(&mut self) {
+        let image = self.image;
+        let k = self.k;
+        self.heap
+            .select_nth_unstable_by(k - 1, |a, b| Self::cmp_best(image, a, b));
+        self.heap.truncate(k);
+        self.bar = Some(self.heap[k - 1]);
+    }
+
+    fn offer_lazy(&mut self, score: f64, slot: u32) {
+        let key = worse_key(score);
+        if self.bar.is_some_and(|bar| key > bar.key) {
+            return;
+        }
+        self.heap.push(Entry { key, slot });
+        let len = self.heap.len();
+        if len >= 2 * self.k || (self.bar.is_none() && len == self.k) {
+            self.settle();
+        }
     }
 
     fn offer(&mut self, score: f64, slot: u32) {
         if self.k == 0 {
             return;
+        }
+        if self.lazy {
+            return self.offer_lazy(score, slot);
         }
         let image = self.image;
         let key = worse_key(score);
@@ -399,8 +457,11 @@ impl<'a> Top<'a> {
     }
 
     /// The hits best first as `(score, slot)`.
-    fn ranked(self) -> Vec<(f64, u32)> {
+    fn ranked(mut self) -> Vec<(f64, u32)> {
         let image = self.image;
+        if self.lazy && self.heap.len() > self.k {
+            self.settle();
+        }
         let mut keyed: Vec<(f64, u64, u32)> = self
             .heap
             .into_iter()
@@ -769,14 +830,18 @@ pub(in crate::core::documents) fn execute(
         if excluded.is_empty()
             && ranker.is_some()
             && (2..=6).contains(&optional.len())
+            // The classes of n terms number 2^n - 2, and each opens its lists afresh, while the
+            // ranker's windows read every list once whatever n is. Past three terms (six
+            // classes) the classes are taken only at k = 10, whose cover is a different plan.
             // Two lists of a fifth of the chunks or more leave the classes as costly as the
             // ranker's windows: the narrow ones are not skipped and each walks a dense list.
             && (optional.len() <= 3
-                || optional
-                    .iter()
-                    .filter(|rt| rt.rarest() * 5 >= image.chunk_count())
-                    .count()
-                    <= 1)
+                || (k == 10
+                    && optional
+                        .iter()
+                        .filter(|rt| rt.rarest() * 5 >= image.chunk_count())
+                        .count()
+                        <= 1))
             && optional.iter().all(|rt| !rt.phrase && rt.bound.is_some())
             && distinct_words(query, form, &optional)
         {
@@ -4896,6 +4961,49 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// The lazy buffer keeps exactly what the sifted heap keeps, in the same order, on many tied
+    /// scores, and its floor never rises above the true k-th best score.
+    #[test]
+    fn the_lazy_top_buffer_selects_the_hits_the_sorted_order_selects() {
+        let docs: Vec<Vec<u8>> = (0..3000u32).map(|i| vec![(i % 5) as u8 + 20]).collect();
+        let live = corpus(&docs, false);
+        let image = image_of(&live);
+        let slots = image.slot_count() as u32;
+        let mut state = 0x2545_f491_4f6c_dd1du64;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        for k in [LAZY_TOP_K - 1, LAZY_TOP_K, LAZY_TOP_K + 1, 1000, 2500] {
+            let mut top = Top::new(&image, k);
+            let mut offered: Vec<(f64, u32)> = Vec::new();
+            for slot in 0..slots {
+                // Eight distinct scores, so most hits tie.
+                let score = 1.0 + (next() % 8) as f64 * 0.25;
+                top.offer(score, slot);
+                offered.push((score, slot));
+                if slot % 257 == 0 {
+                    if let Some(floor) = top.floor() {
+                        let mut scores: Vec<f64> = offered.iter().map(|o| o.0).collect();
+                        scores.sort_by(|a, b| b.total_cmp(a));
+                        assert!(floor <= scores[k - 1], "k {k} slot {slot}");
+                    }
+                }
+            }
+            offered.sort_by(|a, b| {
+                b.0.total_cmp(&a.0).then_with(|| {
+                    image
+                        .slot_tie_key(a.1 as usize)
+                        .cmp(&image.slot_tie_key(b.1 as usize))
+                })
+            });
+            offered.truncate(k);
+            assert_eq!(top.ranked(), offered, "k {k}");
         }
     }
 }
