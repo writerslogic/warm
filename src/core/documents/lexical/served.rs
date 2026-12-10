@@ -1127,6 +1127,13 @@ impl<'a> Run<'a, '_> {
         let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; lists];
         let (lead, rest) = terms.split_first_mut().expect("two or more lists");
         let lead_bound = lead.bound.expect("a bounded term");
+        // The other lists' ceilings: a lead block whose bound with them is below the k-th best
+        // score is passed without moving the other cursors through their blocks.
+        let rest_ceiling: f64 = rest
+            .iter()
+            .zip(&times[1..])
+            .map(|(rt, t)| rt.ceiling * t)
+            .sum();
         'blocks: loop {
             let floor = top.floor();
             if !self.count && floor.is_some_and(|floor| ceiling < floor) {
@@ -1140,7 +1147,14 @@ impl<'a> Run<'a, '_> {
             let mut scored = true;
             let mut rest_sum = 0.0f64;
             if let Some(floor) = floor {
-                let mut sum = cursor.block_weight(lead_bound) * times[0];
+                let lead_weight = cursor.block_weight(lead_bound) * times[0];
+                if !self.count && sum_bound(lead_weight + rest_ceiling, clauses) < floor {
+                    if !cursor.advance_block(last.saturating_add(1)) {
+                        break;
+                    }
+                    continue;
+                }
+                let mut sum = lead_weight;
                 for (other, t) in rest.iter_mut().zip(&times[1..]) {
                     let c = &mut other.cursors[0];
                     if !c.advance_block(first) {
@@ -1395,6 +1409,9 @@ impl<'a> Run<'a, '_> {
         let mut slots = [0u32; CHECKPOINT_BLOCK];
         let mut index = [0u32; CHECKPOINT_BLOCK];
         let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; optional.len()];
+        // See `terms_top_into`: a lead block below the floor with every other list's ceiling is
+        // passed without moving the other cursors.
+        let rest_ceiling: f64 = optional.iter().map(|rt| rt.ceiling).sum();
         'blocks: loop {
             let floor = top.floor();
             if floor.is_some_and(|floor| ceiling < floor) {
@@ -1407,7 +1424,14 @@ impl<'a> Run<'a, '_> {
             let (first, last) = (cursor.block_first(), cursor.block_last());
             let mut rest_sum = 0.0f64;
             if let Some(floor) = floor {
-                let mut sum = cursor.block_weight(lead_bound);
+                let lead_weight = cursor.block_weight(lead_bound);
+                if sum_bound(lead_weight + rest_ceiling, clauses) < floor {
+                    if !cursor.advance_block(last.saturating_add(1)) {
+                        break;
+                    }
+                    continue;
+                }
+                let mut sum = lead_weight;
                 for (o, other) in optional.iter_mut().enumerate() {
                     let bound = other.bound.expect("a bounded term");
                     let c = &mut other.cursors[0];
