@@ -17,7 +17,7 @@ mod count;
 mod lazy;
 mod merge;
 
-use self::count::{bitmap_common, keep_probed, tabled_count};
+use self::count::{bitmap_common, keep_probed};
 use self::lazy::keep_common_lazy;
 use self::merge::merge_block;
 use super::wand::{sum_bound, Bound};
@@ -2640,14 +2640,6 @@ fn intersect_count<'a, T: Lead<'a>>(image: &ServingImage, terms: &mut [T]) -> us
         .iter()
         .map(|rt| image.frequency_table(rt.lead().list()))
         .collect();
-    // The rarest list is tabled, so every list is: the tables are ANDed without decoding.
-    if let Some(first) = image.frequency_table(terms[0].lead().list()) {
-        if tables.iter().all(Option::is_some) {
-            let mut bytes: Vec<&[u8]> = vec![first.nibble_bytes()];
-            bytes.extend(tables.iter().flatten().map(|t| t.nibble_bytes()));
-            return tabled_count(&bytes, true);
-        }
-    }
     {
         let (first, last) = terms[0].lead().slot_span();
         let words = ((last - (first & !63)) as usize >> 6) + 1;
@@ -2659,8 +2651,10 @@ fn intersect_count<'a, T: Lead<'a>>(image: &ServingImage, terms: &mut [T]) -> us
         // probability about `e^(-128 / r)`. Below a ratio of 64 that is under one in seven, so
         // every list is decoded either way and the bitmap saves the merge. Clearing a word of
         // the bitmap costs a fraction of decoding a posting, so its span stays within four
-        // words a posting of the lists.
+        // words a posting of the lists. A list with a direct table answers each probe from the
+        // table without decoding, so a tabled list is probed rather than decoded.
         if terms.iter().all(|rt| rt.lead().dense().is_none())
+            && tables.iter().all(Option::is_none)
             && terms.iter().all(|rt| rt.lead().len() < 64 * lead_len)
             && words <= 4 * total
         {
@@ -3133,17 +3127,6 @@ fn keep_counted<'a, T: Lead<'a>>(
 fn union_count(image: &ServingImage, optional: &mut [Rt<'_>], slots: usize) -> usize {
     if optional.len() == 1 {
         return optional[0].cursors[0].len();
-    }
-    // Lists that all have direct tables are combined from the tables alone.
-    let tables: Vec<_> = optional
-        .iter()
-        .filter_map(|rt| image.frequency_table(rt.cursors[0].list()))
-        .collect();
-    if tables.len() == optional.len() {
-        let bytes: Vec<&[u8]> = tables.iter().map(|t| t.nibble_bytes()).collect();
-        if bytes.iter().all(|b| b.len() == bytes[0].len()) {
-            return tabled_count(&bytes, false);
-        }
     }
     if let [a, b] = optional {
         // |a ∪ b| = |a| + |b| - |a ∩ b|, the intersection counted from the rarer list by probes

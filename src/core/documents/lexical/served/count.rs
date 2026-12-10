@@ -177,59 +177,6 @@ pub(super) fn bitmap_common<'a, T: super::Lead<'a>>(terms: &mut [T]) -> usize {
     unreachable!("two or more lists")
 }
 
-/// Slots the tables hold in every list (`all`) or in any list, counted straight from the nibble
-/// tables of lists long enough to have one (a nibble is nonzero exactly when its slot is in the
-/// list). One bit a slot is kept in place at the low bit of its nibble, so the lists are
-/// combined with one AND or OR a sixteen slots and counted with one popcount, with no packing.
-/// The scan reads `slots / 2` bytes a list whatever the list holds; a tabled list holds at least
-/// `slots / 32` postings (see `impact::tabled`), so decoding the rarest list and probing the
-/// others costs more per list than the scan reads. `tables` must all be the same length.
-#[inline(never)]
-pub(super) fn tabled_count(tables: &[&[u8]], all: bool) -> usize {
-    const BLOCK: usize = 256;
-    const LOW: u64 = 0x1111_1111_1111_1111;
-    let len = tables.iter().map(|t| t.len()).min().unwrap_or(0);
-    let mut total = 0usize;
-    let mut at = 0usize;
-    let mut acc = [0u64; BLOCK];
-    let mut cur = [0u64; BLOCK];
-    while at < len {
-        let end = (at + 8 * BLOCK).min(len);
-        let n = (end - at).div_ceil(8);
-        for (index, table) in tables.iter().enumerate() {
-            let (chunks, tail) = table[at..end].as_chunks::<8>();
-            let out = if index == 0 { &mut acc } else { &mut cur };
-            for (o, c) in out.iter_mut().zip(chunks) {
-                let w = u64::from_le_bytes(*c);
-                *o = (w | w >> 1 | w >> 2 | w >> 3) & LOW;
-            }
-            if !tail.is_empty() {
-                let mut last = [0u8; 8];
-                last[..tail.len()].copy_from_slice(tail);
-                let w = u64::from_le_bytes(last);
-                out[chunks.len()] = (w | w >> 1 | w >> 2 | w >> 3) & LOW;
-            }
-            if index > 0 {
-                if all {
-                    for (a, c) in acc[..n].iter_mut().zip(&cur[..n]) {
-                        *a &= *c;
-                    }
-                } else {
-                    for (a, c) in acc[..n].iter_mut().zip(&cur[..n]) {
-                        *a |= *c;
-                    }
-                }
-            }
-        }
-        total += acc[..n]
-            .iter()
-            .map(|w| w.count_ones() as usize)
-            .sum::<usize>();
-        at = end;
-    }
-    total
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
