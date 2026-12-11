@@ -10,8 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::audit::{AuditEntry, AuditOp, SignFnRef, ENTRY_SIZE};
 use super::durable_file::{
-    atomic_create_regular, open_regular, open_regular_read_write, positioned_read,
-    positioned_write, sync_mapped_file,
+    atomic_create_regular, open_regular, open_regular_read_write, positioned_read, positioned_write,
 };
 
 pub(crate) const MAX_PENDING: usize = 1024;
@@ -151,7 +150,6 @@ impl AuditEffectStream {
 
     fn sync(&self) -> Result<()> {
         self.file.sync_data().context("syncing audit effects")?;
-        sync_mapped_file(&self.file).context("syncing audit effects to storage")?;
         Ok(())
     }
 

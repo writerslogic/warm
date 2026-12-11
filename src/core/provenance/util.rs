@@ -32,10 +32,7 @@ pub(super) fn append_synced(path: &Path, bytes: &[u8]) -> Result<()> {
         .append(true)
         .open(path)?;
     let prior = file.metadata()?.len();
-    let written = file
-        .write_all(bytes)
-        .and_then(|()| file.sync_data())
-        .and_then(|()| super::super::durable_file::sync_mapped_file(&file));
+    let written = file.write_all(bytes).and_then(|()| file.sync_data());
     if let Err(e) = written {
         if let Err(truncate) = file.set_len(prior) {
             tracing::warn!("could not drop a partial provenance log append: {truncate}");
