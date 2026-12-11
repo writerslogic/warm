@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from generator import (MAX_ASSET, MAX_JUMBF_DEPTH, MAX_PROVENANCE, MAX_REPORT, PNG_SIGNATURE,
+from generator import (MAX_ASSET, MAX_JUMBF_DEPTH, MAX_PROVENANCE, PNG_SIGNATURE,
                        PRODUCT_NAME, PRODUCT_VERSION, PROFILE, PROVENANCE_LABEL, PROVENANCE_PROFILE,
                        ROOT, SPEC_VERSION, Rejected, digest, failure_codes, load_release, parse_json,
                        pin_file, private_directory, read_file, require, run, stage_signer, validate_with)

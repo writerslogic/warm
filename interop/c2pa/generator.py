@@ -211,6 +211,7 @@ def run(arguments, destination, timeout=60, environment=None, stdin=None):
             try:
                 os.killpg(process.pid, signal.SIGKILL)
             except ProcessLookupError:
+                # The process group already exited; there is nothing left to kill.
                 pass
             process.wait()
             raise
