@@ -16,7 +16,7 @@ use super::{
     kernels::dot, vertex::SearchScratch, BuildParams, Graph, Metric, PreparedRows, Residency,
     VGraph, VSearchParams,
 };
-use crate::core::durable_file::{atomic_write, sync_directory, sync_mapped_file};
+use crate::core::durable_file::{atomic_write, sync_directory};
 use crate::core::error::WarmError;
 
 mod delta;
@@ -558,7 +558,6 @@ impl UpdatableVGraph {
         if log_file.metadata()?.len() != end {
             log_file.set_len(end)?;
             log_file.sync_all()?;
-            sync_mapped_file(&log_file)?;
         }
         state.sequence = sequence;
         state.log_end = end;

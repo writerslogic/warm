@@ -229,6 +229,10 @@ fn sync_directory_windows(path: &Path) -> Result<()> {
 ///   segment is created or grown, so a data sync suffices; nothing further is done.
 /// - Windows: memmap2's flush is `FlushViewOfFile` followed by `FlushFileBuffers`; nothing
 ///   further is done.
+///
+/// Not needed after `File::sync_all` or `File::sync_data`: on Apple targets std implements both
+/// as `fcntl(F_FULLFSYNC)` (an error, not a fallback, where the volume refuses it), so a second
+/// call would repeat the same full drive flush.
 pub(crate) fn sync_mapped_file(file: &std::fs::File) -> std::io::Result<()> {
     crate::core::failpoint::hit("file-sync")?;
     #[cfg(target_os = "macos")]
@@ -418,7 +422,6 @@ fn write_file(path: &Path, bytes: &[u8]) -> Result<()> {
     crate::core::failpoint::hit("atomic-write")?;
     temp.write_all(bytes)?;
     temp.as_file().sync_all()?;
-    sync_mapped_file(temp.as_file())?;
     crate::core::failpoint::hit("atomic-rename")?;
     temp.persist(path)?;
     crate::core::failpoint::hit("atomic-renamed")?;
@@ -464,7 +467,6 @@ fn atomic_create_checked(path: &Path, bytes: &[u8], checkpoint: impl Fn(&str)) -
     crate::core::failpoint::hit("atomic-write")?;
     temp.write_all(bytes)?;
     temp.as_file().sync_all()?;
-    sync_mapped_file(temp.as_file())?;
     crate::core::failpoint::hit("atomic-rename")?;
     checkpoint("synced");
     let created = match temp.persist_noclobber(path) {
@@ -609,7 +611,6 @@ impl BlockWriter {
     pub(crate) fn finish_synced(mut self, path: &Path) -> Result<u64> {
         self.flush_block()?;
         self.file.as_file().sync_all()?;
-        sync_mapped_file(self.file.as_file())?;
         let len = self.len;
         self.file.persist(path)?;
         sync_directory(path.parent().unwrap_or_else(|| Path::new(".")))?;

@@ -64,11 +64,15 @@ fn word(header: &[u8], index: usize) -> u64 {
     u64::from_le_bytes(header[at..at + 8].try_into().expect("eight bytes"))
 }
 
-/// The CRC-32 of `bytes`, over chunks on several threads for a large checkpoint.
+/// The CRC-32 of `bytes`, over chunks of at least `CHUNK_MIN` bytes on up to eight threads.
+/// Open verifies the whole checkpoint before the first answer, and the mapped pages it touches
+/// fault in on the hashing threads too, so a checkpoint of a few MiB already gains from it.
 fn checkpoint_hash(bytes: &[u8]) -> u32 {
-    const CHUNK_MIN: usize = 8 << 20;
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
-    if threads < 2 || bytes.len() < 2 * CHUNK_MIN {
+    const CHUNK_MIN: usize = 1 << 20;
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get().min(8))
+        .min(bytes.len() / CHUNK_MIN);
+    if threads < 2 {
         return crc32fast::hash(bytes);
     }
     let chunk = bytes.len().div_ceil(threads);
@@ -508,6 +512,31 @@ mod tests {
             }
         }
         found
+    }
+
+    /// The threaded checkpoint hash equals the one-pass CRC-32 at and around every size where
+    /// the thread count changes, and on a length no chunk divides evenly.
+    #[test]
+    fn checkpoint_hash_matches_a_single_pass() {
+        let mib = 1 << 20;
+        let bytes: Vec<u8> = (0..9 * mib + 7)
+            .map(|i: usize| (i.wrapping_mul(2_654_435_761) >> 13) as u8)
+            .collect();
+        for len in [
+            0,
+            1,
+            2 * mib - 1,
+            2 * mib,
+            2 * mib + 1,
+            3 * mib + 5,
+            bytes.len(),
+        ] {
+            assert_eq!(
+                checkpoint_hash(&bytes[..len]),
+                crc32fast::hash(&bytes[..len]),
+                "{len} bytes"
+            );
+        }
     }
 
     /// A store configured with its own BM25 constants ranks searches that set none by them, from

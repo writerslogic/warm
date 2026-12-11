@@ -839,7 +839,6 @@ impl Inner {
                 .open(&tmp)?;
             file.write_all(&out)?;
             file.sync_all()?;
-            crate::core::durable_file::sync_mapped_file(&file)?;
             std::fs::rename(&tmp, path)?;
             Ok(file)
         })();

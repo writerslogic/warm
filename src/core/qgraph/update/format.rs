@@ -9,7 +9,7 @@ use super::{
     validate_vector, Encoding, Manifest, Metric, Operation, UpdateError, MAX_DIM, MAX_OPS,
     MAX_PAYLOAD,
 };
-use crate::core::durable_file::{atomic_write, sync_mapped_file};
+use crate::core::durable_file::atomic_write;
 use crate::core::qgraph::kernels::{dot, prefetch_bytes};
 
 const ORDER: u64 = 0x0102_0304_0506_0708;
@@ -871,7 +871,6 @@ pub(super) fn append(
     file.write_all(bytes)?;
     checkpoint(1)?;
     file.sync_all()?;
-    sync_mapped_file(&file)?;
     checkpoint(2)?;
     Ok(())
 }
