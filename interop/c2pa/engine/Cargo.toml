@@ -1,0 +1,22 @@
+# Copyright 2024-2026 WritersLogic Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "warm-c2pa-engine"
+version = "0.7.11"
+edition = "2021"
+rust-version = "1.96"
+license = "Apache-2.0"
+publish = false
+
+# Built on its own, outside WARM's workspace, against the pinned and patched SDK
+# source (scripts/build-c2pa-engine.sh).
+[workspace]
+
+[dependencies]
+anyhow = "1"
+c2pa = { version = "=0.91.7", default-features = false, features = ["file_io", "rust_native_crypto"] }
+chrono = "0.4.44"
+futures-lite = "2"
+libc = "0.2"
+serde_json = "1"

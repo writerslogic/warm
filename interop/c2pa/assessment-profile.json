@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "png-v0711",
+  "product_version": "0.7.11",
+  "specification": "2.4",
+  "media_types": [
+    "image/png"
+  ],
+  "compressed": false,
+  "detached": false,
+  "timestamp_requests": false,
+  "max_asset_bytes": 16777216,
+  "max_manifest_bytes": 1048576,
+  "max_pixels": 16777216,
+  "max_jumbf_depth": 16
+}
