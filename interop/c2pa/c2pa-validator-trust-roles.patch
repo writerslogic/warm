@@ -1,0 +1,56 @@
+diff --git a/sdk/src/cose_validator.rs b/sdk/src/cose_validator.rs
+index af6de45..2738d4f 100644
+--- a/sdk/src/cose_validator.rs
++++ b/sdk/src/cose_validator.rs
+@@ -25,7 +25,7 @@ use crate::{
+         cose::{
+             cert_chain_from_sign1, parse_cose_sign1, signing_alg_from_sign1,
+             signing_time_from_sign1, signing_time_from_sign1_async, validate_cose_tst_info,
+-            validate_cose_tst_info_async, CertificateInfo, CertificateTrustPolicy, Verifier,
++            validate_cose_tst_info_async, CertificateInfo, CertificateTrustPolicy, TrustAnchorType, Verifier,
+         },
+     },
+     error::{Error, Result},
+@@ -59,7 +59,7 @@ pub(crate) fn verify_cose(
+ ) -> Result<CertificateInfo> {
+     let verifier = if cert_check {
+         if settings.verify.verify_trust {
+-            Verifier::VerifyTrustPolicy(Cow::Borrowed(ctp))
++            Verifier::VerifyTrustPolicy(Cow::Owned(ctp.for_trust_kind(TrustAnchorType::Manifest)))
+         } else {
+             Verifier::VerifyCertificateProfileOnly(Cow::Borrowed(ctp))
+         }
+diff --git a/sdk/src/crypto/cose/certificate_trust_policy.rs b/sdk/src/crypto/cose/certificate_trust_policy.rs
+index 4d5632b..4830ecd 100644
+--- a/sdk/src/crypto/cose/certificate_trust_policy.rs
++++ b/sdk/src/crypto/cose/certificate_trust_policy.rs
+@@ -146,6 +146,15 @@ impl CertificateTrustPolicy {
+         }
+     }
+ 
++    pub(crate) fn for_trust_kind(&self, kind: TrustAnchorType) -> Self {
++        let mut scoped = self.clone();
++        scoped.trust_anchors.retain(|anchor| anchor.trust_anchor_type == kind);
++        if kind != TrustAnchorType::Manifest {
++            scoped.end_entity_cert_set.clear();
++        }
++        scoped
++    }
++
+     /// Returns trust anchors whose trust_anchor_type is `Signing`
+     pub fn signing_trust_anchors(&self) -> Vec<&TrustAnchor> {
+         self.trust_anchors
+diff --git a/sdk/src/crypto/time_stamp/verify.rs b/sdk/src/crypto/time_stamp/verify.rs
+index b8a4463..c1f77e4 100644
+--- a/sdk/src/crypto/time_stamp/verify.rs
++++ b/sdk/src/crypto/time_stamp/verify.rs
+@@ -521,7 +521,8 @@ pub fn verify_time_stamp(
+                 continue;
+             }
+ 
+-            match ctp.check_certificate_trust(
++            let tsa_policy = ctp.for_trust_kind(crate::crypto::cose::TrustAnchorType::TSA);
++            match tsa_policy.check_certificate_trust(
+                 &ordered_cert_ders[0..],
+                 &ordered_cert_ders[0],
+                 Some(signing_time),
