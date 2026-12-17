@@ -1,3 +1,4 @@
+* text=auto eol=lf
 # Golden stores are byte-exact fixtures (checksums cover their text files): no EOL conversion.
 tests/golden/** -text
 tests/fixtures/** -text
@@ -35,3 +36,6 @@ benchmarks/results/longmemeval_dev_answers_v2b_summary.json -filter -diff -merge
 benchmarks/results/longmemeval_dev_answers_v3.json -filter -diff -merge text
 benchmarks/results/longmemeval_dev_answers_v3_spend.json -filter -diff -merge text
 benchmarks/results/manifold_schema_synthetic.json.gz -filter -diff -merge -text
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
