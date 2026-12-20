@@ -32,6 +32,7 @@ Python 3.11+ (tested on 3.12), `warm-sdk` >= 0.1.3.
 | Semantic Kernel | semantic-kernel 1.45.0 | `semantic-kernel` | tested |
 | mem0 | mem0ai 2.2.1 | `mem0` | tested (shim) |
 | Letta | letta-client 1.12.1 | `letta` | tested (no live Letta server) |
+| Google ADK | google-adk 2.17.1 | `google-adk` | tested (memory service) |
 
 ## JavaScript and TypeScript
 
