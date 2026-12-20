@@ -45,6 +45,7 @@ ag2 = ["ag2>=1.1.2"]
 semantic-kernel = ["semantic-kernel>=1.45.0", "werkzeug>=3.1.9"]
 mem0 = ["mem0ai>=2.2.1"]
 letta = ["letta-client>=1.12.1"]
+google-adk = ["google-adk>=2.17.1"]
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6"]
@@ -69,6 +70,7 @@ conflicts = [
     { extra = "semantic-kernel" },
     { extra = "mem0" },
     { extra = "letta" },
+    { extra = "google-adk" },
   ],
 ]
 
