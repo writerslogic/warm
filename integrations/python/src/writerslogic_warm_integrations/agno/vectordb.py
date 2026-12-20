@@ -3,9 +3,9 @@
 
 """`agno.vectordb.base.VectorDb` backed by WARM, for Agno 3.x.
 
-Chunk ids are `md5(<document id or content digest>_<content hash>[_<owner>])`, as in Agno's own
-stores, and `Document.id` on a search result is that stored id, which is what `id_exists` and
-`delete_by_id` take. Ownership (`user_id`) is the metadata key `_agno_owner`: the empty string is
+Chunk ids are the first 32 hex digits of `sha256(<document id or content digest>_<content hash>
+[_<owner>])`, shaped like Agno's own stores (which use MD5). `Document.id` on a search result is
+that stored id, which is what `id_exists` and `delete_by_id` take. Ownership (`user_id`) is the metadata key `_agno_owner`: the empty string is
 the shared bucket and `u:<user_id>` an owner. Caller metadata stays at the top level of the WARM
 metadata, so equality filters run on the service; keys starting `_agno_` are reserved.
 """
@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import uuid
-from hashlib import md5
+from hashlib import sha256
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
 from agno.filters import (
@@ -50,6 +50,10 @@ class _StartsWith(Filter):
     def matches(self, metadata: Mapping[str, Any]) -> bool:
         found = metadata.get(self.key)
         return isinstance(found, str) and found.startswith(self.prefix)
+
+
+def _digest(text: str) -> str:
+    return sha256(text.encode()).hexdigest()[:32]
 
 
 def _owner(user_id: Optional[str]) -> str:
@@ -151,12 +155,12 @@ class WarmVectorDb(VectorDb):
         seen: Dict[str, int] = {}
         ids = []
         for document in documents:
-            base = document.id or md5(document.content.encode()).hexdigest()
+            base = document.id or _digest(document.content)
             key = f"{base}_{content_hash}" + (f"_{owner}" if owner else "")
-            rid = md5(key.encode()).hexdigest()
+            rid = _digest(key)
             if rid in seen:
                 seen[rid] += 1
-                rid = md5(f"{rid}_{seen[rid]}".encode()).hexdigest()
+                rid = _digest(f"{rid}_{seen[rid]}")
             else:
                 seen[rid] = 0
             ids.append(rid)

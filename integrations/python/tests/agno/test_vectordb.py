@@ -279,7 +279,9 @@ def test_drop_exists_and_create(server):
     assert not db.exists()
     assert db.search("anything", limit=10) == []
     db.insert("h", docs())
-    assert db.exists() and db.delete() is True and not db.exists()
+    assert db.exists()
+    deleted = db.delete()
+    assert deleted is True and not db.exists()
 
 
 def test_collections_are_isolated_and_drop_is_scoped(server):
