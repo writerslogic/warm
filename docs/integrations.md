@@ -43,7 +43,6 @@ analogies, external embeddings) are listed in [examples/README.md](https://githu
 |---|---|---|---|
 | Core | none | `@writerslogic/warm-core` | tested |
 | LangChain.js | @langchain/core 1.2.19 | `@writerslogic/warm-langchain` | tested |
-| LlamaIndex.TS | llamaindex 0.12.1 | `@writerslogic/warm-llamaindex` | tested |
 | Mastra | @mastra/core 1.78.0 | `@writerslogic/warm-mastra` | tested |
 | OpenAI Agents JS | @openai/agents 0.20.0 | `@writerslogic/warm-openai-agents` | tested |
 | Vercel AI SDK | ai 7.0.146 | `@writerslogic/warm-vercel-ai` | tested |

@@ -22,8 +22,6 @@ PACKAGES = [
      "Record API (`remember`, `recall`, `get`, `list`, `forget`) over `warm-memory`, shared by the JS adapters"),
     ("warm-langchain", "npm", "@writerslogic/warm-langchain", "https://www.npmjs.com/package/@writerslogic/warm-langchain",
      "LangChain.js adapter"),
-    ("warm-llamaindex", "npm", "@writerslogic/warm-llamaindex", "https://www.npmjs.com/package/@writerslogic/warm-llamaindex",
-     "LlamaIndex.TS adapter"),
     ("warm-mastra", "npm", "@writerslogic/warm-mastra", "https://www.npmjs.com/package/@writerslogic/warm-mastra",
      "Mastra adapter"),
     ("warm-openai-agents", "npm", "@writerslogic/warm-openai-agents", "https://www.npmjs.com/package/@writerslogic/warm-openai-agents",
@@ -51,9 +49,9 @@ PACKAGES = [
 NOTES = (
     "The PyPI project `warm-memory` is an unrelated third-party package. "
     "WARM's Node.js engine is the npm package `warm-memory`; its Python binding is `warm-python`.\n\n"
-    "Renamed, deprecated and no longer released: `writerslogic-warm` (now `warm-memory`), and the unscoped npm "
-    "`warm-core`, `warm-langchain`, `warm-llamaindex`, `warm-mastra`, `warm-openai-agents`, `warm-vercel-ai` "
-    "and `warm-claude-tool` (now `@writerslogic/<name>`)."
+    "Removed from npm: `writerslogic-warm` (now `warm-memory`); the unscoped `warm-core`, `warm-langchain`, "
+    "`warm-mastra`, `warm-openai-agents`, `warm-vercel-ai` and `warm-claude-tool` (now `@writerslogic/<name>`); "
+    "and the LlamaIndex.TS adapter, `warm-llamaindex` and `@writerslogic/warm-llamaindex`, whose host project is archived."
 )
 
 # README path -> key of the package it is published as
@@ -63,7 +61,6 @@ READMES = {
     "integrations/mcp/npm/README.md": "warm-mcp-npm",
     "integrations/js/packages/core/README.md": "warm-core",
     "integrations/js/packages/langchain/README.md": "warm-langchain",
-    "integrations/js/packages/llamaindex/README.md": "warm-llamaindex",
     "integrations/js/packages/mastra/README.md": "warm-mastra",
     "integrations/js/packages/openai-agents/README.md": "warm-openai-agents",
     "integrations/js/packages/vercel-ai/README.md": "warm-vercel-ai",

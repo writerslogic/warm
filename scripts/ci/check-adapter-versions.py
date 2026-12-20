@@ -18,7 +18,7 @@ import sys
 import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-JS_DIRS = [f"integrations/js/packages/{n}" for n in ("core", "langchain", "llamaindex", "mastra", "openai-agents", "vercel-ai")]
+JS_DIRS = [f"integrations/js/packages/{n}" for n in ("core", "langchain", "mastra", "openai-agents", "vercel-ai")]
 JS_DIRS.append("integrations/claude-memory-tool/typescript")
 PY = {
     "integrations/python": ("warm-integrations", "src/writerslogic_warm_integrations/__init__.py"),
