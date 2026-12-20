@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
+## [0.8.1] - 2026-12-20
+
+### Changed
+
+- The C2PA PNG generator (WARM asset signing) and its engine report product version 0.8.1, the
+  version named in the conformance submission. 0.8.0 shipped them pinned to 0.7.11, which was
+  never released.
+
 ## [0.8.0] - 2026-12-20
 
 ### Added
