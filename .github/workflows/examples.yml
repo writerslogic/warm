@@ -130,6 +130,21 @@ jobs:
           uv run --no-project --with "$(ls "$RUNNER_TEMP"/wheel/*.whl)" python examples/quickstart/python/quickstart.py | tee "$RUNNER_TEMP/python.out"
           awk '/^query /,/^top-1 correct/' "$RUNNER_TEMP/python.out" | diff - examples/quickstart/expected-search-python.txt
 
+  quickstart-python-embedded:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: The landing-page Python snippet runs against warm-python from PyPI
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          uv run --isolated --no-project --python 3.12 --with warm-python \
+            python "$GITHUB_WORKSPACE/examples/quickstart/python/embedded.py" | tee embedded.out
+          test "$(cat embedded.out)" = "backups operations.md"
+
   docs-integration-quickstarts:
     runs-on: ubuntu-latest
     steps:
