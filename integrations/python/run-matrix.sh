@@ -26,6 +26,7 @@ matrix=(
   "mem0|mem0||tests/mem0"
   "letta|letta||tests/letta"
   "google-adk|google-adk||tests/google_adk"
+  "agno|agno||tests/agno"
   "core|||tests/test_core.py tests/test_paged.py"
 )
 

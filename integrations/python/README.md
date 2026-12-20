@@ -87,6 +87,7 @@ Every adapter accepts the same WARM settings as keyword arguments or `config=War
 | `mem0` | mem0ai 2.2.1 | [mem0](../../docs/integrations.md) |
 | `letta` | letta-client 1.12.1 | [Letta](../../docs/integrations.md) |
 | `google-adk` | google-adk 2.17.1 | [Google ADK](../../docs/integrations.md) |
+| `agno` | agno 3.3.5 | [Agno](../../docs/integrations.md) |
 
 ## Compatibility
 
