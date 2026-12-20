@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "interop/c2pa"))
 PRODUCT_NAME = "WARM asset signing"
-PRODUCT_VERSION = "0.7.11"
+PRODUCT_VERSION = "0.8.1"
 SPEC_VERSION = "2.4"
 SDK_VERSION = "0.91.7"
 PROFILE = {"schema": 1, "id": "png-v" + PRODUCT_VERSION.replace(".", ""), "product_version": PRODUCT_VERSION,
