@@ -1,6 +1,12 @@
+<a href="https://writerslogic.com/warm/"><img src="https://raw.githubusercontent.com/writerslogic/warm/main/assets/logo/warm-logo.png" width="96" alt="WARM logo" align="left"></a>
+
 # warm-sdk
 
 The portable JavaScript and TypeScript HTTP client for WARM. Connect to a separately running WARM server from Node.js 18+, browsers, Bun, Deno, or a worker runtime with the standard Fetch and Web Streams APIs. The package has no runtime dependencies, native binaries, Node built-in imports, or model downloads.
+
+[Website](https://writerslogic.com/warm/) · [Documentation](https://writerslogic.com/warm/docs/) · [Source](https://github.com/writerslogic/warm) · [License](https://github.com/writerslogic/warm/blob/main/LICENSE)
+
+<br clear="left">
 
 For a published release, install the portable client in your application:
 
