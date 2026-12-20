@@ -5,7 +5,8 @@
 
 Chunk ids are the first 32 hex digits of `sha256(<document id or content digest>_<content hash>
 [_<owner>])`, shaped like Agno's own stores (which use MD5). `Document.id` on a search result is
-that stored id, which is what `id_exists` and `delete_by_id` take. Ownership (`user_id`) is the metadata key `_agno_owner`: the empty string is
+that stored id, which is what `id_exists` and `delete_by_id` take.
+Ownership (`user_id`) is the metadata key `_agno_owner`: the empty string is
 the shared bucket and `u:<user_id>` an owner. Caller metadata stays at the top level of the WARM
 metadata, so equality filters run on the service; keys starting `_agno_` are reserved.
 """
