@@ -21,7 +21,8 @@ on:
     paths:
       - .github/workflows/npm-packages.yml
       - npm/README.md
-      - scripts/ci/npm-platform-packages.cjs
+      - scripts/ci/npm-bundle-bindings.cjs
+      - scripts/ci/merge-sboms.py
       - scripts/ci/smoke-node.cjs
       - scripts/ci/check-versions.py
       - index.js
@@ -111,13 +112,13 @@ jobs:
         run: |
           set -euo pipefail
           cargo cyclonedx --format json --spec-version 1.5 --target "$TARGET" --features node-api,security \
-            --override-filename "warm-memory-${SUFFIX}.cdx"
+            --override-filename "writerslogic-warm-${SUFFIX}.cdx"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: binding-${{ matrix.suffix }}
           path: |
             writerslogic-warm.*.node
-            warm-memory-${{ matrix.suffix }}.cdx.json
+            writerslogic-warm-${{ matrix.suffix }}.cdx.json
           if-no-files-found: error
 
   package:
@@ -136,15 +137,12 @@ jobs:
           pattern: binding-*
           path: bindings
           merge-multiple: true
-      - name: Pack the platform bindings and JavaScript package
+      - name: Bundle every platform binding into the one package and pack it
         run: |
           set -euo pipefail
           version=$(node -p 'require("./package.json").version')
-          node scripts/ci/npm-platform-packages.cjs bindings staging
+          node scripts/ci/npm-bundle-bindings.cjs bindings .
           mkdir -p tarballs
-          for dir in staging/*/; do
-            (cd "$dir" && npm pack --ignore-scripts --pack-destination ../../tarballs)
-          done
           # The framework adapters ship inside warm-memory as subpath exports, staged under adapters/.
           npm ci --ignore-scripts --no-audit --no-fund --prefix integrations/js
           npm run build --prefix integrations/js
@@ -157,9 +155,10 @@ jobs:
             done
           done
           tar -xOf "$tarball" package/README.md | cmp - npm/README.md
-          if tar -tzf "$tarball" | grep '\.node$'; then echo "::error::native binding in the JavaScript package"; exit 1; fi
-          cp bindings/*.cdx.json tarballs/
-          npm sbom --sbom-format cyclonedx --package-lock-only --omit dev --omit optional --omit peer > "tarballs/warm-memory-root-${version}.cdx.json"
+          test "$(tar -tzf "$tarball" | grep -c '^package/writerslogic-warm\.[a-z0-9-]*\.node$')" = 8
+          if tar -tzf "$tarball" | grep -q '^package/writerslogic-warm\.node$'; then echo "::error::development binding in the package"; exit 1; fi
+          npm sbom --sbom-format cyclonedx --package-lock-only --omit dev --omit optional --omit peer > package.cdx.json
+          python3 scripts/ci/merge-sboms.py package.cdx.json bindings/*.cdx.json > "tarballs/warm-memory-root-${version}.cdx.json"
           ls -l tarballs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -192,14 +191,9 @@ jobs:
           cp scripts/ci/smoke-adapter.mjs "$room/"
           cd "$room"
           npm init -y > /dev/null
-          # The tested framework versions; an unsatisfied optional peer fails the install. Optional
-          # dependencies are omitted because the other platform packages are not on the registry
-          # before a release publishes them, so @openai/agents' own optional ones are added after.
-          npm install --omit=optional --no-audit --no-fund \
-            "$GITHUB_WORKSPACE/tarballs/warm-memory-linux-x64-gnu-${version}.tgz" "$GITHUB_WORKSPACE/tarballs/warm-memory-${version}.tgz" \
+          # The tested framework versions; an unsatisfied optional peer fails the install.
+          npm install --no-audit --no-fund "$GITHUB_WORKSPACE/tarballs/warm-memory-${version}.tgz" \
             @langchain/core@1.2.19 @mastra/core@1.78.0 @openai/agents@0.20.0 ai@7.0.146 zod@4.3.5
-          mapfile -t extra < <(jq -r '.optionalDependencies // {} | to_entries[] | "\(.key)@\(.value)"' node_modules/@openai/agents-core/package.json)
-          [ "${#extra[@]}" -eq 0 ] || npm install --omit=optional --no-audit --no-fund "${extra[@]}"
           for adapter in core langchain mastra openai-agents vercel-ai; do
             node smoke-adapter.mjs "warm-memory/$adapter"
           done
@@ -342,7 +336,7 @@ jobs:
         with:
           name: npm-release-assets
           path: release
-      - name: Publish platform packages before the JavaScript package
+      - name: Publish the package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -361,9 +355,6 @@ jobs:
               npm publish "$tarball" --provenance --access public
             fi
           }
-          for tarball in warm-memory-{darwin,linux,win32}-*.tgz; do
-            publish_tarball "$tarball"
-          done
           publish_tarball "$(ls warm-memory-[0-9]*.tgz)"
 
   verify-published:

@@ -9,9 +9,9 @@ process. It does not start a server or make service calls for ordinary document 
 npm install warm-memory
 ```
 
-npm installs the prebuilt native package for your operating system, CPU architecture and Linux
-C library. Builds are available for macOS (arm64, x64), Linux (arm64, x64 with glibc or musl) and
-Windows (arm64, x64). Keep optional dependencies enabled to install the binding. Check the
+One package carries prebuilt native bindings for macOS (arm64, x64), Linux (arm64, x64; glibc and
+musl) and Windows (arm64, x64); the loader picks the one for the running machine, so nothing is
+downloaded or compiled at install time. Check the
 [available npm versions](https://www.npmjs.com/package/warm-memory?activeTab=versions).
 To build from the repository root with Rust installed:
 
