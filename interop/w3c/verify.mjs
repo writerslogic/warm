@@ -25,7 +25,7 @@ const documentLoader = async url => {
     if(url === input.statusList.id) {
       return {documentUrl: url, document: input.statusList};
     }
-    if(url === 'https://docs.holographic-memory.com/ns/hms/v1.jsonld') {
+    if(url === 'https://writerslogic.com/warm/docs/ns/hms/v1.jsonld') {
       return {documentUrl: url, document: warmContext};
     }
     return vc.defaultDocumentLoader(url);

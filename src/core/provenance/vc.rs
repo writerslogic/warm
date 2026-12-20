@@ -121,7 +121,7 @@ pub fn create_fact_credential(
     FactCredential {
         context: vec![
             "https://www.w3.org/ns/credentials/v2".to_string(),
-            "https://docs.holographic-memory.com/ns/hms/v1.jsonld".to_string(),
+            "https://writerslogic.com/warm/docs/ns/hms/v1.jsonld".to_string(),
         ],
         credential_type: vec![
             "VerifiableCredential".to_string(),

@@ -20,7 +20,7 @@ const document = {
   verificationMethod: [{id, type: 'Multikey', controller: issuer, publicKeyMultibase: publicKey.publicKeyMultibase}],
   assertionMethod: [id]
 };
-const warmContextUrl = 'https://docs.holographic-memory.com/ns/hms/v1.jsonld';
+const warmContextUrl = 'https://writerslogic.com/warm/docs/ns/hms/v1.jsonld';
 const warmContext = JSON.parse(await readFile(new URL('../../docs/reference/fixtures/warm-v1-context.jsonld', import.meta.url), 'utf8'));
 const documentLoader = async url => {
   if(url === issuer) {
