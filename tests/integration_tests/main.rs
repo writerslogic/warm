@@ -63,6 +63,8 @@ mod server_ann;
 #[cfg(feature = "server")]
 mod server_api;
 #[cfg(feature = "server")]
+mod server_history;
+#[cfg(feature = "server")]
 mod server_ops;
 mod simulation;
 mod sparse_documents;

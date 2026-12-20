@@ -5,10 +5,12 @@ Set WARM_SERVER_BIN to the path of a binary built with
 """
 
 import asyncio
+import json
 import math
 import os
 import random
 import subprocess
+from pathlib import Path
 
 import httpx
 import pytest
@@ -102,6 +104,83 @@ def test_document_history_keeps_revisions_until_verified_purge(server):
         with pytest.raises(WarmError) as invalidated:
             client.query_history(source_at(v1))
         assert invalidated.value.code == "history_unavailable"
+
+
+HISTORY_FIXTURE = Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "history_views_v1.json"
+
+
+def unit(axis: int):
+    return [1.0 if i == axis else 0.0 for i in range(DIM)]
+
+
+def history_reads(fixture, position):
+    at = {"position": position}
+    reads = [{"kind": "document", "id": id, "at": at} for id in fixture["documents"]]
+    for search in fixture["searches"]:
+        options = dict(search["options"])
+        if "axis" in search:
+            options["embedding"] = unit(search["axis"])
+        reads.append({"kind": "search", "at": at, "query": search["query"], "options": options})
+    reads += [{"kind": "vector", "id": id, "at": at} for id in fixture["vectors"]]
+    return reads
+
+
+def test_history_views_match_raw_http_at_every_position(server):
+    """The fixture that tests/integration_tests/server_history.rs checks against the Rust API:
+    each read at each recorded position is the same through both clients as over raw HTTP."""
+    fixture = json.loads(HISTORY_FIXTURE.read_text(encoding="utf-8"))
+    tenant = fixture["tenant"]
+    headers = {"Authorization": f"Bearer {API_KEY}", "X-Tenant-ID": tenant}
+    with WarmClient(url=server, api_key=API_KEY, tenant_id=tenant) as client, httpx.Client(
+        base_url=server, headers=headers
+    ) as raw:
+        def latest():
+            return client.query_history({"kind": "bounds"})["bounds"]["latest"]
+
+        positions = [latest()]
+        anchor_time = None
+        for step in fixture["steps"]:
+            if step["op"] == "add":
+                client.add_documents([
+                    {"id": d["id"], "text": d["text"], "vector": unit(d["axis"]), "metadata": d.get("metadata", {})}
+                    for d in step["documents"]
+                ])
+            elif step["op"] == "remember":
+                anchor_time = client.memory.remember(step["fact"]["text"], id=step["fact"]["id"]).ingest_time
+            else:
+                assert step["op"] == "delete"
+                client.delete_document(step["id"])
+            positions.append(latest())
+
+        requests = []
+        for position in positions:
+            requests += history_reads(fixture, position)
+            requests.append({"kind": "revisions", "from": positions[0], "to": position})
+        requests.append({"kind": "document", "id": fixture["anchor"]["id"], "at": {"timeMs": anchor_time}})
+        expected = []
+        for request in requests:
+            response = raw.post("/api/v1/history", json=request)
+            assert response.status_code == 200, (request, response.text)
+            expected.append(response.json())
+        assert [client.query_history(request) for request in requests] == expected
+
+        async def read_async():
+            async with AsyncWarmClient(url=server, api_key=API_KEY, tenant_id=tenant) as scoped:
+                return [await scoped.query_history(request) for request in requests]
+
+        assert asyncio.run(read_async()) == expected
+        anchored = expected[-1]
+        assert anchored["position"] == positions[fixture["anchor"]["step"] + 1]
+        assert anchored["document"]["text"].startswith("Holographic")
+
+        purge = fixture["purge"]
+        client.delete_document(purge["id"], synchronous=True)
+        for position in positions:
+            with pytest.raises(WarmError) as refused:
+                client.query_history({"kind": "document", "id": purge["deleted"], "at": {"position": position}})
+            assert refused.value.code == "history_unavailable"
+        for request in history_reads(fixture, latest()):
+            assert purge["marker"] not in json.dumps(client.query_history(request))
 
 
 def test_sync_client_end_to_end(server):

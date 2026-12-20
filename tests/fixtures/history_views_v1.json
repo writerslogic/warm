@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "description": "Retained history through warm-server: writes, an update, a batch, deletes and a time anchor, then document, search, vector and revision reads at every recorded position. A document's vector is the unit vector on axis `axis` of the server's --input-dim; a search embedding is given the same way.",
+  "tenant": "history_views",
+  "steps": [
+    {"op": "add", "documents": [{"id": "a", "text": "Rust ownership rules prevent data races across threads", "axis": 0, "metadata": {"n": 1}}]},
+    {"op": "add", "documents": [{"id": "b", "text": "Holographic reduced representations bind vectors into one trace", "axis": 1}]},
+    {"op": "remember", "fact": {"id": "anchor", "text": "history anchor"}},
+    {"op": "add", "documents": [{"id": "b", "text": "Revised edition: holographic binding with circular convolution", "axis": 2}]},
+    {"op": "add", "documents": [
+      {"id": "c", "text": "Prune roses and plant tomatoes after the last frost", "axis": 3},
+      {"id": "d", "text": "A batch document about ownership and frost", "axis": 0}
+    ]},
+    {"op": "delete", "id": "a"},
+    {"op": "add", "documents": [{"id": "a", "text": "Ownership returns in a new revision", "axis": 4, "metadata": {"n": 3}}]},
+    {"op": "delete", "id": "c"}
+  ],
+  "documents": ["a", "b", "c", "d", "missing"],
+  "searches": [
+    {"query": "ownership threads", "options": {"k": 10}},
+    {"query": "holographic binding trace", "options": {"k": 10}},
+    {"query": "frost tomatoes roses", "options": {"k": 10}},
+    {"query": "holographic binding trace", "options": {"k": 10}, "axis": 1},
+    {"query": "frost", "options": {"k": 10, "filter": {"n": 1}}}
+  ],
+  "vectors": ["a"],
+  "anchor": {"step": 2, "id": "b"},
+  "purge": {"id": "d", "deleted": "c", "marker": "tomatoes"}
+}
