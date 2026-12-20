@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Publishes the JavaScript framework adapters (@writerslogic/warm-core and the langchain,
-# llamaindex, mastra, openai-agents and vercel-ai packages) and @writerslogic/warm-claude-tool
+# mastra, openai-agents and vercel-ai packages) and @writerslogic/warm-claude-tool
 # in lockstep, from a `js-adapters-vX.Y.Z` tag. Runs without publishing on pull requests and on
 # dispatch with publish=false. Publishing needs the `npm` environment approval.
 name: JavaScript adapters release
@@ -80,7 +80,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir tarballs
-          for directory in integrations/js/packages/core integrations/js/packages/{langchain,llamaindex,mastra,openai-agents,vercel-ai} integrations/claude-memory-tool/typescript; do
+          for directory in integrations/js/packages/core integrations/js/packages/{langchain,mastra,openai-agents,vercel-ai} integrations/claude-memory-tool/typescript; do
             npm pack --ignore-scripts --pack-destination tarballs "$directory"
           done
           ls -l tarballs
@@ -102,7 +102,6 @@ jobs:
         package:
           - "@writerslogic/warm-core"
           - "@writerslogic/warm-langchain"
-          - "@writerslogic/warm-llamaindex"
           - "@writerslogic/warm-mastra"
           - "@writerslogic/warm-openai-agents"
           - "@writerslogic/warm-vercel-ai"
@@ -212,7 +211,7 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          packages=(@writerslogic/warm-core @writerslogic/warm-langchain @writerslogic/warm-llamaindex @writerslogic/warm-mastra @writerslogic/warm-openai-agents @writerslogic/warm-vercel-ai @writerslogic/warm-claude-tool)
+          packages=(@writerslogic/warm-core @writerslogic/warm-langchain @writerslogic/warm-mastra @writerslogic/warm-openai-agents @writerslogic/warm-vercel-ai @writerslogic/warm-claude-tool)
           for attempt in {1..20}; do
             ready=1
             for package in "${packages[@]}"; do
