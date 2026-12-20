@@ -223,6 +223,13 @@ reopened with the same `embedder` or `embedding_dimensions`.
 `memorize_vector(id, vector)` and `query_vector(vector, k)` use the vertex graph index;
 `query_vector` returns `(id, cosine)` pairs.
 
+The knowledge-graph calls match the Node binding. A store opened with `meaning_enabled=True`
+keeps triplets: `memorize_triplet(id, head, relation, tail)`, `query_triplet(head, relation, k)`
+for exact matches, and `structural_query(known_subjects, known_relations, target_role)` for
+role-aware association. `find_analogy(a, b, c, k=5)` ranks stored vectors. The relation graph
+(`add_relation`, `remove_relation`, `declare_relation_type`, `traverse`, `outgoing_relations`,
+`incoming_relations`, `relation_count`) needs no option.
+
 ## One writer, many readers
 
 A store has one writer at a time. `Warm(...)` is the writer: a second one fails at open with

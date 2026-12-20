@@ -20,7 +20,16 @@
     {"operation": "flush", "rust": "flush", "node": "flush", "python": null, "exception": "Python exposes close and context-manager lifecycle."},
     {"operation": "background_compaction", "rust": "start_compaction", "node": "startCompaction", "python": null, "exception": "The compaction job handle is available in Rust and Node."},
     {"operation": "vector_retrieval_diagnostics", "rust": "explain_query", "node": "explainQuery", "python": null, "exception": "Python explains fact recall through the memory API."},
-    {"operation": "store_triplet", "rust": "memorize_triplet", "node": "memorizeTriplet", "python": null, "exception": "The native relation API is available in Rust and Node. Python exposes fact memory and the separate phase substrate."},
-    {"operation": "query_triplet", "rust": "query_triplet", "node": "queryTriplet", "python": null, "exception": "The native relation API is available in Rust and Node. Python exposes fact memory and the separate phase substrate."}
+    {"operation": "store_triplet", "rust": "memorize_triplet", "node": "memorizeTriplet", "python": "memorize_triplet"},
+    {"operation": "query_triplet", "rust": "query_triplet", "node": "queryTriplet", "python": "query_triplet"},
+    {"operation": "structural_query", "rust": "structural_query", "node": "structuralQuery", "python": "structural_query"},
+    {"operation": "find_analogy", "rust": "try_find_analogy", "node": "findAnalogy", "python": "find_analogy"},
+    {"operation": "add_relation", "rust": "add_relation", "node": "addRelation", "python": "add_relation"},
+    {"operation": "remove_relation", "rust": "remove_relation", "node": "removeRelation", "python": "remove_relation"},
+    {"operation": "declare_relation_type", "rust": "declare_relation_type", "node": "declareRelationType", "python": "declare_relation_type"},
+    {"operation": "traverse_relations", "rust": "traverse", "node": "traverse", "python": "traverse"},
+    {"operation": "outgoing_relations", "rust": "outgoing_relations", "node": "outgoingRelations", "python": "outgoing_relations"},
+    {"operation": "incoming_relations", "rust": "incoming_relations", "node": "incomingRelations", "python": "incoming_relations"},
+    {"operation": "relation_count", "rust": "relation_count", "node": null, "python": "relation_count", "exception": "Node exposes relationCount as a read-only property."}
   ]
 }

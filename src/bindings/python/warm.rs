@@ -105,6 +105,24 @@ fn to_py<'py>(py: Python<'py>, value: &Value) -> PyResult<Bound<'py, PyAny>> {
     py.import("json")?.call_method1("loads", (text,))
 }
 
+/// Relation dicts as the Node binding builds them: `properties` is absent, not `None`, when unset.
+fn relations_to_py<'py>(
+    py: Python<'py>,
+    relations: &[crate::core::types::Relation],
+) -> PyResult<Bound<'py, PyAny>> {
+    let mut value = serde_json::to_value(relations).map_err(err)?;
+    if let Value::Array(items) = &mut value {
+        for item in items {
+            if let Value::Object(fields) = item {
+                if fields.get("properties").is_some_and(Value::is_null) {
+                    fields.remove("properties");
+                }
+            }
+        }
+    }
+    to_py(py, &value)
+}
+
 fn typed<T: serde::de::DeserializeOwned>(py: Python<'_>, object: &Bound<'_, PyAny>) -> PyResult<T> {
     serde_json::from_value(to_value(py, object)?).map_err(err)
 }
@@ -195,6 +213,7 @@ impl PyWarm {
         embedding_revision: &str,
         experience_form_state: bool,
         master_key_path: Option<String>,
+        meaning_enabled: bool,
     ) -> PyResult<Self> {
         if embedder.is_some() && embedding_dimensions.is_some() {
             return Err(super::value_err(
@@ -204,6 +223,7 @@ impl PyWarm {
         let mut config = WarmConfig::default();
         config.experience.form_state = experience_form_state;
         config.security.master_key_file = master_key_path;
+        config.meaning.enabled = meaning_enabled;
         #[cfg(feature = "local-embed")]
         let mut text_embedder = None;
         if let Some(embedder) = embedder {
@@ -262,11 +282,14 @@ impl PyWarm {
     /// `master_key_path` is the file holding the master key of an encrypted store; it falls
     /// back to `WARM_MASTER_KEY_PATH`, then `<path>/master.key`. A new store creates it (mode
     /// 0600); an existing store refuses a missing or different key.
+    ///
+    /// `meaning_enabled` turns on meaning memory, which the triplet and structural queries
+    /// need.
     #[new]
     #[pyo3(signature = (
         dimensions=16384, path=None, *, embedder=None, embedding_dimensions=None,
         embedding_model="external", embedding_revision="1", experience_form_state=true,
-        master_key_path=None
+        master_key_path=None, meaning_enabled=false
     ))]
     #[allow(clippy::too_many_arguments)]
     fn new(
@@ -279,6 +302,7 @@ impl PyWarm {
         embedding_revision: &str,
         experience_form_state: bool,
         master_key_path: Option<String>,
+        meaning_enabled: bool,
     ) -> PyResult<Self> {
         Self::build(
             py,
@@ -291,6 +315,7 @@ impl PyWarm {
             embedding_revision,
             experience_form_state,
             master_key_path,
+            meaning_enabled,
         )
     }
 
@@ -301,7 +326,7 @@ impl PyWarm {
     #[pyo3(signature = (
         dimensions=16384, path=None, *, embedder=None, embedding_dimensions=None,
         embedding_model="external", embedding_revision="1", experience_form_state=true,
-        master_key_path=None
+        master_key_path=None, meaning_enabled=false
     ))]
     #[allow(clippy::too_many_arguments)]
     fn open_read_only(
@@ -314,6 +339,7 @@ impl PyWarm {
         embedding_revision: &str,
         experience_form_state: bool,
         master_key_path: Option<String>,
+        meaning_enabled: bool,
     ) -> PyResult<Self> {
         Self::build(
             py,
@@ -326,6 +352,7 @@ impl PyWarm {
             embedding_revision,
             experience_form_state,
             master_key_path,
+            meaning_enabled,
         )
     }
 
@@ -765,6 +792,215 @@ impl PyWarm {
         let core = self.core()?;
         let hits = py.detach(|| core.query_vector(&vector, k)).map_err(err)?;
         Ok(hits.into_iter().map(|h| (h.id, h.similarity)).collect())
+    }
+
+    /// Stores the fact (head, relation, tail) under `id`, replacing any fact with that id.
+    /// Requires `meaning_enabled`.
+    fn memorize_triplet(
+        &self,
+        py: Python<'_>,
+        id: String,
+        head: String,
+        relation: String,
+        tail: String,
+    ) -> PyResult<()> {
+        let core = self.core()?;
+        py.detach(|| core.memorize_triplet(id, head, relation, tail))
+            .map_err(err)
+    }
+
+    /// Ids of facts with exactly this head and relation, at most `k`, in insertion order, as
+    /// `(id, 1.0)` pairs. Requires `meaning_enabled`; `structural_query` is the approximate form.
+    fn query_triplet(
+        &self,
+        py: Python<'_>,
+        head: String,
+        relation: String,
+        k: u32,
+    ) -> PyResult<Vec<(String, f64)>> {
+        let core = self.core()?;
+        let hits = py
+            .detach(|| core.query_triplet(head, relation, k))
+            .map_err(err)?;
+        Ok(hits.into_iter().map(|h| (h.id, h.similarity)).collect())
+    }
+
+    /// A is to B as C is to ?: the `k` stored vectors nearest the binding of the three encoded
+    /// texts, as `(id, similarity)` pairs, best first.
+    #[pyo3(signature = (a, b, c, k=5))]
+    fn find_analogy(
+        &self,
+        py: Python<'_>,
+        a: &str,
+        b: &str,
+        c: &str,
+        k: u32,
+    ) -> PyResult<Vec<(String, f64)>> {
+        let core = self.core()?;
+        let hits = py
+            .detach(|| core.try_find_analogy(a, b, c, k))
+            .map_err(err)?;
+        Ok(hits.into_iter().map(|h| (h.id, h.similarity)).collect())
+    }
+
+    /// Role-aware association over stored triplets: given known subject and relation texts,
+    /// the entities that fill `target_role` (`"subject"`, `"relation"` or `"object"`), as
+    /// `{"entityId", "confidence", "path"}` dicts, best first. Empty without `meaning_enabled`.
+    fn structural_query<'py>(
+        &self,
+        py: Python<'py>,
+        known_subjects: Vec<String>,
+        known_relations: Vec<String>,
+        target_role: &str,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let core = self.core()?;
+        let results = py
+            .detach(|| {
+                let known = known_subjects
+                    .iter()
+                    .chain(&known_relations)
+                    .map(|text| core.try_encode_text(text))
+                    .collect::<anyhow::Result<Vec<_>>>()?;
+                let bindings: Vec<(&str, &crate::EntangledHVec)> = known
+                    .iter()
+                    .enumerate()
+                    .map(|(i, vector)| {
+                        let role = if i < known_subjects.len() {
+                            "subject"
+                        } else {
+                            "relation"
+                        };
+                        (role, vector)
+                    })
+                    .collect();
+                Ok::<_, anyhow::Error>(
+                    core.structural_query(&bindings, target_role)
+                        .into_iter()
+                        .map(|r| {
+                            serde_json::json!({
+                                "entityId": r.entity_id,
+                                "confidence": r.confidence,
+                                "path": format!("{:?}", r.path),
+                            })
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .map_err(err)?;
+        to_py(py, &Value::Array(results))
+    }
+
+    /// Adds the edge `source_id -relation_type-> target_id`, valid over
+    /// `[valid_from, valid_to]` in milliseconds; 0, the default, leaves that bound open.
+    #[pyo3(signature = (source_id, relation_type, target_id, properties=None, valid_from=None, valid_to=None))]
+    #[allow(clippy::too_many_arguments)]
+    fn add_relation(
+        &self,
+        py: Python<'_>,
+        source_id: String,
+        relation_type: String,
+        target_id: String,
+        properties: Option<String>,
+        valid_from: Option<f64>,
+        valid_to: Option<f64>,
+    ) -> PyResult<()> {
+        let core = self.core()?;
+        let relation = crate::core::types::Relation {
+            source_id,
+            relation_type,
+            target_id,
+            properties,
+            valid_from: valid_from.unwrap_or(0.0),
+            valid_to: valid_to.unwrap_or(0.0),
+        };
+        py.detach(|| core.add_relation(&relation)).map_err(err)
+    }
+
+    /// Removes the edge; returns whether it existed.
+    fn remove_relation(
+        &self,
+        py: Python<'_>,
+        source_id: &str,
+        relation_type: &str,
+        target_id: &str,
+    ) -> PyResult<bool> {
+        let core = self.core()?;
+        py.detach(|| core.remove_relation(source_id, relation_type, target_id))
+            .map_err(err)
+    }
+
+    /// Declares how traversal treats a relation type.
+    #[pyo3(signature = (name, transitive=false, symmetric=false))]
+    fn declare_relation_type(
+        &self,
+        py: Python<'_>,
+        name: String,
+        transitive: bool,
+        symmetric: bool,
+    ) -> PyResult<()> {
+        let core = self.core()?;
+        let relation_type = crate::core::types::RelationType {
+            name,
+            transitive,
+            symmetric,
+        };
+        py.detach(|| core.declare_relation_type(relation_type))
+            .map_err(err)
+    }
+
+    /// Paths from `start_id` up to `max_depth` hops, following edges of `relation_type` (any
+    /// type when `None`) valid at `at_time`, as `{"hops", "score"}` dicts. Declared transitive
+    /// and symmetric relation types shape the walk.
+    #[pyo3(signature = (start_id, relation_type=None, max_depth=3, at_time=None))]
+    fn traverse<'py>(
+        &self,
+        py: Python<'py>,
+        start_id: &str,
+        relation_type: Option<&str>,
+        max_depth: u32,
+        at_time: Option<f64>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let core = self.core()?;
+        let paths =
+            py.detach(|| core.traverse(start_id, relation_type, max_depth, at_time.unwrap_or(0.0)));
+        to_py(py, &serde_json::to_value(paths).map_err(err)?)
+    }
+
+    /// Edges leaving `source_id`, optionally of one type, valid at `at_time` in milliseconds,
+    /// as dicts with the camelCase fields of the Node binding. With `at_time` 0, the default,
+    /// only edges without an end time are returned.
+    #[pyo3(signature = (source_id, relation_type=None, at_time=None))]
+    fn outgoing_relations<'py>(
+        &self,
+        py: Python<'py>,
+        source_id: &str,
+        relation_type: Option<&str>,
+        at_time: Option<f64>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let core = self.core()?;
+        let relations =
+            py.detach(|| core.outgoing_relations(source_id, relation_type, at_time.unwrap_or(0.0)));
+        relations_to_py(py, &relations)
+    }
+
+    /// Edges arriving at `target_id`; the filters are those of `outgoing_relations`.
+    #[pyo3(signature = (target_id, relation_type=None, at_time=None))]
+    fn incoming_relations<'py>(
+        &self,
+        py: Python<'py>,
+        target_id: &str,
+        relation_type: Option<&str>,
+        at_time: Option<f64>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let core = self.core()?;
+        let relations =
+            py.detach(|| core.incoming_relations(target_id, relation_type, at_time.unwrap_or(0.0)));
+        relations_to_py(py, &relations)
+    }
+
+    /// The number of stored edges.
+    fn relation_count(&self) -> PyResult<usize> {
+        Ok(self.core()?.relation_count())
     }
 }
 
