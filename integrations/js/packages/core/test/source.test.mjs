@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { WarmStore } from '../dist/index.js'
+import { WarmStore } from '../dist/index.mjs'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'warm-source-'))
 const fixture = '\u2003\t  alpha\nβeta\t三\r\n café\u0085omega\u00a0\n'
@@ -15,7 +15,7 @@ for (const overlapWords of [0, 1, 3]) {
   test(`source bytes and citation spans survive restart with overlap ${overlapWords}`, async () => {
     const path = tmp()
     execFileSync(process.execPath, ['--input-type=module', '-e', `
-      import { WarmStore } from ${JSON.stringify(new URL('../dist/index.js', import.meta.url).href)}
+      import { WarmStore } from ${JSON.stringify(new URL('../dist/index.mjs', import.meta.url).href)}
       const s = new WarmStore({ path: ${JSON.stringify(path)}, dimensions: 1024, chunkWords: 4, overlapWords: ${overlapWords} })
       await s.remember([{ id: 'source', text: ${JSON.stringify(fixture)}, metadata: { label: 'original' } }])
       await s.close()

@@ -9,12 +9,12 @@ import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { AIMessage, HumanMessage } from '@langchain/core/messages'
-import { WarmChatMessageHistory, WarmStore } from '../dist/index.js'
+import { WarmChatMessageHistory, WarmStore } from '../dist/index.mjs'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'warm-lc-hist-'))
 const store = (path = tmp()) => new WarmStore({ path, dimensions: 1024 })
 
-const dist = pathToFileURL(new URL('../dist/index.js', import.meta.url).pathname).href
+const dist = pathToFileURL(new URL('../dist/index.mjs', import.meta.url).pathname).href
 /** The engine holds a file lock until the handle is garbage collected, so reopening is tested from a fresh process. */
 const child = (code) => execFileSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', cwd: new URL('..', import.meta.url).pathname })
 
