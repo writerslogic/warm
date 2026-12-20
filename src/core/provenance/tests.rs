@@ -641,6 +641,62 @@ fn vc_only_record_requires_trust() {
 }
 
 #[test]
+fn verifies_independent_web_credential_until_its_assertion_key_rotates() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("testdata/did_web_vc.json")).unwrap();
+    let document = &fixture["document"];
+    let issuer = document["id"].as_str().unwrap();
+    let method = document["assertionMethod"][0].as_str().unwrap();
+    let mut record = ProvenanceRecord::now().with_source(
+        fixture["source"].as_str().unwrap(),
+        fixture["content"].as_str().unwrap().as_bytes(),
+    );
+    record.issuer_did = Some(issuer.to_owned());
+    record.vc_json = Some(serde_json::to_string(&fixture["credential"]).unwrap());
+    let key =
+        ed25519_dalek::VerifyingKey::from_bytes(&did::ed25519_from_did_document(document).unwrap())
+            .unwrap();
+    let mut trust = TrustStore::trusting_key(&key);
+    assert!(!verify_record(&record, &trust).unwrap().valid);
+    trust
+        .trust_did_web_document(issuer, &serde_json::to_vec(document).unwrap())
+        .unwrap();
+    assert!(verify_record(&record, &trust).unwrap().valid);
+    let (_dir, manager) = manager();
+    assert!(
+        manager
+            .verify_fact_provenance(&record, &trust)
+            .unwrap()
+            .valid
+    );
+
+    let mut tampered = fixture["credential"].clone();
+    tampered["credentialSubject"]["dimensions"] = serde_json::json!(128);
+    let mut tampered_record = record.clone();
+    tampered_record.vc_json = Some(serde_json::to_string(&tampered).unwrap());
+    assert!(!verify_record(&tampered_record, &trust).unwrap().valid);
+
+    let mut wrong_document = document.clone();
+    wrong_document["id"] = serde_json::json!("did:web:unrelated.example");
+    assert!(trust
+        .trust_did_web_document(issuer, &serde_json::to_vec(&wrong_document).unwrap())
+        .is_err());
+    assert!(verify_record(&record, &trust).unwrap().valid);
+
+    let rotated = SigningKey::from_bytes(&[0x18; 32]).verifying_key();
+    let mut rotated_document = did::create_did_document(issuer, &rotated.to_bytes());
+    rotated_document["verificationMethod"][0]["id"] = serde_json::json!(method);
+    rotated_document["authentication"][0] = serde_json::json!(method);
+    rotated_document["assertionMethod"][0] = serde_json::json!(method);
+    trust
+        .trust_did_web_document(issuer, &serde_json::to_vec(&rotated_document).unwrap())
+        .unwrap();
+    assert!(!verify_record(&record, &trust).unwrap().valid);
+    assert!(trust.remove_did_web_document(issuer));
+    assert!(trust.did_web_assertion_keys(issuer).is_err());
+}
+
+#[test]
 fn cawg_untrusted_issuer_rejected() {
     let (_dir, mgr) = manager();
 

@@ -34,7 +34,10 @@ pub fn ed25519_from_did_key(did: &str) -> Result<[u8; 32]> {
 /// The key inside an Ed25519 Multikey value: base58btc (`z`) of the 2-byte multicodec prefix
 /// followed by exactly 32 bytes. Other multibase encodings of the same key are rejected, so a
 /// key has one DID: registries keyed by the DID string cannot hold it under two names.
-fn ed25519_multikey(encoded: &str) -> Option<[u8; 32]> {
+pub(super) fn ed25519_multikey(encoded: &str) -> Option<[u8; 32]> {
+    if encoded.len() > 64 {
+        return None;
+    }
     let (base, decoded) = multibase::decode(encoded).ok()?;
     if base != multibase::Base::Base58Btc {
         return None;

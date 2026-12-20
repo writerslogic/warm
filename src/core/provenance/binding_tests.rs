@@ -288,9 +288,11 @@ fn status_lookup_rejects_indices_outside_the_published_list() {
             .as_mut()
             .unwrap()
             .status_list_index = index.to_string();
-        let result = revocation_detail(&credential, false, |url, index| {
-            trust.status_lookup(url, index)
-        });
+        let result = revocation_detail(
+            credential.credential_status.as_ref(),
+            false,
+            |url, index| trust.status_lookup(url, index),
+        );
         assert_eq!(result.passed, expected, "index {index}");
     }
     credential
@@ -304,9 +306,11 @@ fn status_lookup_rejects_indices_outside_the_published_list() {
         .unwrap()
         .status_purpose = "suspension".into();
     assert!(
-        !revocation_detail(&credential, false, |url, index| {
-            trust.status_lookup(url, index)
-        })
+        !revocation_detail(
+            credential.credential_status.as_ref(),
+            false,
+            |url, index| { trust.status_lookup(url, index) }
+        )
         .passed
     );
 }

@@ -66,9 +66,11 @@ DID identities, status-list credentials and sidecars.
 |---|---|---|
 | W3C VC Data Model 2.0, Data Integrity EdDSA | `eddsa-jcs-2022` proofs over RFC 8785 canonical JSON | Local checks only |
 | Bitstring Status List 1.0 | Signed GZIP and base64url lists with rollback rejection and bounded decoding | No production status endpoint |
-| DID Core | Ed25519 `did:key`, `did:jwk` and `did:web` documents | No general resolver; the host authenticates DIDs |
+| DID Core | Ed25519 `did:key`, `did:jwk` and issuer-scoped `did:web` assertion methods | The host authenticates `did:web` documents and manages refresh |
+| DIF DID Configuration v1 | Ed25519 JWT domain linkage | The host fetches the resource over authenticated HTTPS |
+| ToIP TRQP 2.0 | Current-time authorization queries and exact, fresh response checks | The host authenticates the registry and applies the decision |
 | CAWG Identity and Training-and-Data-Mining assertions 1.1 | COSE-signed assertions | No conformance result claimed |
-| C2PA | WARM manifests and sidecars use some C2PA-style labels | They are not C2PA Content Credentials |
+| C2PA | ICA binding to assertion digests from a validated C2PA claim | The host's C2PA validator authenticates media and extracts the claim and assertion |
 | SCITT (RFC 9943), COSE receipts (RFC 9942) | Issuer-signed fact statements; opt-in submission | Receipts are returned unverified |
 
 The [provenance profile](reference/provenance-profile-v1.md) is the draft interoperability
