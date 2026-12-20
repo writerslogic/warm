@@ -149,14 +149,16 @@ jobs:
           cp npm/README.md README.md
           npm pack --ignore-scripts --pack-destination tarballs
           tarball="tarballs/warm-memory-${version}.tgz"
+          # List once: grep -q closing a pipe from tar early makes pipefail report tar's SIGPIPE.
+          listing=$(tar -tzf "$tarball")
           for adapter in core langchain mastra openai-agents vercel-ai; do
             for file in index.mjs index.cjs index.d.mts index.d.cts; do
-              tar -tzf "$tarball" | grep -qx "package/adapters/$adapter/$file" || { echo "::error::$tarball lacks adapters/$adapter/$file"; exit 1; }
+              grep -qx "package/adapters/$adapter/$file" <<<"$listing" || { echo "::error::$tarball lacks adapters/$adapter/$file"; exit 1; }
             done
           done
           tar -xOf "$tarball" package/README.md | cmp - npm/README.md
-          test "$(tar -tzf "$tarball" | grep -c '^package/writerslogic-warm\.[a-z0-9-]*\.node$')" = 8
-          if tar -tzf "$tarball" | grep -q '^package/writerslogic-warm\.node$'; then echo "::error::development binding in the package"; exit 1; fi
+          test "$(grep -c '^package/writerslogic-warm\.[a-z0-9-]*\.node$' <<<"$listing")" = 8
+          if grep -q '^package/writerslogic-warm\.node$' <<<"$listing"; then echo "::error::development binding in the package"; exit 1; fi
           npm sbom --sbom-format cyclonedx --package-lock-only --omit dev --omit optional --omit peer > package.cdx.json
           python3 scripts/ci/merge-sboms.py package.cdx.json bindings/*.cdx.json > "tarballs/warm-memory-root-${version}.cdx.json"
           ls -l tarballs
