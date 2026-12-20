@@ -4,8 +4,8 @@
 
 usage: check-adapter-versions.py {js,py} [--tag js-adapters-v0.1.0]
 
-js: the six packages under integrations/js/packages and the TypeScript Claude memory tool share
-one version, equal to the tag, and each adapter depends on `@writerslogic/warm-core` at `^version`.
+js: the TypeScript Claude memory tool has the tag's version. The framework adapters under
+integrations/js ship inside warm-memory and are not checked here.
 py: the integrations package and the Python Claude memory tool share one version, equal to the
 tag and to each package's `__version__`. Every package carries a copy of the root LICENSE.
 Prints the version on success.

@@ -27,6 +27,21 @@ and `/vectra` entry points, store directories, and embedding/security configurat
 package name in `require`/`import` and `package.json`. The portable HTTP client is the separate
 `warm-sdk` package, which talks to a running `warm-server`. The MCP launcher is `warm-mcp`.
 
+## Framework adapters
+
+Adapters for agent frameworks ship as subpath exports; install the framework beside `warm-memory`
+(each is an optional peer). They replace the `@writerslogic/warm-*` packages.
+
+| Import | Framework | Install beside `warm-memory` |
+|---|---|---|
+| `warm-memory/core` | none: `WarmStore` record API (`remember`, `recall`, `get`, `list`, `forget`) | |
+| `warm-memory/langchain` | LangChain.js vector store, retriever and chat history | `@langchain/core` |
+| `warm-memory/mastra` | Mastra vector store (`WarmVector`) | `@mastra/core` |
+| `warm-memory/openai-agents` | OpenAI Agents session and memory tools | `@openai/agents zod` |
+| `warm-memory/vercel-ai` | Vercel AI SDK memory tools, middleware and embedder | `ai zod` |
+
+Usage: [integrations](https://writerslogic.com/warm/docs/latest/integrations/).
+
 ## Search documents
 
 ```js
