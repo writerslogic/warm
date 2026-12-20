@@ -33,6 +33,7 @@ Python 3.11+ (tested on 3.12), `warm-sdk` >= 0.1.3.
 | mem0 | mem0ai 2.2.1 | `mem0` | tested (shim) |
 | Letta | letta-client 1.12.1 | `letta` | tested (no live Letta server) |
 | Google ADK | google-adk 2.17.1 | `google-adk` | tested (memory service) |
+| Agno | agno 3.3.5 | `agno` | tested (vector database) |
 
 ## JavaScript and TypeScript
 
