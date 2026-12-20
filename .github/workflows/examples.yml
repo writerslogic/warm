@@ -84,14 +84,18 @@ jobs:
             examples/external-embeddings.mjs; do
             node "$example"
           done
-      - name: README and quickstart Node snippets run against the packed package
+      - name: README and quickstart Node snippets run against the packed packages
         run: |
           set -euo pipefail
           consumer="$RUNNER_TEMP/consumer"
-          mkdir -p "$consumer"
+          mkdir -p "$consumer" "$RUNNER_TEMP/bindings"
+          # The binary lives in a platform package; pack this build as the one npm selects here.
+          cp writerslogic-warm.node "$RUNNER_TEMP/bindings/writerslogic-warm.linux-x64-gnu.node"
+          node scripts/ci/npm-platform-packages.cjs "$RUNNER_TEMP/bindings" "$RUNNER_TEMP/staging" --allow-partial
+          platform=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" --json "$RUNNER_TEMP/staging/linux-x64-gnu" | jq -r '.[0].filename')
           tarball=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" --json | jq -r '.[0].filename')
           echo '{"private": true}' > "$consumer/package.json"
-          npm install --prefix "$consumer" --ignore-scripts --omit=optional --no-audit "$RUNNER_TEMP/$tarball"
+          npm install --prefix "$consumer" --ignore-scripts --omit=optional --no-audit "$RUNNER_TEMP/$platform" "$RUNNER_TEMP/$tarball"
           WARM_JS_CONSUMER_DIR="$consumer" python3 scripts/check-readme-snippets.py js
 
   quickstart-python:
