@@ -145,9 +145,17 @@ jobs:
           for dir in staging/*/; do
             (cd "$dir" && npm pack --ignore-scripts --pack-destination ../../tarballs)
           done
+          # The framework adapters ship inside warm-memory as subpath exports, staged under adapters/.
+          npm ci --ignore-scripts --no-audit --no-fund --prefix integrations/js
+          npm run build --prefix integrations/js
           cp npm/README.md README.md
           npm pack --ignore-scripts --pack-destination tarballs
           tarball="tarballs/warm-memory-${version}.tgz"
+          for adapter in core langchain mastra openai-agents vercel-ai; do
+            for file in index.mjs index.cjs index.d.mts index.d.cts; do
+              tar -tzf "$tarball" | grep -qx "package/adapters/$adapter/$file" || { echo "::error::$tarball lacks adapters/$adapter/$file"; exit 1; }
+            done
+          done
           tar -xOf "$tarball" package/README.md | cmp - npm/README.md
           if tar -tzf "$tarball" | grep '\.node$'; then echo "::error::native binding in the JavaScript package"; exit 1; fi
           cp bindings/*.cdx.json tarballs/
@@ -158,6 +166,43 @@ jobs:
           name: npm-tarballs
           path: tarballs
           if-no-files-found: error
+
+  adapter-subpaths:
+    name: import the framework adapter subpaths
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-tarballs
+          path: tarballs
+      - name: Install warm-memory with every framework peer and import each subpath as ESM and CJS
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          room="$RUNNER_TEMP/room"
+          mkdir "$room"
+          cp scripts/ci/smoke-adapter.mjs "$room/"
+          cd "$room"
+          npm init -y > /dev/null
+          # The tested framework versions; an unsatisfied optional peer fails the install. Optional
+          # dependencies are omitted because the other platform packages are not on the registry
+          # before a release publishes them, so @openai/agents' own optional ones are added after.
+          npm install --omit=optional --no-audit --no-fund \
+            "$GITHUB_WORKSPACE/tarballs/warm-memory-linux-x64-gnu-${version}.tgz" "$GITHUB_WORKSPACE/tarballs/warm-memory-${version}.tgz" \
+            @langchain/core@1.2.19 @mastra/core@1.78.0 @openai/agents@0.20.0 ai@7.0.146 zod@4.3.5
+          mapfile -t extra < <(jq -r '.optionalDependencies // {} | to_entries[] | "\(.key)@\(.value)"' node_modules/@openai/agents-core/package.json)
+          [ "${#extra[@]}" -eq 0 ] || npm install --omit=optional --no-audit --no-fund "${extra[@]}"
+          for adapter in core langchain mastra openai-agents vercel-ai; do
+            node smoke-adapter.mjs "warm-memory/$adapter"
+          done
 
   smoke:
     name: install and search ${{ matrix.suffix }}
@@ -222,7 +267,7 @@ jobs:
   release-artifacts:
     name: attest verified npm artifacts
     if: github.event_name == 'workflow_dispatch' && inputs.publish_npm && github.ref == 'refs/heads/main'
-    needs: [smoke, publish-access]
+    needs: [smoke, adapter-subpaths, publish-access]
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -1,9 +1,8 @@
 # Copyright 2024-2026 WritersLogic Contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Publishes the JavaScript framework adapters (@writerslogic/warm-core and the langchain,
-# mastra, openai-agents and vercel-ai packages) and @writerslogic/warm-claude-tool
-# in lockstep, from a `js-adapters-vX.Y.Z` tag. Runs without publishing on pull requests and on
+# Publishes @writerslogic/warm-claude-tool from a `js-adapters-vX.Y.Z` tag. The JavaScript
+# framework adapters ship inside warm-memory as subpath exports (npm-packages.yml). Runs without publishing on pull requests and on
 # dispatch with publish=false. Publishing needs the `npm` environment approval.
 name: JavaScript adapters release
 
@@ -19,7 +18,6 @@ on:
   pull_request:
     paths:
       - .github/workflows/adapters-js-release.yml
-      - integrations/js/**
       - integrations/claude-memory-tool/typescript/**
       - scripts/ci/check-adapter-versions.py
       - scripts/ci/verify-adapter-artifacts.py
@@ -51,19 +49,6 @@ jobs:
             version=$(python3 scripts/ci/check-adapter-versions.py js)
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Peer dependency on the native engine resolves on npm
-        run: |
-          set -euo pipefail
-          peer=$(node -p 'require("./integrations/js/packages/core/package.json").peerDependencies["warm-memory"]')
-          resolved=$(npm view "warm-memory@${peer}" version --json)
-          echo "warm-memory@${peer} resolves to ${resolved}"
-          test -n "$resolved"
-      - name: Install, typecheck and build the adapter workspace
-        working-directory: integrations/js
-        run: |
-          npm ci --ignore-scripts
-          npm run build
-          npm run typecheck --workspaces --if-present
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
@@ -80,9 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir tarballs
-          for directory in integrations/js/packages/core integrations/js/packages/{langchain,mastra,openai-agents,vercel-ai} integrations/claude-memory-tool/typescript; do
-            npm pack --ignore-scripts --pack-destination tarballs "$directory"
-          done
+          npm pack --ignore-scripts --pack-destination tarballs integrations/claude-memory-tool/typescript
           ls -l tarballs
       - name: Verify tarball contents
         run: python3 scripts/ci/verify-adapter-artifacts.py npm tarballs/*.tgz
@@ -100,11 +83,6 @@ jobs:
       fail-fast: false
       matrix:
         package:
-          - "@writerslogic/warm-core"
-          - "@writerslogic/warm-langchain"
-          - "@writerslogic/warm-mastra"
-          - "@writerslogic/warm-openai-agents"
-          - "@writerslogic/warm-vercel-ai"
           - "@writerslogic/warm-claude-tool"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -131,18 +109,11 @@ jobs:
           cp scripts/ci/smoke-adapter.mjs "$RUNNER_TEMP/room/"
           cd "$RUNNER_TEMP/room"
           npm init -y > /dev/null
-          args=("$tarball")
-          # The adapters depend on @writerslogic/warm-core at the same version, which is not on the registry
-          # before the first publish, so install the core tarball beside the one under test.
-          case "$PACKAGE" in
-            @writerslogic/warm-core | @writerslogic/warm-claude-tool) ;;
-            *) args+=("$tarballs/writerslogic-warm-core-${VERSION}.tgz") ;;
-          esac
-          npm install --no-audit --no-fund "${args[@]}"
+          npm install --no-audit --no-fund "$tarball"
           node smoke-adapter.mjs "$PACKAGE"
 
   publish:
-    name: Publish the adapters to npm
+    name: Publish the Claude memory tool to npm
     if: startsWith(github.ref, 'refs/tags/js-adapters-v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
     needs: [build, smoke]
     runs-on: ubuntu-latest
@@ -165,7 +136,7 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*.tgz
-      - name: Publish core first, then the packages that depend on it
+      - name: Publish the verified tarball
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -188,9 +159,7 @@ jobs:
               npm publish "$1" --provenance --access public
             fi
           }
-          publish writerslogic-warm-core-*.tgz
           for tarball in *.tgz; do
-            case "$tarball" in writerslogic-warm-core-*) continue ;; esac
             publish "$tarball"
           done
 
@@ -211,7 +180,7 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          packages=(@writerslogic/warm-core @writerslogic/warm-langchain @writerslogic/warm-mastra @writerslogic/warm-openai-agents @writerslogic/warm-vercel-ai @writerslogic/warm-claude-tool)
+          packages=(@writerslogic/warm-claude-tool)
           for attempt in {1..20}; do
             ready=1
             for package in "${packages[@]}"; do

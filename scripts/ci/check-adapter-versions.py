@@ -18,14 +18,13 @@ import sys
 import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-JS_DIRS = [f"integrations/js/packages/{n}" for n in ("core", "langchain", "mastra", "openai-agents", "vercel-ai")]
-JS_DIRS.append("integrations/claude-memory-tool/typescript")
+# The framework adapters ship inside warm-memory (integrations/js); only the Claude memory tool is its own package.
+JS_DIRS = ["integrations/claude-memory-tool/typescript"]
 PY = {
     "integrations/python": ("warm-integrations", "src/writerslogic_warm_integrations/__init__.py"),
     "integrations/claude-memory-tool/python": ("warm-claude-tool", "src/warm_memory_tool/__init__.py"),
 }
 SEMVER = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?")
-CORE = "@writerslogic/warm-core"
 
 
 def check_license(directory: str, problems: list[str]) -> None:
@@ -46,12 +45,6 @@ def js(problems: list[str]) -> list[str]:
             problems.append(f"{directory} is private")
         if package.get("publishConfig", {}).get("access") != "public":
             problems.append(f"{directory} publishConfig.access must be public")
-        dependency = package.get("dependencies", {}).get(CORE)
-        if directory.endswith("/core") or directory.endswith("claude-memory-tool/typescript"):
-            if dependency is not None:
-                problems.append(f"{directory} must not depend on {CORE}")
-        elif dependency != f"^{version}":
-            problems.append(f"{directory} must depend on {CORE} at ^{version}, found {dependency}")
         check_license(directory, problems)
     return versions
 
