@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { Document } from '@langchain/core/documents'
-import { HashingEmbedder, WarmError, WarmVectorStore } from '../dist/index.js'
+import { HashingEmbedder, WarmError, WarmVectorStore } from '../dist/index.mjs'
 
 const hashing = new HashingEmbedder(256)
 /** A LangChain `Embeddings` over the deterministic hashing embedder, so tests need no model. */
@@ -159,7 +159,7 @@ test('collection scopes ids and queries inside one native store', async () => {
 test('data persists across a process restart', async () => {
   const path = tmp()
   const space = { model: 'hashing', revision: 'r1' }
-  const dist = pathToFileURL(new URL('../dist/index.js', import.meta.url).pathname).href
+  const dist = pathToFileURL(new URL('../dist/index.mjs', import.meta.url).pathname).href
   // The engine locks a path for the life of the process, so the writer is a short-lived child.
   execFileSync(
     process.execPath,

@@ -7,5 +7,6 @@ export default defineConfig({
   format: ['esm', 'cjs'],
   dts: true,
   clean: true,
-  external: ['ai', 'zod', '@writerslogic/warm-core'],
+  outExtension: ({ format }) => ({ js: format === 'cjs' ? '.cjs' : '.mjs' }),
+  external: ['ai', 'zod', 'warm-memory', 'warm-memory/core'],
 })

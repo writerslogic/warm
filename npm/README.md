@@ -9,9 +9,9 @@ process. It does not start a server or make service calls for ordinary document 
 npm install warm-memory
 ```
 
-npm installs the prebuilt native package for your operating system, CPU architecture and Linux
-C library. Builds are available for macOS (arm64, x64), Linux (arm64, x64 with glibc or musl) and
-Windows (arm64, x64). Keep optional dependencies enabled to install the binding. Check the
+One package carries prebuilt native bindings for macOS (arm64, x64), Linux (arm64, x64; glibc and
+musl) and Windows (arm64, x64); the loader picks the one for the running machine, so nothing is
+downloaded or compiled at install time. Check the
 [available npm versions](https://www.npmjs.com/package/warm-memory?activeTab=versions).
 To build from the repository root with Rust installed:
 
@@ -26,6 +26,21 @@ npm run build
 and `/vectra` entry points, store directories, and embedding/security configuration; change the
 package name in `require`/`import` and `package.json`. The portable HTTP client is the separate
 `warm-sdk` package, which talks to a running `warm-server`. The MCP launcher is `warm-mcp`.
+
+## Framework adapters
+
+Adapters for agent frameworks ship as subpath exports; install the framework beside `warm-memory`
+(each is an optional peer). They replace the `@writerslogic/warm-*` packages.
+
+| Import | Framework | Install beside `warm-memory` |
+|---|---|---|
+| `warm-memory/core` | none: `WarmStore` record API (`remember`, `recall`, `get`, `list`, `forget`) | |
+| `warm-memory/langchain` | LangChain.js vector store, retriever and chat history | `@langchain/core` |
+| `warm-memory/mastra` | Mastra vector store (`WarmVector`) | `@mastra/core` |
+| `warm-memory/openai-agents` | OpenAI Agents session and memory tools | `@openai/agents zod` |
+| `warm-memory/vercel-ai` | Vercel AI SDK memory tools, middleware and embedder | `ai zod` |
+
+Usage: [integrations](https://writerslogic.com/warm/docs/latest/integrations/).
 
 ## Search documents
 

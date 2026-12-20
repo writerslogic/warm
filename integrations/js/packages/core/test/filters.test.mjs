@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { matches, parseFilter, splitFilter } from '../dist/index.js'
+import { matches, parseFilter, splitFilter } from '../dist/index.mjs'
 
 test('filter semantics match the Python core', () => {
   const f = parseFilter({ a: 1, b: { $in: [1, 2] }, $not: { c: true } })

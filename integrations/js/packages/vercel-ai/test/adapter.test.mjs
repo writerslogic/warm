@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { generateText, isStepCount, streamText, wrapLanguageModel } from 'ai'
 import { MockEmbeddingModelV4, MockLanguageModelV4, MockRerankingModelV4 } from 'ai/test'
-import { WarmStore } from '@writerslogic/warm-core'
-import { aiSdkEmbedder, aiSdkReranker, memoryMiddleware, memoryTools } from '../dist/index.js'
+import { WarmStore } from 'warm-memory/core'
+import { aiSdkEmbedder, aiSdkReranker, memoryMiddleware, memoryTools } from '../dist/index.mjs'
 
 const store = (opts = {}) => new WarmStore({ path: mkdtempSync(join(tmpdir(), 'warm-vai-')), dimensions: 1024, ...opts })
 const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 1, text: 1, reasoning: undefined } }

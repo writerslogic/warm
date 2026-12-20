@@ -1,5 +1,6 @@
 {
   "name": "@writerslogic/warm-vercel-ai",
+  "private": true,
   "version": "0.1.0",
   "description": "Vercel AI SDK memory tools and retrieval middleware backed by WARM",
   "keywords": [
@@ -22,13 +23,13 @@
   },
   "type": "module",
   "main": "./dist/index.cjs",
-  "module": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.cts",
   "exports": {
     ".": {
       "import": {
         "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
+        "default": "./dist/index.mjs"
       },
       "require": {
         "types": "./dist/index.d.cts",
@@ -36,10 +37,6 @@
       }
     }
   },
-  "files": [
-    "dist",
-    "README.md"
-  ],
   "engines": {
     "node": ">=20"
   },
@@ -49,10 +46,8 @@
   },
   "scripts": {
     "build": "tsup",
+    "postbuild": "node ../../stage-adapter.mjs",
     "test": "tsup && node --test test/*.test.mjs"
-  },
-  "dependencies": {
-    "@writerslogic/warm-core": "^0.1.0"
   },
   "peerDependencies": {
     "ai": ">=7.0.0 <8",

@@ -9,7 +9,7 @@ import { test } from 'node:test'
 import { Agent } from '@mastra/core/agent'
 import { LibSQLStore } from '@mastra/libsql'
 import { Memory } from '@mastra/memory'
-import { WarmVector } from '../dist/index.js'
+import { WarmVector } from '../dist/index.mjs'
 
 const DIM = 64
 const words = ['neovim', 'editor', 'favorite', 'deploy', 'friday', 'rotation', 'weather', 'sunny', 'coffee', 'tea', 'lunch', 'meeting']

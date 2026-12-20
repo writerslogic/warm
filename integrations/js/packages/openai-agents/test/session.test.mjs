@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { Agent, MemorySession, run, setTracingDisabled, user, assistant } from '@openai/agents'
-import { WarmSession, WarmStore, createMemoryTools, itemText } from '../dist/index.js'
+import { WarmSession, WarmStore, createMemoryTools, itemText } from '../dist/index.mjs'
 
 setTracingDisabled(true)
 const tmp = () => mkdtempSync(join(tmpdir(), 'warm-oa-'))
@@ -59,7 +59,7 @@ for (const n of [99, 100, 101, 205]) {
 
 test('sessions persist across a process restart and stay isolated', async () => {
   const path = tmp()
-  const dist = pathToFileURL(new URL('../dist/index.js', import.meta.url).pathname).href
+  const dist = pathToFileURL(new URL('../dist/index.mjs', import.meta.url).pathname).href
   // The engine locks a path for the life of the process, so the writer is a short-lived child.
   execFileSync(
     process.execPath,
