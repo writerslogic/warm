@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { WarmStore, OrderedLog } from '../dist/index.js'
+import { WarmStore, OrderedLog } from '../dist/index.mjs'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'warm-log-'))
 const open = (path = tmp()) => new WarmStore({ path, dimensions: 256 })
@@ -50,7 +50,7 @@ for (const boundary of [1, 99, 100, 101]) {
   test(`interrupted clear resumes after a process restart at deletion ${boundary}`, async () => {
     const path = tmp()
     execFileSync(process.execPath, ['--input-type=module', '-e', `
-      import { WarmStore, OrderedLog } from ${JSON.stringify(new URL('../dist/index.js', import.meta.url).href)}
+      import { WarmStore, OrderedLog } from ${JSON.stringify(new URL('../dist/index.mjs', import.meta.url).href)}
       const store = new WarmStore({ path: ${JSON.stringify(path)}, dimensions: 256 })
       const log = new OrderedLog(store, 'session')
       await log.append(${JSON.stringify(entries(101))})

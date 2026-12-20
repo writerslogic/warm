@@ -4,8 +4,8 @@
 
 usage: check-adapter-versions.py {js,py} [--tag js-adapters-v0.1.0]
 
-js: the six packages under integrations/js/packages and the TypeScript Claude memory tool share
-one version, equal to the tag, and each adapter depends on `@writerslogic/warm-core` at `^version`.
+js: the TypeScript Claude memory tool has the tag's version. The framework adapters under
+integrations/js ship inside warm-memory and are not checked here.
 py: the integrations package and the Python Claude memory tool share one version, equal to the
 tag and to each package's `__version__`. Every package carries a copy of the root LICENSE.
 Prints the version on success.
@@ -18,14 +18,13 @@ import sys
 import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-JS_DIRS = [f"integrations/js/packages/{n}" for n in ("core", "langchain", "llamaindex", "mastra", "openai-agents", "vercel-ai")]
-JS_DIRS.append("integrations/claude-memory-tool/typescript")
+# The framework adapters ship inside warm-memory (integrations/js); only the Claude memory tool is its own package.
+JS_DIRS = ["integrations/claude-memory-tool/typescript"]
 PY = {
     "integrations/python": ("warm-integrations", "src/writerslogic_warm_integrations/__init__.py"),
     "integrations/claude-memory-tool/python": ("warm-claude-tool", "src/warm_memory_tool/__init__.py"),
 }
 SEMVER = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?")
-CORE = "@writerslogic/warm-core"
 
 
 def check_license(directory: str, problems: list[str]) -> None:
@@ -46,12 +45,6 @@ def js(problems: list[str]) -> list[str]:
             problems.append(f"{directory} is private")
         if package.get("publishConfig", {}).get("access") != "public":
             problems.append(f"{directory} publishConfig.access must be public")
-        dependency = package.get("dependencies", {}).get(CORE)
-        if directory.endswith("/core") or directory.endswith("claude-memory-tool/typescript"):
-            if dependency is not None:
-                problems.append(f"{directory} must not depend on {CORE}")
-        elif dependency != f"^{version}":
-            problems.append(f"{directory} must depend on {CORE} at ^{version}, found {dependency}")
         check_license(directory, problems)
     return versions
 

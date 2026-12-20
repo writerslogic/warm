@@ -178,24 +178,14 @@ class VersionTests(unittest.TestCase):
                 self.assertIn("binaryName" if key == "binaryName" else "warm-memory", result.stderr)
                 path.write_text(original)
 
-    def test_native_platform_package_pins_cannot_drift(self) -> None:
+    def test_native_package_must_bundle_its_bindings(self) -> None:
         package_path = self.tree / "package.json"
         package = json.loads(package_path.read_text())
         package["optionalDependencies"] = {"warm-memory-darwin-arm64": package["version"]}
         package_path.write_text(json.dumps(package))
         result = self.run_script("check-versions.py")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("optionalDependencies must pin every", result.stderr)
-
-    def test_native_platform_lock_metadata_must_match(self) -> None:
-        path = self.tree / "package-lock.json"
-        lock = json.loads(path.read_text())
-        name = "warm-memory-linux-arm64-gnu"
-        lock["packages"][f"node_modules/{name}"]["libc"] = ["musl"]
-        path.write_text(json.dumps(lock))
-        result = self.run_script("check-versions.py")
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn(f"package-lock.json pins the wrong version or platform for {name}", result.stderr)
+        self.assertIn("bundle its bindings", result.stderr)
 
     def test_sdk_versions_and_shared_tag_match_independently_of_engine(self) -> None:
         version = json.loads((self.tree / "bindings/js/warm-sdk/package.json").read_text())["version"]

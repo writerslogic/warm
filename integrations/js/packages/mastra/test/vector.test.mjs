@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { MastraError } from '@mastra/core/error'
 import { MastraVector } from '@mastra/core/vector'
-import { WarmVector } from '../dist/index.js'
+import { WarmVector } from '../dist/index.mjs'
 
 const DIM = 8
 const unit = (i) => Array.from({ length: DIM }, (_, j) => (i === j ? 1 : 0))

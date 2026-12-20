@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ToolLoopAgent, wrapLanguageModel } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
-import { WarmStore } from '@writerslogic/warm-core'
-import { memoryMiddleware, memoryTools } from '../dist/index.js'
+import { WarmStore } from 'warm-memory/core'
+import { memoryMiddleware, memoryTools } from '../dist/index.mjs'
 
 const store = new WarmStore({ path: mkdtempSync(join(tmpdir(), 'warm-example-')), dimensions: 1024 })
 const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: 1, text: 1, reasoning: undefined } }

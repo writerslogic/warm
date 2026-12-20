@@ -13,23 +13,12 @@ START, END = "<!-- warm-packages:start -->", "<!-- warm-packages:end -->"
 # (key, registry, name, link, purpose)
 PACKAGES = [
     ("warm-memory", "npm", "warm-memory", "https://www.npmjs.com/package/warm-memory",
-     "Native engine for Node.js: local document search and vector-symbolic memory, in process"),
+     "Native engine for Node.js: local document search and vector-symbolic memory, in process, with LangChain.js, "
+     "Mastra, OpenAI Agents and Vercel AI SDK adapters as subpath exports"),
     ("warm-sdk-npm", "npm", "warm-sdk", "https://www.npmjs.com/package/warm-sdk",
      "HTTP client for a running WARM service"),
     ("warm-mcp-npm", "npm", "warm-mcp", "https://www.npmjs.com/package/warm-mcp",
      "MCP server launcher: persistent local memory for MCP clients"),
-    ("warm-core", "npm", "@writerslogic/warm-core", "https://www.npmjs.com/package/@writerslogic/warm-core",
-     "Record API (`remember`, `recall`, `get`, `list`, `forget`) over `warm-memory`, shared by the JS adapters"),
-    ("warm-langchain", "npm", "@writerslogic/warm-langchain", "https://www.npmjs.com/package/@writerslogic/warm-langchain",
-     "LangChain.js adapter"),
-    ("warm-llamaindex", "npm", "@writerslogic/warm-llamaindex", "https://www.npmjs.com/package/@writerslogic/warm-llamaindex",
-     "LlamaIndex.TS adapter"),
-    ("warm-mastra", "npm", "@writerslogic/warm-mastra", "https://www.npmjs.com/package/@writerslogic/warm-mastra",
-     "Mastra adapter"),
-    ("warm-openai-agents", "npm", "@writerslogic/warm-openai-agents", "https://www.npmjs.com/package/@writerslogic/warm-openai-agents",
-     "OpenAI Agents SDK adapter"),
-    ("warm-vercel-ai", "npm", "@writerslogic/warm-vercel-ai", "https://www.npmjs.com/package/@writerslogic/warm-vercel-ai",
-     "Vercel AI SDK adapter"),
     ("warm-claude-tool-npm", "npm", "@writerslogic/warm-claude-tool", "https://www.npmjs.com/package/@writerslogic/warm-claude-tool",
      "Backend for Anthropic's client-side memory tool (`memory_20250818`)"),
     ("warm-python", "PyPI", "warm-python", "https://pypi.org/project/warm-python/",
@@ -51,9 +40,11 @@ PACKAGES = [
 NOTES = (
     "The PyPI project `warm-memory` is an unrelated third-party package. "
     "WARM's Node.js engine is the npm package `warm-memory`; its Python binding is `warm-python`.\n\n"
-    "Renamed, deprecated and no longer released: `writerslogic-warm` (now `warm-memory`), and the unscoped npm "
-    "`warm-core`, `warm-langchain`, `warm-llamaindex`, `warm-mastra`, `warm-openai-agents`, `warm-vercel-ai` "
-    "and `warm-claude-tool` (now `@writerslogic/<name>`)."
+    "Removed from npm: `writerslogic-warm` (now `warm-memory`); the unscoped `warm-core`, `warm-langchain`, "
+    "`warm-mastra`, `warm-openai-agents`, `warm-vercel-ai` and `warm-claude-tool` (now `@writerslogic/<name>`); "
+    "and the LlamaIndex.TS adapter, `warm-llamaindex` and `@writerslogic/warm-llamaindex`, whose host project is archived. "
+    "From 0.8.0 the JavaScript framework adapters are subpaths of `warm-memory` (`warm-memory/core`, `/langchain`, "
+    "`/mastra`, `/openai-agents`, `/vercel-ai`); `@writerslogic/warm-core` and the scoped adapter packages are no longer released."
 )
 
 # README path -> key of the package it is published as
@@ -61,12 +52,6 @@ READMES = {
     "README.md": "warm-memory",
     "bindings/js/warm-sdk/README.md": "warm-sdk-npm",
     "integrations/mcp/npm/README.md": "warm-mcp-npm",
-    "integrations/js/packages/core/README.md": "warm-core",
-    "integrations/js/packages/langchain/README.md": "warm-langchain",
-    "integrations/js/packages/llamaindex/README.md": "warm-llamaindex",
-    "integrations/js/packages/mastra/README.md": "warm-mastra",
-    "integrations/js/packages/openai-agents/README.md": "warm-openai-agents",
-    "integrations/js/packages/vercel-ai/README.md": "warm-vercel-ai",
     "integrations/claude-memory-tool/typescript/README.md": "warm-claude-tool-npm",
     "bindings/python/README.md": "warm-python",
     "bindings/embed-models/python/README.md": "warm-models",

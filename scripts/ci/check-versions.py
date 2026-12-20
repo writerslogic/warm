@@ -5,8 +5,9 @@
 usage: check-versions.py [--tag v0.7.0 | --tag py-v0.7.0]
 
 Cargo.toml is the source of truth (maturin reads the wheel version from it). package.json,
-package-lock.json, each native platform package and OpenAPI info.version must agree
-with it, and a release tag must name it.
+package-lock.json and OpenAPI info.version must agree with it, the npm package bundles its
+native bindings (no platform packages),
+and a release tag must name it.
 """
 import argparse
 import json
@@ -117,16 +118,12 @@ def main() -> int:
     if napi.get("binaryName") != BINARY_NAME:
         problems.append(f"native napi.binaryName must be {BINARY_NAME}")
     targets = napi.get("targets", [])
-    optional = package.get("optionalDependencies", {})
-    platforms = {}
     if not isinstance(targets, list) or not targets or any(
         not isinstance(target, str) or target not in PLATFORMS for target in targets
     ) or len(set(targets)) != len(targets):
         problems.append("native napi.targets must contain unique supported platform targets")
-    else:
-        platforms = {f"{NATIVE_NAME}-{PLATFORMS[target]}": PLATFORMS[target] for target in targets}
-        if optional != dict.fromkeys(platforms, cargo):
-            problems.append("native optionalDependencies must pin every napi.targets platform to the crate version")
+    if package.get("optionalDependencies"):
+        problems.append("native package.json must bundle its bindings, not declare platform optionalDependencies")
     if package["version"] != cargo:
         problems.append(f"package.json is {package['version']}, Cargo.toml is {cargo}")
     for crate in ("bindings/c", "bindings/uniffi", "examples/quickstart/rust", "benchmarks/competitive/sbg_fuzz"):
@@ -144,16 +141,8 @@ def main() -> int:
             problems.append(f"{label} must be named {NATIVE_NAME}")
         if entry.get("version") != cargo:
             problems.append(f"{label} is {entry.get('version')}, Cargo.toml is {cargo}")
-    if locked_root.get("optionalDependencies", {}) != optional:
-        problems.append("package-lock.json root optionalDependencies disagree with package.json")
-    for name, suffix in platforms.items():
-        os, cpu, *abi = suffix.split("-")
-        libc = [{"gnu": "glibc", "musl": "musl"}[abi[0]]] if os == "linux" else None
-        entry = locked_packages.get(f"node_modules/{name}", {})
-        if (entry.get("version"), entry.get("os"), entry.get("cpu"), entry.get("libc"), entry.get("optional")) != (
-            cargo, [os], [cpu], libc, True
-        ):
-            problems.append(f"package-lock.json pins the wrong version or platform for {name}")
+    if locked_root.get("optionalDependencies"):
+        problems.append("package-lock.json root declares platform optionalDependencies")
     if openapi["info"]["version"] != cargo:
         problems.append(f"docs/server/openapi.json is {openapi['info']['version']}, Cargo.toml is {cargo}")
     if args.tag:

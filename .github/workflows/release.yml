@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # One pipeline per `v*` tag: build and smoke-test every artefact (Python wheels and sdist,
-# the warm-memory npm package and eight native binding packages, the crate), write a CycloneDX SBOM per
+# the warm-memory npm package with all eight native bindings, the crate), write a CycloneDX SBOM per
 # artefact, attest SLSA build provenance and the SBOMs, then publish.
 #
 # Everything up to and including the attestations also runs on workflow_dispatch and on pull
@@ -11,8 +11,8 @@
 # of an earlier tag run after its npm upload fails; the normal publish jobs and GitHub release run
 # only on `v*` tags. The publish jobs sit behind their own environments
 # (`crates-io`, `npm`, `release`; give them required reviewers). npm publishing uses trusted
-# publishing (OIDC, no token), so the npm trusted publisher of warm-memory and its platform
-# packages is bound to this file name and the `npm` environment. PyPI publishing stays in
+# publishing (OIDC, no token), so the npm trusted publisher of warm-memory is bound to this
+# file name and the `npm` environment. PyPI publishing stays in
 # warm-py-release.yml, whose trusted publisher is bound to that file name.
 name: Release
 
@@ -325,7 +325,7 @@ jobs:
         with:
           name: npm-tarballs
           path: tarballs
-      - name: Publish platform packages before the JavaScript package
+      - name: Publish the package
         run: scripts/ci/publish-npm-tarballs.sh tarballs
 
   publish-npm-recovery:
@@ -384,7 +384,7 @@ jobs:
           node-version: "22"
           package-manager-cache: false
       - run: npm install --global npm@11.19.0
-      - name: Publish platform packages before the JavaScript package
+      - name: Publish the package
         run: scripts/ci/publish-npm-tarballs.sh tarballs
 
   verify-published:

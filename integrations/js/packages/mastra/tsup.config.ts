@@ -7,5 +7,6 @@ export default defineConfig({
   format: ['esm', 'cjs'],
   dts: true,
   clean: true,
-  external: ['@mastra/core', '@writerslogic/warm-core', 'warm-memory'],
+  outExtension: ({ format }) => ({ js: format === 'cjs' ? '.cjs' : '.mjs' }),
+  external: ['@mastra/core', 'warm-memory/core', 'warm-memory'],
 })

@@ -7,6 +7,7 @@ export default defineConfig({
   format: ['esm', 'cjs'],
   dts: true,
   clean: true,
+  outExtension: ({ format }) => ({ js: format === 'cjs' ? '.cjs' : '.mjs' }),
   shims: true,
   external: ['warm-memory', 'warm-memory/semantic'],
 })

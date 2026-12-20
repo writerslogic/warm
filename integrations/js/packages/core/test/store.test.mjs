@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { HashingEmbedder, WarmError, WarmStore, parseFilter, splitFilter } from '../dist/index.js'
+import { HashingEmbedder, WarmError, WarmStore, parseFilter, splitFilter } from '../dist/index.mjs'
 
 const store = (opts = {}) => new WarmStore({ path: mkdtempSync(join(tmpdir(), 'warm-js-')), dimensions: 1024, ...opts })
 const recs = (n, meta = {}) =>
@@ -36,7 +36,7 @@ for (const [field, value] of Object.entries({ model: '', revision: '', dimension
 test('persistent identity follows the embedder and cannot be relabeled on reopen', async () => {
   const path = mkdtempSync(join(tmpdir(), 'warm-identity-'))
   execFileSync(process.execPath, ['--input-type=module', '-e', `
-    import { WarmStore } from ${JSON.stringify(new URL('../dist/index.js', import.meta.url).href)}
+    import { WarmStore } from ${JSON.stringify(new URL('../dist/index.mjs', import.meta.url).href)}
     const store = new WarmStore({ path: ${JSON.stringify(path)}, dimensions: 1024,
       warmConfig: { embeddingModel: 'warm-hashing', embeddingRevision: 'uni-bi-v1', embeddingDimensions: 384 } })
     await store.remember([{ id: 'one', text: 'original alpha' }])
