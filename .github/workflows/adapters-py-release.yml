@@ -1,7 +1,7 @@
 # Copyright 2024-2026 WritersLogic Contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Publishes warm-integrations (15 framework extras) to PyPI from a `py-adapters-vX.Y.Z` tag. Runs without publishing on pull requests and on dispatch with
+# Publishes warm-integrations (16 framework extras) to PyPI from a `py-adapters-vX.Y.Z` tag. Runs without publishing on pull requests and on dispatch with
 # publish=false. Publishing needs the `pypi` environment approval and a Trusted Publisher
 # registered for warm-integrations (PyPI allows one workflow file per pending project, so each
 # distribution has its own workflow).
@@ -88,6 +88,7 @@ jobs:
           - { extra: semantic-kernel, module: writerslogic_warm_integrations.semantic_kernel }
           - { extra: mem0, module: writerslogic_warm_integrations.mem0 }
           - { extra: letta, module: writerslogic_warm_integrations.letta }
+          - { extra: google-adk, module: writerslogic_warm_integrations.google_adk }
     steps:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
