@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
-## [0.8.0] - Unreleased
+## [0.8.0] - 2026-12-20
 
 ### Added
 
@@ -14,6 +14,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Historical requests support bounded replay and typed unavailable-state and resource errors.
   Rust and the server support cooperative cancellation and deadlines during replay.
 - Both HTTP SDKs let callers wait for verified compaction when deleting a document.
+- warm-python exposes triplets, structural queries, analogies and relations.
+
+### Changed
+
+- The JavaScript framework adapters ship inside `warm-memory` as the subpath exports
+  `warm-memory/core`, `/langchain`, `/mastra`, `/openai-agents` and `/vercel-ai`, each framework an
+  optional peer. They replace the `@writerslogic/warm-*` adapter packages.
+
+### Removed
+
+- The LlamaIndex.TS adapter, whose host project is archived.
 
 ### Compatibility
 
