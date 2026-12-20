@@ -34,9 +34,10 @@ read-only reader sees all of the batch or none of it, after a crash at any point
   new document; memorize then delete leaves none; memorizing an id twice leaves the second; a
   repeated delete reports `existed: false`. Results come back one per operation, in order:
   chunk count for a memorize, `existed` for a delete.
-- 1..=4096 operations and at most 32 MiB (33554432 bytes) of encoded journal frame, plus the
-  document batch limits (8 MiB of source, 4096 chunks). Beyond any of them the call fails with a
-  batch-size error naming the limit and writes nothing.
+- 1..=4096 operations and at most 32 MiB (33554432 bytes) of encoded journal data. Each
+  preparation round contains distinct document IDs and is subject to the document batch
+  limits of 8 MiB of source, 4096 chunks and 1,048,576 embedding values. Beyond any of
+  these limits the call fails with a batch-size error naming the limit and writes nothing.
 - One batch is one journal frame and one durable sync, not one per operation.
 - A read-only store fails with `read_only`.
 - On disk the batch is one ordinary journal frame (`HMS-TXN-2` or `HMS-TXN-3`, whichever the
@@ -49,6 +50,17 @@ Opening a store beside a running writer (`open_read_only`, `refresh`, `close`) i
 The memory API (`remember`, `recall`, `forget`, `explain`) is described in
 [concepts](../concepts.md#memory-api). Stability promises per surface are in
 [security](../security.md#stability-and-compatibility).
+
+## Retained journal history
+
+`WarmCore::query_history` opens a read-only view on one retained journal generation. It supports bounds, document lookup, raw hypervector lookup, passage search and revision intervals. Use the journal position for exact snapshots and `HistoryTarget::TimeMs` for memory ingest-time anchors. `HistoryOptions` bounds the estimated decoded state. `HistoryControl` can cancel replay at frame boundaries or set a monotonic deadline.
+
+The Node engine uses `queryHistory`, and the in-process Python engine uses `query_history`. Both accept the same request shape as the [HTTP endpoint](../server/index.md#retained-history). The JS and Python HTTP SDKs expose the operation as `queryHistory` and `query_history`. Positions from an older generation become unavailable after compaction, including for verified deletion.
+
+The native API contract in `tests/fixtures/native_api_contract_v1.json` records stable Rust, Node
+and Python operation names and explains intentional gaps. The Node and Python package suites check
+that every declared native method remains available. History parity tests also cover the returned
+revision identity, passage byte spans and the stable error codes.
 
 ## Master key location
 

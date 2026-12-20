@@ -466,10 +466,11 @@ impl WarmCore {
     /// Nearest embedded chunks to `embedding` by cosine, best first; `score` and
     /// `semantic_score` both carry the cosine. Unfiltered vector queries are answered from the
     /// vector snapshot (`documents::vector_index`) when one is built: the graph index under
-    /// `Auto`/`Graph`, the contiguous exact scan under `Exact`. Without a snapshot, or when the
-    /// snapshot is too stale for this query, the generic exact path answers. `Graph` without a
-    /// graph index fails with [`documents::GraphUnavailable`], except that a graph deferred by
-    /// a cold exact query is built on demand. Filters always use complete
+    /// `Auto`/`Graph`, the contiguous exact scan under `Exact`. A cold `Auto` or `Exact` query
+    /// builds only the exact snapshot. Explicit maintenance or a `Graph` query on a snapshot
+    /// with a deferred graph builds the graph. `Graph` without either an index or a deferred
+    /// build fails with [`documents::GraphUnavailable`]. A snapshot too stale for the query
+    /// takes the generic exact path. Filters always use complete
     /// full-dimensional eligibility before ranking. Projected stale or zero-prefix queries
     /// use the full exact route.
     pub fn search_vectors(
@@ -517,7 +518,7 @@ impl WarmCore {
                 .as_ref()
                 .is_some_and(|filter| filter.as_object().is_none_or(|object| !object.is_empty()));
         if !filtered {
-            if options.mode != VectorIndexMode::Exact
+            if options.mode == VectorIndexMode::Graph
                 && self
                     .vector_index
                     .get()
@@ -547,13 +548,7 @@ impl WarmCore {
                     // First vector query over a store without a snapshot: publish one now so an
                     // unfiltered query answers from the same scan before and after maintenance
                     // (the fallback below scores `f64` rows and would differ in the last digits).
-                    let exact_only = options.mode == VectorIndexMode::Exact;
-                    let built = if exact_only {
-                        self.rebuild_vector_index_deferred_graph()?
-                    } else {
-                        self.rebuild_vector_index(documents::DEFAULT_GRAPH_MIN_ROWS)?
-                    };
-                    if built {
+                    if self.rebuild_vector_index_deferred_graph()? {
                         if let Some(snapshot) = self.vector_index.get() {
                             if let Some(results) = documents::search_vector_snapshot_with_report(
                                 &snapshot,

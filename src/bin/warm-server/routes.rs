@@ -22,7 +22,7 @@ use writerslogic_warm::core::memory_api::{
 
 use crate::auth::Scope;
 use crate::tenants::AppState;
-use crate::{admin, documents, memory, middleware, ops, types};
+use crate::{admin, documents, history, memory, middleware, ops, types};
 
 type SchemaFn = fn(&mut SchemaGenerator) -> Value;
 
@@ -137,8 +137,13 @@ const PURGE: &[Param] = &[
     Param {
         name: "purge",
         location: "query",
-        description:
-            "Default true: the journal is rewritten and what the deleted document left behind is scrubbed before the call returns. false leaves the deleted frame in the journal until a later compaction.",
+        description: "Default true. Records a pending purge for verified compaction. Set false to leave the deleted frame in the journal until ordinary compaction.",
+        kind: "boolean",
+    },
+    Param {
+        name: "synchronous",
+        location: "query",
+        description: "Default false. With purge enabled, wait for verified compaction before acknowledging deletion.",
         kind: "boolean",
     },
     Param {
@@ -179,6 +184,7 @@ pub static OPS: &[Op] = &[
     Op { method: "post", path: "/api/v1/memory/forget", id: "memoryForget", tag: "memory", summary: "Forget facts by id, source or scope. See docs/reference/api.md.", scope: Some(Scope::Write), tenant: true, request: Request::Json(schema::<memory_contract::ForgetRequest>), status: 200, reply: Reply::Json(schema::<ForgetReport>), params: IDEMPOTENCY, handler: || post(memory::forget) },
     Op { method: "post", path: "/api/v1/memory/get", id: "memoryGet", tag: "memory", summary: "Fetch one fact by id. See docs/reference/api.md.", scope: Some(Scope::Read), tenant: true, request: Request::Json(schema::<memory_contract::IdRequest>), status: 200, reply: Reply::Json(schema::<memory_contract::GetReply>), params: IDEMPOTENCY, handler: || post(memory::get) },
     Op { method: "post", path: "/api/v1/memory/history", id: "memoryHistory", tag: "memory", summary: "A fact's version and supersession history. See docs/reference/api.md.", scope: Some(Scope::Read), tenant: true, request: Request::Json(schema::<memory_contract::IdRequest>), status: 200, reply: Reply::Json(schema::<memory_contract::HistoryReply>), params: IDEMPOTENCY, handler: || post(memory::history) },
+    Op { method: "post", path: "/api/v1/history", id: "queryHistory", tag: "documents", summary: "Read retained document and raw vector history by journal position, ingest time or interval.", scope: Some(Scope::Read), tenant: true, request: Request::Json(schema::<writerslogic_warm::HistoryRequest>), status: 200, reply: Reply::Json(schema::<writerslogic_warm::HistoryResponse>), params: &[], handler: || post(history::query) },
     Op { method: "post", path: "/api/v1/memory/applyForgetting", id: "memoryApplyForgetting", tag: "memory", summary: "Apply the configured forgetting policy. See docs/reference/api.md.", scope: Some(Scope::Write), tenant: true, request: Request::OptionalJson(maintenance_request::<ForgetOptions>), status: 200, reply: Reply::Json(schema::<ForgetReport>), params: IDEMPOTENCY, handler: || post(memory::apply_forgetting) },
     Op { method: "post", path: "/api/v1/memory/consolidate", id: "memoryConsolidate", tag: "memory", summary: "Run the configured consolidation policy. See docs/reference/api.md.", scope: Some(Scope::Write), tenant: true, request: Request::OptionalJson(maintenance_request::<ConsolidateOptions>), status: 200, reply: Reply::Json(schema::<ConsolidationReport>), params: IDEMPOTENCY, handler: || post(memory::consolidate) },
     Op { method: "post", path: "/api/v1/index/maintain", id: "maintainIndex", tag: "index", summary: "Train the tenant's document index over stored embeddings.", scope: Some(Scope::Write), tenant: true, request: Request::OptionalEmptyObject, status: 200, reply: Reply::Json(schema::<types::Maintained>), params: &[], handler: || post(documents::maintain_index) },

@@ -21,7 +21,7 @@ The optional `cawg.training-mining` policy in the WARM store manifest uses the f
 
 The sidecar producer now authenticates `AgentProvenanceParams.agent_credential` before construction: VC 2.0 context/type, current validity, issuer equal to the claim key's `did:key`, agent-subject binding, bounded structure/serialization and EdDSA proof. It rejects unsigned/altered/wrong-agent/wrong-issuer/future/expired credentials and status-bearing credentials requiring an unsupported trusted resolver. This is a local claim-key-issued admission policy. The credential is not added to the sidecar wire format; consumer interpretation and verification rules do not change. Old sidecars remain readable and gain no retroactive credential authority. External issuer authorization and full CAWG Identity 1.1 validation remain separate requirements.
 
-The WARM-specific fields have [a fact subject schema](fixtures/warm-fact-subject-v1.schema.json) and [a v2 C2PA assertion schema](fixtures/warm-c2pa-assertion-v2.schema.json). An [offline sample](fixtures/w3c-sample.json) contains active and revoked fact credentials and their signed status list. Its `example.com` status URL is illustrative; it is not a published endpoint. The v1 context is published at `https://docs.holographic-memory.com/ns/hms/v1.jsonld`. These extensions do not redefine standard fields.
+The WARM-specific fields have [a fact subject schema](fixtures/warm-fact-subject-v1.schema.json) and [a v2 C2PA assertion schema](fixtures/warm-c2pa-assertion-v2.schema.json). An [offline sample](fixtures/w3c-sample.json) contains active and revoked fact credentials and their signed status list. Its `example.com` status URL is illustrative; it is not a published endpoint. The v1 context is published at `https://writerslogic.com/warm/docs/ns/hms/v1.jsonld`. These extensions do not redefine standard fields.
 
 
 
@@ -51,6 +51,46 @@ Consumers must evaluate `vc_proof`, `vc_semantics`, and `trust_anchor` separatel
 
 Legacy signatures remain cryptographically readable through the documented compatibility path. A v1 artifact is not automatically v2-valid and must not be relabeled without reissuing and signing under v2's rules. Fact credentials do not gain a new profile field: select v2 verification policy in the consuming application. Publication, cross-implementation review, and production governance approval remain outstanding.
 
+## External issuers and C2PA claims
+
+Use `TrustStore::trust_did_web_document` with the expected DID and a DID document
+authenticated by the host. Verification uses Ed25519 `assertionMethod` entries
+scoped to that issuer. A new snapshot replaces its former keys. Call
+`remove_did_web_document` when the host withdraws the trust anchor. This policy
+supports VC-only WARM facts and Ed25519 CAWG ICA credentials. The application
+controls document retrieval, freshness, and the set of issuers it trusts.
+[W3C DID Core](https://www.w3.org/TR/did/#assertion)
+
+`domain_linkage::verify` checks an Ed25519 JWT in a DIF v1 well-known resource
+authenticated by the host over HTTPS. The request names both the expected HTTPS
+origin and the expected DID. The JWT issuer, subject, assertion key, and two
+validity representations must agree. Linked Data Proof entries use a separate
+verification path. [DIF DID Configuration](https://identity.foundation/well-known-did-configuration/resources/did-configuration/)
+
+`trqp::AuthorizationQuery` serializes a present-time ToIP TRQP v2 request for
+`POST /authorization`. `require_authorized` checks the affirmative decision,
+the exact authority, entity, action and resource, and the evaluation freshness.
+Use the body of a successful response from the host's authenticated registry.
+Apply the decision to that action and resource. Issuer key trust and registry
+authorization are independent inputs. [ToIP TRQP v2](https://trustoverip.github.io/tswg-trust-registry-protocol/approved/)
+
+`cawg::verify_c2pa_identity` accepts the ICA bytes, active manifest label and
+assertion digests from the same authenticated C2PA claim. Pass the effective
+hash algorithm from the claim for each assertion digest. The function verifies
+the scoped issuer, signed references, hard binding and any supported credential
+status. The host C2PA validator authenticates the claim, physical asset binding,
+and extraction of the ICA bytes. The WARM-side profile covers Ed25519 ICA and
+direct references to a single claim. [CAWG ICA verification](https://cawg.io/identity/1.3/#_validating_an_identity_assertion_with_an_identity_claims_aggregation_credential) ·
+[C2PA manifest validation](https://opensource.contentauthenticity.org/docs/manifest/reading/manifest-validation/)
+
+A `did:web` fact signed by Digital Bazaar is included in the Rust provenance
+tests. Regenerate it with `node interop/w3c/emit-web-credential.mjs` after
+installing the pinned interop dependencies with `npm ci --prefix interop/w3c`.
+The C2PA test extracts the raw ICA from the CAI `adobe_connected_identities.jpg`
+fixture and checks it against that claim and the upstream staging issuer document.
+`c2patool` 0.29.0 validates the asset and claim with the pinned fixture chain.
+WARM checks the ICA separately, resolving any omitted hash algorithm from the
+authenticated claim. [Upstream ICA fixture](https://github.com/contentauth/c2pa-rs/tree/main/sdk/src/identity/tests/fixtures/claim_aggregation)
 
 ## Governance
 

@@ -5,10 +5,12 @@ Set WARM_SERVER_BIN to the path of a binary built with
 """
 
 import asyncio
+import json
 import math
 import os
 import random
 import subprocess
+from pathlib import Path
 
 import httpx
 import pytest
@@ -57,6 +59,128 @@ def docs(prefix: str):
         {"id": f"{prefix}{i}", "text": f"document {i}", "vector": embedding(i), "metadata": {"n": i, "even": i % 2 == 0}}
         for i in range(6)
     ]
+
+
+def test_document_history_keeps_revisions_until_verified_purge(server):
+    with WarmClient(url=server, api_key=API_KEY, tenant_id="document_history") as client:
+        def latest():
+            return client.query_history({"kind": "bounds"})["bounds"]["latest"]
+
+        old = latest()
+        client.add_documents([{"id": "source", "text": "café🙂 original", "vector": embedding(0)}])
+        v1 = latest()
+        # A fact's ingestion time anchors the preceding ordinary document write.
+        anchor = client.memory.remember("first history anchor", id="anchor_one")
+        anchor_time = anchor.ingest_time
+        client.add_documents([{"id": "source", "text": "updated passage", "vector": embedding(1)}])
+        v2 = latest()
+        source_at = lambda position: {"kind": "document", "id": "source", "at": {"position": position}}
+        assert client.query_history(source_at(old))["document"] is None
+        first = client.query_history(source_at(v1))["document"]
+        second = client.query_history(source_at(v2))["document"]
+        assert first["text"] == "café🙂 original"
+        assert second["text"] == "updated passage" and first["version"] != second["version"]
+        by_time = client.query_history({"kind": "document", "id": "source", "at": {"timeMs": anchor_time}})
+        assert by_time["document"] == first
+
+        historical = client.query_history({
+            "kind": "search", "at": {"position": v1}, "query": "original",
+            "options": {"documentIds": ["source"], "embedding": embedding(0)},
+        })["results"]
+        assert len(historical) == 1
+        assert historical[0]["version"] == first["version"]
+        assert historical[0]["endByte"] == len(first["text"].encode())
+
+        revisions = client.query_history({"kind": "revisions", "from": v1, "to": v2})["revisions"]
+        versions = [(r["version"], r["ended"]) for r in revisions if r["id"] == "source"]
+        assert versions == [(first["version"], v2), (second["version"], None)]
+
+        async def read_async():
+            async with AsyncWarmClient(url=server, api_key=API_KEY, tenant_id="document_history") as scoped:
+                return await scoped.query_history(source_at(v1))
+
+        assert asyncio.run(read_async())["document"] == first
+        client.delete_document("source", synchronous=True)
+        with pytest.raises(WarmError) as invalidated:
+            client.query_history(source_at(v1))
+        assert invalidated.value.code == "history_unavailable"
+
+
+HISTORY_FIXTURE = Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "history_views_v1.json"
+
+
+def unit(axis: int):
+    return [1.0 if i == axis else 0.0 for i in range(DIM)]
+
+
+def history_reads(fixture, position):
+    at = {"position": position}
+    reads = [{"kind": "document", "id": id, "at": at} for id in fixture["documents"]]
+    for search in fixture["searches"]:
+        options = dict(search["options"])
+        if "axis" in search:
+            options["embedding"] = unit(search["axis"])
+        reads.append({"kind": "search", "at": at, "query": search["query"], "options": options})
+    reads += [{"kind": "vector", "id": id, "at": at} for id in fixture["vectors"]]
+    return reads
+
+
+def test_history_views_match_raw_http_at_every_position(server):
+    """The fixture that tests/integration_tests/server_history.rs checks against the Rust API:
+    each read at each recorded position is the same through both clients as over raw HTTP."""
+    fixture = json.loads(HISTORY_FIXTURE.read_text(encoding="utf-8"))
+    tenant = fixture["tenant"]
+    headers = {"Authorization": f"Bearer {API_KEY}", "X-Tenant-ID": tenant}
+    with WarmClient(url=server, api_key=API_KEY, tenant_id=tenant) as client, httpx.Client(
+        base_url=server, headers=headers
+    ) as raw:
+        def latest():
+            return client.query_history({"kind": "bounds"})["bounds"]["latest"]
+
+        positions = [latest()]
+        anchor_time = None
+        for step in fixture["steps"]:
+            if step["op"] == "add":
+                client.add_documents([
+                    {"id": d["id"], "text": d["text"], "vector": unit(d["axis"]), "metadata": d.get("metadata", {})}
+                    for d in step["documents"]
+                ])
+            elif step["op"] == "remember":
+                anchor_time = client.memory.remember(step["fact"]["text"], id=step["fact"]["id"]).ingest_time
+            else:
+                assert step["op"] == "delete"
+                client.delete_document(step["id"])
+            positions.append(latest())
+
+        requests = []
+        for position in positions:
+            requests += history_reads(fixture, position)
+            requests.append({"kind": "revisions", "from": positions[0], "to": position})
+        requests.append({"kind": "document", "id": fixture["anchor"]["id"], "at": {"timeMs": anchor_time}})
+        expected = []
+        for request in requests:
+            response = raw.post("/api/v1/history", json=request)
+            assert response.status_code == 200, (request, response.text)
+            expected.append(response.json())
+        assert [client.query_history(request) for request in requests] == expected
+
+        async def read_async():
+            async with AsyncWarmClient(url=server, api_key=API_KEY, tenant_id=tenant) as scoped:
+                return [await scoped.query_history(request) for request in requests]
+
+        assert asyncio.run(read_async()) == expected
+        anchored = expected[-1]
+        assert anchored["position"] == positions[fixture["anchor"]["step"] + 1]
+        assert anchored["document"]["text"].startswith("Holographic")
+
+        purge = fixture["purge"]
+        client.delete_document(purge["id"], synchronous=True)
+        for position in positions:
+            with pytest.raises(WarmError) as refused:
+                client.query_history({"kind": "document", "id": purge["deleted"], "at": {"position": position}})
+            assert refused.value.code == "history_unavailable"
+        for request in history_reads(fixture, latest()):
+            assert purge["marker"] not in json.dumps(client.query_history(request))
 
 
 def test_sync_client_end_to_end(server):

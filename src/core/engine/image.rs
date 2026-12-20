@@ -406,7 +406,7 @@ impl WarmCore {
         };
         // Rounding the fractional threshold down is harmless: it only folds a byte early.
         let threshold = budget.max((fraction.max(0.0) * base_bytes as f64) as usize);
-        if resident < threshold {
+        if resident < threshold || !self.takes_checkpoint() {
             return;
         }
         if let Err(error) = self.compact_without_reorder() {

@@ -1,0 +1,209 @@
+{
+  "arms": {
+    "llmlingua2": {
+      "answer_exact_bits_little_endian": "2004001b080080423502",
+      "by_category": {
+        "bridge_comparison": {
+          "exact": 4,
+          "n": 13
+        },
+        "comparison": {
+          "exact": 11,
+          "n": 27
+        },
+        "compositional": {
+          "exact": 0,
+          "n": 26
+        },
+        "inference": {
+          "exact": 0,
+          "n": 14
+        }
+      },
+      "complete_delivery": 2,
+      "exact": 15,
+      "mean_evidence_tokens": 249.5625,
+      "mean_f1": 0.23084415584415585,
+      "mean_input_tokens": 291.6,
+      "mean_output_tokens": 5.925,
+      "reader_failures_given_complete": 2,
+      "reader_latency_ms": {
+        "p50": 274.6333345,
+        "p95": 460.53579575
+      }
+    }
+  },
+  "case_ids": [
+    "3ddc20060bdb11eba7f7acde48001122",
+    "ce93c4a408cb11ebbd93ac1f6bf848b6",
+    "6ae79dd40bde11eba7f7acde48001122",
+    "a2f105fa088511ebbd6dac1f6bf848b6",
+    "1f3ff7880bb011ebab90acde48001122",
+    "c483d452090111ebbdadac1f6bf848b6",
+    "6a6bc12208a611ebbd7fac1f6bf848b6",
+    "917fe0a00bd911eba7f7acde48001122",
+    "8ad1defe0baf11ebab90acde48001122",
+    "cafca31a0bdc11eba7f7acde48001122",
+    "41754d2b094711ebbdaeac1f6bf848b6",
+    "390f026c0bdd11eba7f7acde48001122",
+    "8759113e0baf11ebab90acde48001122",
+    "1c16807e08a211ebbd7aac1f6bf848b6",
+    "1a0d98880bdd11eba7f7acde48001122",
+    "90d48f160bd911eba7f7acde48001122",
+    "d43cbe6c089c11ebbd78ac1f6bf848b6",
+    "29bd8c0c0bb011ebab90acde48001122",
+    "18bb8bbd093611ebbdaeac1f6bf848b6",
+    "86ea0e1e0bb011ebab90acde48001122",
+    "402d63d00bde11eba7f7acde48001122",
+    "bf9c13500bd911eba7f7acde48001122",
+    "fd1cfddd08b311ebbd86ac1f6bf848b6",
+    "7fd2e66c0bda11eba7f7acde48001122",
+    "4e579c39087711ebbd67ac1f6bf848b6",
+    "ddd608dd08c611ebbd91ac1f6bf848b6",
+    "24835b720bb011ebab90acde48001122",
+    "0a11306308c611ebbd90ac1f6bf848b6",
+    "bc29cc49085611ebbd59ac1f6bf848b6",
+    "50db274809b411ebbdb0ac1f6bf848b6",
+    "d463d76f098b11ebbdb0ac1f6bf848b6",
+    "ef8526a60bd911eba7f7acde48001122",
+    "024952c6099a11ebbdb0ac1f6bf848b6",
+    "44fe8eae09c211ebbdb0ac1f6bf848b6",
+    "9622a25e08fb11ebbdacac1f6bf848b6",
+    "86d1025008c611ebbd90ac1f6bf848b6",
+    "3eb2c1080bd911eba7f7acde48001122",
+    "58bf032308c811ebbd91ac1f6bf848b6",
+    "08bb14940bdc11eba7f7acde48001122",
+    "00a68bf208cc11ebbd93ac1f6bf848b6",
+    "8114aef808c811ebbd91ac1f6bf848b6",
+    "f284be3e0bd911eba7f7acde48001122",
+    "15c9f63a0bde11eba7f7acde48001122",
+    "9ffcc4f60baf11ebab90acde48001122",
+    "989fd07108b911ebbd88ac1f6bf848b6",
+    "534cb9fe0baf11ebab90acde48001122",
+    "a3d71b380bd911eba7f7acde48001122",
+    "03fc8da60bb011ebab90acde48001122",
+    "28016c540bdc11eba7f7acde48001122",
+    "1da795920bde11eba7f7acde48001122",
+    "9c1de1cf08b111ebbd85ac1f6bf848b6",
+    "51ce8b560bdd11eba7f7acde48001122",
+    "d057431e0bdd11eba7f7acde48001122",
+    "c1ae09ce0bdd11eba7f7acde48001122",
+    "7ba283e608fa11ebbdacac1f6bf848b6",
+    "bd185f7a08bc11ebbd89ac1f6bf848b6",
+    "643b96320bdb11eba7f7acde48001122",
+    "648325f208f811ebbdaaac1f6bf848b6",
+    "8cdb09cb097d11ebbdb0ac1f6bf848b6",
+    "2714c89a0baf11ebab90acde48001122",
+    "f656c9920bae11ebab90acde48001122",
+    "c48e882608fb11ebbdacac1f6bf848b6",
+    "1687b82808ac11ebbd82ac1f6bf848b6",
+    "669c851e08e811ebbda6ac1f6bf848b6",
+    "275a7f8708a611ebbd7eac1f6bf848b6",
+    "028c6ac3089011ebbd72ac1f6bf848b6",
+    "998af60a088b11ebbd6fac1f6bf848b6",
+    "87f1c0da08e611ebbda5ac1f6bf848b6",
+    "7327e1d9089211ebbd73ac1f6bf848b6",
+    "e1be6152086611ebbd5eac1f6bf848b6",
+    "7888c2760baf11ebab90acde48001122",
+    "fc50265e0bae11ebab90acde48001122",
+    "439a6dec0bde11eba7f7acde48001122",
+    "eb602e7508d011ebbd95ac1f6bf848b6",
+    "8b8aa85c0bdd11eba7f7acde48001122",
+    "f31d38460bdc11eba7f7acde48001122",
+    "eb60abe20bdc11eba7f7acde48001122",
+    "3089ea1808ad11ebbd83ac1f6bf848b6",
+    "1f94954908b011ebbd84ac1f6bf848b6",
+    "b23ba2400baf11ebab90acde48001122"
+  ],
+  "cases": 80,
+  "load_ms": 315.020624,
+  "matched_reader_exact": {
+    "adaptive": {
+      "count": 13,
+      "llmlingua2_minus_reference": {
+        "bootstrap_95_pp": [
+          -5.0,
+          10.0
+        ],
+        "delta_pp": 2.5,
+        "exact_p": 0.75390625,
+        "gained": 6,
+        "lost": 4
+      }
+    },
+    "flat": {
+      "count": 15,
+      "llmlingua2_minus_reference": {
+        "bootstrap_95_pp": [
+          -8.75,
+          7.5
+        ],
+        "delta_pp": 0.0,
+        "exact_p": 1.0,
+        "gained": 6,
+        "lost": 6
+      }
+    },
+    "ppr_passages": {
+      "count": 17,
+      "llmlingua2_minus_reference": {
+        "bootstrap_95_pp": [
+          -11.25,
+          6.25
+        ],
+        "delta_pp": -2.5,
+        "exact_p": 0.7744140625,
+        "gained": 5,
+        "lost": 7
+      }
+    },
+    "ranked": {
+      "count": 16,
+      "llmlingua2_minus_reference": {
+        "bootstrap_95_pp": [
+          -10.0,
+          7.5
+        ],
+        "delta_pp": -1.25,
+        "exact_p": 1.0,
+        "gained": 5,
+        "lost": 6
+      }
+    }
+  },
+  "model": {
+    "bytes": 311089056,
+    "files": {
+      "config.json": {
+        "bytes": 1401,
+        "sha256": "439aa0fecf5a5546a1def68b1fc45e538e2c94528ce805378daf091e2bf6e4de"
+      },
+      "generation_config.json": {
+        "bytes": 147,
+        "sha256": "f5a1c7e2be8092018d8835128987edf0111637dd98e90599cc80310fef75d95a"
+      },
+      "model.safetensors": {
+        "bytes": 307867048,
+        "sha256": "495fa51e204676f1a857a9fc13c4c89f3f5ba9f480b898cebca02add25e6d749"
+      },
+      "special_tokens_map.json": {
+        "bytes": 2201,
+        "sha256": "5c87151ef0f72a99d1f766a4c418bd2a1f90aaa30a8e22fe5eca9641daebb64f"
+      },
+      "spiece.model": {
+        "bytes": 791656,
+        "sha256": "d60acb128cf7b7f2536e8f38a5b18a05535c9e14c7a355904270e15b0945ea86"
+      },
+      "tokenizer.json": {
+        "bytes": 2424064,
+        "sha256": "fe2ebbbbde2985be723e0ce18217853e4020c5e9d35bd07be2c27ab9d3ead57a"
+      },
+      "tokenizer_config.json": {
+        "bytes": 2539,
+        "sha256": "fcde0f79bffda3688119c94330866a8fbf8de20ae65a8c492c9bd47c704655a0"
+      }
+    }
+  },
+  "peak_rss_kib": 748468,
+  "prompt": "Answer the question using the sources below. Give a short answer only.\n\n{context}\nQuestion: {question}\nAnswer:"
+}

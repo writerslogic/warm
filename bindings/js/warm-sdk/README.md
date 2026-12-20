@@ -5,7 +5,7 @@ The portable JavaScript and TypeScript HTTP client for WARM. Connect to a separa
 For a published release, install the portable client in your application:
 
 ```sh
-npm install warm-sdk@0.2.2
+npm install warm-sdk@0.3.0
 ```
 
 Check the [available npm versions](https://www.npmjs.com/package/warm-sdk?activeTab=versions).
@@ -100,11 +100,12 @@ Redirects are rejected, including redirects to the same origin. Cookies are not 
 | Method | Result |
 |---|---|
 | `addDocuments(documents, requestOptions?)` | `{ added }`; an empty list is a local no-op |
-| `deleteDocument(id, requestOptions?)` | `{ deleted }` |
+| `deleteDocument(id, options?)` | `{ deleted }`. Set `synchronous: true` to wait for verified compaction |
 | `readDocumentChunk(id, index = 0, requestOptions?)` | Retained chunk, byte span, document metadata and opaque revision |
 | `stats(requestOptions?)` | Tenant, document/vector counts, capacity and index status |
 | `maintainDocumentIndex(requestOptions?)` | Document and vector index maintenance status |
 | `query(input, requestOptions?)` | `{ matches: [{ id, text, metadata, score }] }` |
+| `queryHistory(request, requestOptions?)` | Retained journal bounds, records, passages or revision intervals |
 
 `DocumentInput` contains `id`, optional `text`, `vector`, and `metadata`. Import ownership also supports `importIdentity` and `importAdoptLegacy`, with the server's matching metadata stamp requirement. A vector must match the server's configured dimension. Omitting it requires text and a server configured to embed that text.
 
@@ -120,6 +121,8 @@ const result = await warm.query({
 `QueryInput` also supports `query`, `today`, `documentIds`, and `ef`. Text queries require the server's optional model stages; this package supplies no models. The SDK maps public `queryVector`, `topK`, and `documentIds` to the core API's `query_vector`, `top_k`, and `document_ids` fields. Default `topK` is 3. The server controls dimension, quotas, configured maximum results, and available query modes.
 
 IDs are encoded as a single path segment. The dot-only document IDs `.` and `..` cannot be addressed safely by Fetch URLs and are rejected by path-based methods; memory methods carry IDs in JSON and preserve them.
+
+Retained journal history requires warm-server 0.8.0. Start with `queryHistory({ kind: 'bounds' })` and pass a returned position to a document, search, vector or revision request. Compaction invalidates earlier generations. [HTTP history contract](https://github.com/writerslogic/warm/blob/main/docs/server/index.md#retained-history).
 
 ## Temporal memory
 
@@ -160,7 +163,7 @@ Local invalid inputs throw `TypeError` or `RangeError`. `WarmError` carries `cod
 Applications that need a local native store can install the separate `warm-memory` package explicitly. It has its own engine version and bundles prebuilt binaries for eight platforms. It is not a dependency or optional dependency of this HTTP client:
 
 ```sh
-npm install warm-memory@0.7.10
+npm install warm-memory@0.8.0
 ```
 
 Check the [available native package versions](https://www.npmjs.com/package/warm-memory?activeTab=versions).

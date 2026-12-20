@@ -18,6 +18,8 @@ official prompt builder emits, plus a fixed 20-token session header). Held-out r
 import argparse
 import hashlib
 import json
+import math
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -30,6 +32,7 @@ DATA_SHA256 = "d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442"
 RANKINGS_SHA256 = "edba139e7086ec44ebaa393bd948cf6f1c84de10c1b64a9e87964d2e576fbe66"
 ENC = tiktoken.get_encoding("o200k_base")
 HEADER_TOKENS = 20
+QUERY_STOP = frozenset("a an and are as at be by did do does for from had has have how i in is it me my of on or that the this to was were what when where which who with you your".split())
 
 
 def sha256(path):
@@ -90,6 +93,41 @@ def budget(tokens):
     return pick
 
 
+def marginal(ranked, cost, query, sessions):
+    def terms(text):
+        return set(re.findall(r"[^\W_]+", text.casefold())) - QUERY_STOP
+
+    query_terms = terms(query)
+    features = {}
+    for candidate in ranked:
+        session, number = parse(candidate)
+        turns = " ".join(turn["content"] for turn in sessions[session][number - 1:number + 1])
+        features[candidate] = terms(turns) & query_terms
+    frequencies = Counter(term for values in features.values() for term in values)
+    weights = {
+        term: math.log1p((len(ranked) - count + 0.5) / (count + 0.5))
+        for term, count in frequencies.items()
+    }
+    total = sum(weights.values()) or 1.0
+    positions = {candidate: rank for rank, candidate in enumerate(ranked)}
+    remaining = sum(cost(candidate) for candidate in ranked[:10])
+    covered = set()
+    chosen = []
+    while len(chosen) < 10:
+        frontier = [candidate for candidate in ranked if candidate not in chosen and cost(candidate) <= remaining]
+        if not frontier:
+            break
+        candidate = frontier[0] if not chosen else max(
+            frontier,
+            key=lambda c: 60 / (61 + positions[c])
+            + 0.35 * sum(weights[term] for term in sorted(features[c] - covered)) / total,
+        )
+        chosen.append(candidate)
+        covered.update(features[candidate])
+        remaining -= cost(candidate)
+    return chosen
+
+
 RULES = {"top10 (frozen)": top(10), "top12": top(12), "top15": top(15), "top20": top(20),
          "session_cap1": session_cap(1), "session_cap2": session_cap(2), "session_cap3": session_cap(3),
          "budget4000": budget(4000), "budget5000": budget(5000), "budget6000": budget(6000),
@@ -100,6 +138,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--marginal-only", action="store_true", help="test query-term coverage under each frozen top-10 token budget")
     args = p.parse_args()
     if sha256(args.data) != DATA_SHA256 or sha256(RANKINGS) != RANKINGS_SHA256:
         raise SystemExit("dataset or rankings differ from the pinned files")
@@ -108,13 +147,18 @@ def main():
     ranked = json.loads(RANKINGS.read_text())
     base = {e["question_id"]: evidence(e) <= delivered(ranked[e["question_id"]][:10]) for e in entries}
     rules = {}
-    for name, rule in RULES.items():
+    comparisons = {"marginal_equal_budget": marginal} if args.marginal_only else RULES
+    for name, rule in comparisons.items():
         full = gained = lost = tokens = 0
         changed = []
         for e in entries:
             q = e["question_id"]
             sessions = dict(zip(e["haystack_session_ids"], e["haystack_sessions"]))
-            ids = rule(ranked[q], lambda c: round_tokens(sessions, c))
+            costs = {c: round_tokens(sessions, c) for c in ranked[q]} if args.marginal_only else None
+            if costs is None:
+                ids = rule(ranked[q], lambda c: round_tokens(sessions, c))
+            else:
+                ids = rule(ranked[q], costs.__getitem__, e["question"], sessions)
             ok = evidence(e) <= delivered(ids)
             full += ok
             gained += ok and not base[q]
@@ -124,6 +168,12 @@ def main():
                 changed.append({"qid": q, "qtype": e["question_type"], "all_evidence": ok})
         rules[name] = {"all_evidence_delivered": full, "gained_vs_frozen": gained, "lost_vs_frozen": lost,
                        "mean_round_tokens": round(tokens / len(entries)), "changed": changed}
+        if args.marginal_only:
+            rules[name]["mean_frozen_tokens"] = round(sum(
+                sum(round_tokens(dict(zip(e["haystack_session_ids"], e["haystack_sessions"])), c)
+                    for c in ranked[e["question_id"]][:10])
+                for e in entries
+            ) / len(entries))
     pool = sum(evidence(e) <= delivered(ranked[e["question_id"]]) for e in entries)
     out = {"schema_version": "1",
            "inputs": {"data_sha256": DATA_SHA256, "rankings_sha256": RANKINGS_SHA256, "split": "dev",

@@ -66,9 +66,11 @@ DID identities, status-list credentials and sidecars.
 |---|---|---|
 | W3C VC Data Model 2.0, Data Integrity EdDSA | `eddsa-jcs-2022` proofs over RFC 8785 canonical JSON | Local checks only |
 | Bitstring Status List 1.0 | Signed GZIP and base64url lists with rollback rejection and bounded decoding | No production status endpoint |
-| DID Core | Ed25519 `did:key`, `did:jwk` and `did:web` documents | No general resolver; the host authenticates DIDs |
+| DID Core | Ed25519 `did:key`, `did:jwk` and issuer-scoped `did:web` assertion methods | The host authenticates `did:web` documents and manages refresh |
+| DIF DID Configuration v1 | Ed25519 JWT domain linkage | The host fetches the resource over authenticated HTTPS |
+| ToIP TRQP 2.0 | Current-time authorization queries and exact, fresh response checks | The host authenticates the registry and applies the decision |
 | CAWG Identity and Training-and-Data-Mining assertions 1.1 | COSE-signed assertions | No conformance result claimed |
-| C2PA | WARM manifests and sidecars use some C2PA-style labels | They are not C2PA Content Credentials |
+| C2PA | ICA binding to assertion digests from a validated C2PA claim | The host's C2PA validator authenticates media and extracts the claim and assertion |
 | SCITT (RFC 9943), COSE receipts (RFC 9942) | Issuer-signed fact statements; opt-in submission | Receipts are returned unverified |
 
 The [provenance profile](reference/provenance-profile-v1.md) is the draft interoperability
@@ -92,6 +94,11 @@ unsafe behavior in a patch release and says so in the changelog.
 | C ABI | `hms1_*` symbol prefix per ABI major | Rust layouts and internal symbols |
 | Go, Java, .NET | binding version over the C ABI | package availability |
 | Swift, Kotlin, WebAssembly | binding version | experimental until a stable contract is declared |
+
+The Rust minimum supported version is declared by `rust-version` and checked in CI. A release
+that raises it records the new floor and the first affected version in the changelog. The native
+Node declarations and HTTP OpenAPI schema are built from their implementation and checked for
+drift. Releases document compatibility breaks, deprecations and migration steps in the changelog.
 
 The file-format promise: a store written by any 1.x opens read-write in every later 1.x without a
 migration, and released 0.x stores (v0.6.1 is in `tests/golden/`) open in the current code. The

@@ -54,6 +54,8 @@ With neither `WARM_API_KEY` nor `--keys-file`, the server only starts if `--no-a
 | `--query-index` | `WARM_QUERY_INDEX` | `auto` | Route of unfiltered vector queries: `auto` (the graph index once maintenance built one, else the exact scan), `exact`, or `graph` (409 until a graph index exists). A request's `index` field overrides it. |
 | `--query-ef` | `WARM_QUERY_EF` | `128` | Beam width of graph-index queries, 1..=4096: the recall knob. A request's `ef` field overrides it. |
 | `--graph-min-rows` | `WARM_GRAPH_MIN_ROWS` | `4096` | Fewest embedded chunks for which index maintenance builds the graph index; smaller stores answer from the exact scan. |
+| `--max-history-state-bytes` | `WARM_MAX_HISTORY_STATE_BYTES` | `67108864` | Estimated decoded state budget for a historical query, in bytes. |
+| `--history-timeout-ms` | `WARM_HISTORY_TIMEOUT_MS` | `5000` | Cooperative historical query deadline in milliseconds. Checks run between journal frames and retrieval phases. |
 | `--ingest-encode` | `WARM_INGEST_ENCODE` | `eager` | When ingest computes chunk hypervectors (the text-vector channel): `eager` (at ingest), `deferred` (on the first vector query or maintenance; needs stored text and a text encoder) or `lexical` (never: embedding-only workloads skip the channel's time and memory). Text and `query_vector` search see every document in every mode. |
 | `--max-tenants` | `WARM_MAX_TENANTS` | `64` | Stores open at once (503 `tenant_limit` above it). |
 | `--max-concurrent-work` | `WARM_MAX_CONCURRENT_WORK` | available cores, at least 4 | Requests reading bodies or running engine work at once, 1..=256. |

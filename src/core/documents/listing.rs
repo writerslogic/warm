@@ -241,6 +241,7 @@ pub(crate) fn list_info(
 
 /// A stored document as the store holds it: first chunk's text, metadata and version.
 #[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentRecord {
     pub id: String,

@@ -1,9 +1,9 @@
 {
   "name": "warm-memory",
-  "version": "0.7.10",
+  "version": "0.8.0",
   "license": "Apache-2.0",
   "author": "WritersLogic, Inc. <david@writerslogic.com>",
-  "description": "WARM (WritersLogic Adaptive Retention & Memory): local document search (BM25 + embedding cosine) and vector-symbolic associative memory, with prebuilt binaries for eight platforms in one package.",
+  "description": "WARM (WritersLogic Adaptive Retention & Memory): local document search (BM25 + embedding cosine) and vector-symbolic associative memory, with prebuilt binaries for eight platforms.",
   "repository": {
     "type": "git",
     "url": "https://github.com/writerslogic/warm"
@@ -77,6 +77,16 @@
     "@types/node": "^26.6.6",
     "typescript": "^7.0.2"
   },
+  "optionalDependencies": {
+    "warm-memory-darwin-arm64": "0.8.0",
+    "warm-memory-darwin-x64": "0.8.0",
+    "warm-memory-linux-arm64-gnu": "0.8.0",
+    "warm-memory-linux-arm64-musl": "0.8.0",
+    "warm-memory-linux-x64-gnu": "0.8.0",
+    "warm-memory-linux-x64-musl": "0.8.0",
+    "warm-memory-win32-arm64-msvc": "0.8.0",
+    "warm-memory-win32-x64-msvc": "0.8.0"
+  },
   "peerDependencies": {
     "@huggingface/transformers": "^3.8.1 || ^4.2.0"
   },
@@ -96,7 +106,6 @@
     "vectra.js",
     "vectra.d.ts",
     "vectra-selector.js",
-    "*.node",
     "README.md",
     "LICENSE",
     "docs/concepts.md",

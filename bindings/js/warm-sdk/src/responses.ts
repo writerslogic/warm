@@ -37,12 +37,27 @@ const factFields = {
 const fact = shape({ ...factFields, effectiveFrom: millis })
 const recalled = shape({ ...factFields, score: numeric, sourceUri: maybe(text), explanation: maybe(explanation) })
 const vectorIndex = shape({ rows: count, graph: bool, current: bool, staleMutations: count, rebuildRecommended: bool })
+const position = shape({ generation: text, offset: count })
+const historyReplies = {
+  bounds: shape({ bounds: shape({ oldest: position, latest: position }) }),
+  document: shape({ position, document: nullable(shape({ id: text, version: text, sourceUri: nullable(text), metadata: anything, chunkCount: count, text: nullable(text) })) }),
+  vector: shape({ position, vector: nullable(shape({ dimensions: count, indices: list(count) })) }),
+  search: shape({ position, results: list(shape({ id: text, documentId: text, version: text, sourceUri: nullable(text), metadata: anything, text: nullable(text), startByte: count, endByte: count, score: numeric, lexicalScore: numeric, semanticScore: nullable(numeric) })) }),
+  revisions: shape({ revisions: list(shape({
+    kind: value => { v.choice(value, 'revision kind', ['document', 'vector']) },
+    id: text, version: nullable(text), written: nullable(position), ended: nullable(position), deleted: bool,
+  })) }),
+}
 
 export const schemas = {
   added: shape({ added: count }),
   deleted: shape({ deleted: bool }),
   chunk: shape({ revision: text, document: shape({ id: text, version: text, metadata: anything, chunkCount: count, sourceUri: maybe(text) }), index: count, id: text, startByte: count, endByte: count, text: maybe(text) }),
   query: shape({ matches: list(shape({ id: text, text, metadata: anything, score: numeric })) }),
+  queryHistory: (value: unknown) => {
+    const kind = v.choice(v.record(value, 'historical response').kind, 'history kind', Object.keys(historyReplies))
+    historyReplies[kind as keyof typeof historyReplies](value)
+  },
   stats: shape({ tenant: text, documents: count, vectors: count, documentIndexTrained: bool, vectorIndex, usedBytes: numeric, capacityBytes: numeric }),
   maintained: shape({ documentIndexTrained: bool, vectorIndex }),
   capabilities: shape({ capabilities: shape({ contractVersion: count, profile: text, operations: strings, temporalQueries: bool, exactMetadataFilters: bool, subjectEntityFilters: bool, documentPagination: bool, committedErrorCode: text }) }),

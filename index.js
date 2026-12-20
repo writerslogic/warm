@@ -7,9 +7,7 @@ if (!process.env.WARM_EMBED_MODEL_DIR) {
   } catch {}
 }
 
-// Loads the native binding. Order: a locally built `writerslogic-warm.node` (development
-// and the packed tarball used by `npm run test:package`), then the prebuilt
-// `writerslogic-warm.<suffix>.node` for this os/cpu/libc, all eight of which ship in this package.
+// The development build may be local. npm selects one optional binding for the host.
 
 const { existsSync, readFileSync } = require('node:fs')
 
@@ -47,7 +45,9 @@ const supportedTargets = [
 
 const suffix = abi ? `${process.platform}-${process.arch}${abi()}` : undefined
 const candidates = ['./writerslogic-warm.node']
-if (suffix) candidates.push(`./writerslogic-warm.${suffix}.node`)
+if (supportedTargets.includes(suffix)) {
+  candidates.push(`./writerslogic-warm.${suffix}.node`, `warm-memory-${suffix}`)
+}
 
 let binding
 let lastError
@@ -63,6 +63,7 @@ for (const candidate of candidates) {
 if (!binding) {
   throw new Error(
     `Unable to load the warm-memory native binding for ${suffix ?? `${process.platform}-${process.arch}`}. ` +
+    `Install warm-memory with optional dependencies enabled. ` +
     `Supported targets: ${supportedTargets.join(', ')}. Last error: ${lastError?.message ?? 'none'}`,
   )
 }

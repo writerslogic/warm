@@ -14,7 +14,9 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::Instant;
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -33,9 +35,13 @@ pub const MAX_REVISIONS: usize = 100_000;
 /// Built views kept for reuse when a budget is set; the least recently used is dropped first.
 const CACHED_VIEWS: usize = 4;
 
+mod query;
+pub use query::{HistoricalVector, HistoryRequest, HistoryResponse, HistoryTarget};
+
 /// A frame boundary in one journal generation: the state after every frame that starts
 /// before `offset`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct JournalPosition {
     pub generation: String,
@@ -87,6 +93,81 @@ pub enum HistoryError {
     TooManyRevisions { limit: usize },
 }
 
+impl HistoryError {
+    /// Stable error code shared by the native and HTTP surfaces.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::GenerationNotRetained { .. }
+            | Self::BeforeRetained { .. }
+            | Self::NoTimeAnchor { .. }
+            | Self::CheckpointBase
+            | Self::Compacted => "history_unavailable",
+            Self::PastEnd { .. }
+            | Self::NotFrameBoundary { .. }
+            | Self::IntervalInverted { .. } => "invalid_request",
+            Self::StateTooLarge { .. } | Self::TooManyRevisions { .. } => "resource_limit",
+        }
+    }
+}
+
+/// Invalid input or interruption of a bounded history request.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum HistoryRequestError {
+    #[error("invalid historical request: {0}")]
+    Invalid(String),
+    #[error("historical query cancelled")]
+    Cancelled,
+    #[error("historical query deadline exceeded")]
+    DeadlineExceeded,
+}
+
+impl HistoryRequestError {
+    /// Stable error code shared by the native and HTTP surfaces.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Invalid(_) => "invalid_request",
+            Self::Cancelled => "cancelled",
+            Self::DeadlineExceeded => "deadline_exceeded",
+        }
+    }
+}
+
+/// A cooperative cancellation handle for historical replay, shared by its clones.
+#[derive(Clone, Debug, Default)]
+pub struct HistoryControl {
+    cancelled: Arc<AtomicBool>,
+    deadline: Option<Instant>,
+}
+
+impl HistoryControl {
+    /// Creates a handle with a monotonic deadline.
+    pub fn with_deadline(deadline: Instant) -> Self {
+        Self {
+            deadline: Some(deadline),
+            ..Self::default()
+        }
+    }
+
+    /// Requests cancellation. A historical call observes it between frames and phases.
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::Relaxed);
+    }
+
+    fn check(&self) -> Result<()> {
+        if self.cancelled.load(Ordering::Relaxed) {
+            return Err(HistoryRequestError::Cancelled.into());
+        }
+        if self
+            .deadline
+            .is_some_and(|deadline| Instant::now() >= deadline)
+        {
+            return Err(HistoryRequestError::DeadlineExceeded.into());
+        }
+        Ok(())
+    }
+}
+
 /// Bounds on building a view.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HistoryOptions {
@@ -104,6 +185,7 @@ impl Default for HistoryOptions {
 
 /// The retained history of the live generation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryBounds {
     pub oldest: JournalPosition,
@@ -121,6 +203,7 @@ pub struct TimeResolution {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum RevisionKind {
     Document,
@@ -129,6 +212,7 @@ pub enum RevisionKind {
 
 /// One write of an id, live at some position of an interval.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryRevision {
     pub kind: RevisionKind,
@@ -170,11 +254,15 @@ impl WarmCore {
 
     /// The oldest and latest positions a view can be opened at.
     pub fn history_bounds(&self) -> Result<HistoryBounds> {
-        let pinned = self.pin_history()?;
-        Ok(HistoryBounds {
+        let pinned = self.pin_history(None)?;
+        Ok(Self::pinned_bounds(&pinned))
+    }
+
+    fn pinned_bounds(pinned: &Pinned<'_>) -> HistoryBounds {
+        HistoryBounds {
             oldest: pinned.position(pinned.floor),
             latest: pinned.position(pinned.end),
-        })
+        }
     }
 
     /// The state at `at`, with the default bounds.
@@ -189,7 +277,17 @@ impl WarmCore {
         at: &JournalPosition,
         options: &HistoryOptions,
     ) -> Result<HistoryView<'_>> {
-        let pinned = self.pin_history()?;
+        let pinned = self.pin_history(None)?;
+        self.history_view_pinned(&pinned, at, options, None)
+    }
+
+    fn history_view_pinned(
+        &self,
+        pinned: &Pinned<'_>,
+        at: &JournalPosition,
+        options: &HistoryOptions,
+        control: Option<&HistoryControl>,
+    ) -> Result<HistoryView<'_>> {
         let target = pinned.check(at)?;
         let cached = self.history_cache.lock().get(&pinned.generation, target);
         if let Some((state, peak)) = cached {
@@ -209,6 +307,7 @@ impl WarmCore {
         let mut state = State::new(options.max_state_bytes);
         let mut offset = 0;
         while offset < target {
+            check_control(control)?;
             let frame = self.history_frame(offset)?;
             for mutation in &frame.mutations {
                 state.apply(mutation)?;
@@ -221,8 +320,10 @@ impl WarmCore {
             }
             .into());
         }
+        check_control(control)?;
         let mut documents = DocumentStore::default();
         documents.insert_batch(state.documents.into_values().collect())?;
+        check_control(control)?;
         let built = Arc::new(ViewState {
             documents,
             vectors: state.vectors,
@@ -255,8 +356,8 @@ impl WarmCore {
 
     /// The position a wall-clock time (memory-API ingest milliseconds) maps to.
     pub fn resolve_history_time(&self, time_ms: Millis) -> Result<TimeResolution> {
-        let pinned = self.pin_history()?;
-        self.resolve_pinned(&pinned, time_ms)
+        let pinned = self.pin_history(None)?;
+        self.resolve_pinned(&pinned, time_ms, None)
     }
 
     /// The state as of a wall-clock time; see [`Self::resolve_history_time`].
@@ -265,8 +366,9 @@ impl WarmCore {
         time_ms: Millis,
         options: &HistoryOptions,
     ) -> Result<HistoryView<'_>> {
-        let position = self.resolve_history_time(time_ms)?.position;
-        self.history_view_with(&position, options)
+        let pinned = self.pin_history(None)?;
+        let position = self.resolve_pinned(&pinned, time_ms, None)?.position;
+        self.history_view_pinned(&pinned, &position, options, None)
     }
 
     /// Every document and raw-vector revision live at some position in `[from, to]`, ordered
@@ -278,11 +380,24 @@ impl WarmCore {
         to: &JournalPosition,
         limit: usize,
     ) -> Result<Vec<HistoryRevision>> {
-        anyhow::ensure!(
-            (1..=MAX_REVISIONS).contains(&limit),
-            "revision limit must be in 1..={MAX_REVISIONS}"
-        );
-        let pinned = self.pin_history()?;
+        self.history_revisions_controlled(from, to, limit, usize::MAX, None)
+    }
+
+    fn history_revisions_controlled(
+        &self,
+        from: &JournalPosition,
+        to: &JournalPosition,
+        limit: usize,
+        max_state_bytes: usize,
+        control: Option<&HistoryControl>,
+    ) -> Result<Vec<HistoryRevision>> {
+        if !(1..=MAX_REVISIONS).contains(&limit) {
+            return Err(HistoryRequestError::Invalid(format!(
+                "revision limit must be in 1..={MAX_REVISIONS}"
+            ))
+            .into());
+        }
+        let pinned = self.pin_history(control)?;
         let start = pinned.check(from)?;
         let end = pinned.check(to)?;
         if start > end {
@@ -292,27 +407,36 @@ impl WarmCore {
             }
             .into());
         }
-        // Live revisions: (kind, id) -> (version, written offset, live at a boundary >= start).
-        let mut live: HashMap<(RevisionKind, String), (Option<String>, usize, bool)> =
-            HashMap::new();
+        let mut live: HashMap<(RevisionKind, String), (Option<String>, usize)> = HashMap::new();
         let mut derived: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut out = Vec::new();
+        let mut bytes = 0;
         let mut offset = 0;
         let mut seen_start = start == 0;
         while offset < end {
+            check_control(control)?;
             let frame = self.history_frame(offset)?;
             let next = frame.next;
             let ended = |key: (RevisionKind, String),
                          deleted: bool,
-                         live: &mut HashMap<_, (Option<String>, usize, bool)>,
-                         out: &mut Vec<HistoryRevision>|
+                         live: &mut HashMap<_, (Option<String>, usize)>,
+                         out: &mut Vec<HistoryRevision>,
+                         bytes: &mut usize|
              -> Result<()> {
-                if let Some((version, written, in_interval)) = live.remove(&key) {
-                    if in_interval {
+                if let Some((version, written)) = live.remove(&key) {
+                    let entry = revision_bytes(&key.1, version.as_deref());
+                    // Writes superseded inside this frame were never visible at a boundary.
+                    if offset >= start && written <= offset {
                         anyhow::ensure!(
                             out.len() < limit,
                             HistoryError::TooManyRevisions { limit }
                         );
+                        grow(
+                            bytes,
+                            max_state_bytes,
+                            entry + 2 * pinned.generation.len(),
+                            entry,
+                        )?;
                         out.push(HistoryRevision {
                             kind: key.0,
                             id: key.1,
@@ -321,6 +445,8 @@ impl WarmCore {
                             ended: Some(pinned.position(next)),
                             deleted,
                         });
+                    } else {
+                        grow(bytes, max_state_bytes, 0, entry)?;
                     }
                 }
                 Ok(())
@@ -329,8 +455,14 @@ impl WarmCore {
                 match mutation {
                     Mutation::Document(document) => {
                         let key = (RevisionKind::Document, document.id.clone());
-                        ended(key.clone(), false, &mut live, &mut out)?;
-                        live.insert(key, (Some(document.version.clone()), next, false));
+                        ended(key.clone(), false, &mut live, &mut out, &mut bytes)?;
+                        grow(
+                            &mut bytes,
+                            max_state_bytes,
+                            revision_bytes(&key.1, Some(&document.version)),
+                            0,
+                        )?;
+                        live.insert(key, (Some(document.version.clone()), next));
                     }
                     Mutation::DeleteDocument { id } => {
                         ended(
@@ -338,28 +470,38 @@ impl WarmCore {
                             true,
                             &mut live,
                             &mut out,
+                            &mut bytes,
                         )?;
                     }
-                    Mutation::Vector { id, .. } => {
-                        for child in derived.remove(id).into_iter().flatten() {
-                            ended((RevisionKind::Vector, child), true, &mut live, &mut out)?;
+                    Mutation::Vector { id, .. } | Mutation::Delete { id } => {
+                        if let Some(children) = derived.remove(id) {
+                            grow(&mut bytes, max_state_bytes, 0, derived_bytes(id, &children))?;
+                            for child in children {
+                                ended(
+                                    (RevisionKind::Vector, child),
+                                    true,
+                                    &mut live,
+                                    &mut out,
+                                    &mut bytes,
+                                )?;
+                            }
                         }
                         let key = (RevisionKind::Vector, id.clone());
-                        ended(key.clone(), false, &mut live, &mut out)?;
-                        live.insert(key, (None, next, false));
-                    }
-                    Mutation::Delete { id } => {
-                        for child in derived.remove(id).into_iter().flatten() {
-                            ended((RevisionKind::Vector, child), true, &mut live, &mut out)?;
+                        let deleted = matches!(mutation, Mutation::Delete { .. });
+                        ended(key.clone(), deleted, &mut live, &mut out, &mut bytes)?;
+                        if !deleted {
+                            grow(&mut bytes, max_state_bytes, revision_bytes(id, None), 0)?;
+                            live.insert(key, (None, next));
                         }
-                        ended(
-                            (RevisionKind::Vector, id.clone()),
-                            true,
-                            &mut live,
-                            &mut out,
-                        )?;
                     }
                     Mutation::Derived { id, children } => {
+                        let old = derived.get(id).map_or(0, |old| derived_bytes(id, old));
+                        grow(
+                            &mut bytes,
+                            max_state_bytes,
+                            derived_bytes(id, children),
+                            old,
+                        )?;
                         derived.insert(id.clone(), children.clone());
                     }
                     _ => {}
@@ -370,10 +512,6 @@ impl WarmCore {
                 seen_start = true;
             }
             if offset >= start {
-                // Every revision still live here is live at a boundary in [start, end].
-                for value in live.values_mut() {
-                    value.2 = true;
-                }
                 anyhow::ensure!(
                     out.len() + live.len() <= limit,
                     HistoryError::TooManyRevisions { limit }
@@ -386,17 +524,16 @@ impl WarmCore {
             }
             .into());
         }
-        for ((kind, id), (version, written, in_interval)) in live {
-            if in_interval {
-                out.push(HistoryRevision {
-                    kind,
-                    id,
-                    version,
-                    written: (written > pinned.floor).then(|| pinned.position(written)),
-                    ended: None,
-                    deleted: false,
-                });
-            }
+        for ((kind, id), (version, written)) in live {
+            grow(&mut bytes, max_state_bytes, pinned.generation.len(), 0)?;
+            out.push(HistoryRevision {
+                kind,
+                id,
+                version,
+                written: (written > pinned.floor).then(|| pinned.position(written)),
+                ended: None,
+                deleted: false,
+            });
         }
         anyhow::ensure!(out.len() <= limit, HistoryError::TooManyRevisions { limit });
         out.sort_by(|a, b| {
@@ -411,8 +548,17 @@ impl WarmCore {
 
     /// Takes the compaction lock (no generation swap until it drops) and reads the live
     /// generation's end under the mutation gate.
-    fn pin_history(&self) -> Result<Pinned<'_>> {
-        let compaction = self.compaction.lock();
+    fn pin_history(&self, control: Option<&HistoryControl>) -> Result<Pinned<'_>> {
+        let compaction = match control {
+            None => self.compaction.lock(),
+            Some(control) => loop {
+                control.check()?;
+                if let Some(guard) = self.compaction.try_lock() {
+                    break guard;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            },
+        };
         let (generation, end) = {
             let _transaction = self.mutation_gate.read();
             self.arena.checkpoint()
@@ -447,12 +593,18 @@ impl WarmCore {
         }
     }
 
-    fn resolve_pinned(&self, pinned: &Pinned<'_>, time_ms: Millis) -> Result<TimeResolution> {
+    fn resolve_pinned(
+        &self,
+        pinned: &Pinned<'_>,
+        time_ms: Millis,
+        control: Option<&HistoryControl>,
+    ) -> Result<TimeResolution> {
         let compacted = pinned.generation.starts_with("gen-");
         let mut anchor: Option<(usize, Option<Millis>)> = (!compacted).then_some((0, None));
         let mut high_water: Option<Millis> = None;
         let mut offset = 0;
         while offset < pinned.end {
+            check_control(control)?;
             let frame = self.history_frame(offset)?;
             let stamp = frame
                 .mutations
@@ -529,6 +681,10 @@ impl WarmCore {
     }
 }
 
+fn check_control(control: Option<&HistoryControl>) -> Result<()> {
+    control.map_or(Ok(()), HistoryControl::check)
+}
+
 impl Pinned<'_> {
     fn position(&self, offset: usize) -> JournalPosition {
         JournalPosition {
@@ -595,7 +751,33 @@ fn document_bytes(document: &StoredDocument) -> usize {
                 + 24 * (&chunk.terms).into_iter().count()
         })
         .sum();
-    256 + document.id.len() + document.version.len() + chunks
+    256 + document.id.len() + document.version.len() + metadata_bytes(&document.metadata) + chunks
+}
+
+fn metadata_bytes(value: &serde_json::Value) -> usize {
+    use serde_json::Value;
+    match value {
+        Value::Null | Value::Bool(_) | Value::Number(_) => 0,
+        Value::String(text) => text.len(),
+        Value::Array(values) => {
+            values.len() * std::mem::size_of::<Value>()
+                + values.iter().map(metadata_bytes).sum::<usize>()
+        }
+        Value::Object(object) => {
+            640 + object
+                .iter()
+                .map(|(key, value)| 96 + key.len() + metadata_bytes(value))
+                .sum::<usize>()
+        }
+    }
+}
+
+fn revision_bytes(id: &str, version: Option<&str>) -> usize {
+    192 + id.len() + version.map_or(0, str::len)
+}
+
+fn derived_bytes(id: &str, children: &[String]) -> usize {
+    128 + id.len() + children.iter().map(|child| 24 + child.len()).sum::<usize>()
 }
 
 fn vector_bytes(id: &str, vector: &EntangledHVec) -> usize {
@@ -669,8 +851,11 @@ impl State {
     }
 
     fn remove_derived(&mut self, id: &str) -> Result<()> {
-        for child in self.derived.remove(id).into_iter().flatten() {
-            self.remove_vector(&child)?;
+        if let Some(children) = self.derived.remove(id) {
+            self.grow(0, derived_bytes(id, &children))?;
+            for child in children {
+                self.remove_vector(&child)?;
+            }
         }
         Ok(())
     }
@@ -717,6 +902,8 @@ impl State {
                 self.remove_vector(id)?;
             }
             Mutation::Derived { id, children } => {
+                let old = self.derived.get(id).map_or(0, |old| derived_bytes(id, old));
+                self.grow(derived_bytes(id, children), old)?;
                 self.derived.insert(id.clone(), children.clone());
             }
             // Meaning memory, relations and the audit queue are not part of a view.
@@ -815,6 +1002,10 @@ impl HistoryView<'_> {
 
     pub fn get_document(&self, id: &str) -> Result<Option<DocumentRecord>> {
         let _live = self.live()?;
+        self.read_document(id)
+    }
+
+    fn read_document(&self, id: &str) -> Result<Option<DocumentRecord>> {
         documents::get_record(&self.state.documents, id)?
             .map(|record| record.read().1)
             .transpose()
@@ -841,6 +1032,10 @@ impl HistoryView<'_> {
         options: &SearchOptions,
     ) -> Result<Vec<DocumentResult>> {
         let _live = self.live()?;
+        self.search(text, options)
+    }
+
+    fn search(&self, text: &str, options: &SearchOptions) -> Result<Vec<DocumentResult>> {
         let prepared = documents::prepare_search_with(
             text,
             &self.core.with_store_bm25(options),
@@ -850,7 +1045,8 @@ impl HistoryView<'_> {
                 .as_ref()
                 .map(|s| s.dimensions),
             self.core.analyzer,
-        )?;
+        )
+        .map_err(|error| HistoryRequestError::Invalid(error.to_string()))?;
         let captured = documents::capture_search(&self.state.documents, vec![prepared]);
         documents::execute_search(&captured, 0)
     }

@@ -21,6 +21,8 @@ mod config;
 mod documents;
 #[path = "../../src/bin/warm-server/error.rs"]
 mod error;
+#[path = "../../src/bin/warm-server/history.rs"]
+mod history;
 #[path = "../../src/bin/warm-server/limits.rs"]
 mod limits;
 #[path = "../../src/bin/warm-server/log.rs"]

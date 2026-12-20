@@ -6,6 +6,8 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
+#[cfg(unix)]
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -236,7 +238,11 @@ fn copy_tree(
 /// file systems with sparse files; the digest still covers the full logical content.
 fn copy_file(from: &Path, to: &Path) -> Result<(u64, String), WarmError> {
     let mut input = File::open(from)?;
-    let mut output = OpenOptions::new().write(true).create_new(true).open(to)?;
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    options.mode(0o600);
+    let mut output = options.open(to)?;
     let mut hasher = Sha256::new();
     let mut buffer = vec![0u8; 256 * 1024];
     let mut total = 0u64;

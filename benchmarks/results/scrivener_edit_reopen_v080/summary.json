@@ -1,0 +1,546 @@
+{
+  "revision": "4b4a28fa1c82676a3716d8bf159197f35a39c925",
+  "sourceTreeSha256": "908e62d642392e857778e8b94a0ae4498d6cf10394a06bd223167671fbac5854",
+  "scriptSha256": "dad7cd23128b3b96b357a0d80aa5faf67ee8fc94cfdb1c64c2709da6ea5a456c",
+  "resourceHelperSha256": "282348b4bc8d96f612a29f48f67dc5a54267ff8badda32d49a062c88b49c8cf6",
+  "workload": {
+    "passages": 10000,
+    "documents": 1000,
+    "passageUtf16Units": 900,
+    "sourceUtf16Units": 9018000,
+    "engineMode": "native",
+    "fixturePath": "tests/fixtures/passage-relevance.json",
+    "fixtureSha256": "783198d9bfd8bcee92604b2f0764e0d8b4ce2c0fa9d169c5a958c37a1b3016b3",
+    "corpusSha256": "41b4c2fea8c1754b5d1816008356f607a0d921dd3da051eb0f6620dbd7373205",
+    "sourceRawSha256": "d71df719bbc6221207ed13a9afe3aa59acb43698fbd1a21b7374cec7ecdcd6cb",
+    "queries": [
+      "amberpin",
+      "cobaltzz"
+    ],
+    "model": "scrivener-story-concepts",
+    "modelRevision": "1",
+    "dimensions": 30
+  },
+  "budgets": {
+    "elapsedMs": 5000,
+    "eventLoopLagMs": 100,
+    "rssGrowthBytes": 134217728,
+    "processTreeRssPeakBytes": 2147483648
+  },
+  "pairOrder": [
+    [
+      "0.7.8",
+      "0.8.0"
+    ],
+    [
+      "0.8.0",
+      "0.7.8"
+    ],
+    [
+      "0.7.8",
+      "0.8.0"
+    ]
+  ],
+  "environment": {
+    "node": "v24.21.0",
+    "v8": "13.6.233.17-node.53",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "6.18.33.2-microsoft-standard-WSL2",
+    "cpu": "Intel(R) Core(TM) Ultra 9 185H",
+    "logicalCpus": 22,
+    "totalMemoryBytes": 29425295360
+  },
+  "runs": {
+    "0.7.8": [
+      {
+        "status": "completed-with-failures",
+        "loadAverageBefore": [
+          1.81,
+          6.35,
+          11.76
+        ],
+        "failures": [
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "eventLoopLagMs",
+            "value": 1711.9291900000003,
+            "budget": 100
+          },
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "rssGrowthBytes",
+            "value": 508706816,
+            "budget": 134217728
+          },
+          {
+            "sample": 0,
+            "phase": "reopen",
+            "metric": "eventLoopLagMs",
+            "value": 587.7466750000003,
+            "budget": 100
+          }
+        ],
+        "phases": {
+          "cold": {
+            "elapsedMs": 4920.799387999999,
+            "eventLoopLagMs": 1711.9291900000003,
+            "rssGrowthBytes": 508706816,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025181,
+              "allocatedBytes": 51220480,
+              "files": 1014
+            }
+          },
+          "warm": {
+            "elapsedMs": 245.4544130000004,
+            "eventLoopLagMs": 51.10905400000047,
+            "rssGrowthBytes": 7389184,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025181,
+              "allocatedBytes": 51220480,
+              "files": 1014
+            }
+          },
+          "same-size-edit": {
+            "elapsedMs": 1268.8045199999997,
+            "eventLoopLagMs": 28.808993000000555,
+            "rssGrowthBytes": 31526912,
+            "rawReads": 1002,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49034201,
+              "allocatedBytes": 51232768,
+              "files": 1014
+            }
+          },
+          "reopen": {
+            "elapsedMs": 2161.7118370000007,
+            "eventLoopLagMs": 587.7466750000003,
+            "rssGrowthBytes": 58667008,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 37515073,
+              "allocatedBytes": 39710720,
+              "files": 1014
+            }
+          }
+        }
+      },
+      {
+        "status": "completed-with-failures",
+        "loadAverageBefore": [
+          2.37,
+          6,
+          11.44
+        ],
+        "failures": [
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "eventLoopLagMs",
+            "value": 1544.497335,
+            "budget": 100
+          },
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "rssGrowthBytes",
+            "value": 509706240,
+            "budget": 134217728
+          },
+          {
+            "sample": 0,
+            "phase": "reopen",
+            "metric": "eventLoopLagMs",
+            "value": 573.6690360000011,
+            "budget": 100
+          }
+        ],
+        "phases": {
+          "cold": {
+            "elapsedMs": 4622.087686,
+            "eventLoopLagMs": 1544.497335,
+            "rssGrowthBytes": 509706240,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025181,
+              "allocatedBytes": 51220480,
+              "files": 1014
+            }
+          },
+          "warm": {
+            "elapsedMs": 246.94387600000027,
+            "eventLoopLagMs": 52.227115000000595,
+            "rssGrowthBytes": 8110080,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025181,
+              "allocatedBytes": 51220480,
+              "files": 1014
+            }
+          },
+          "same-size-edit": {
+            "elapsedMs": 1105.2998209999996,
+            "eventLoopLagMs": 25.429164000000128,
+            "rssGrowthBytes": 31408128,
+            "rawReads": 1002,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49034202,
+              "allocatedBytes": 51232768,
+              "files": 1014
+            }
+          },
+          "reopen": {
+            "elapsedMs": 2129.3034910000006,
+            "eventLoopLagMs": 573.6690360000011,
+            "rssGrowthBytes": 58863616,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 37515074,
+              "allocatedBytes": 39710720,
+              "files": 1014
+            }
+          }
+        }
+      },
+      {
+        "status": "completed-with-failures",
+        "loadAverageBefore": [
+          2.38,
+          5.88,
+          11.35
+        ],
+        "failures": [
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "eventLoopLagMs",
+            "value": 1630.5017980000002,
+            "budget": 100
+          },
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "rssGrowthBytes",
+            "value": 509652992,
+            "budget": 134217728
+          },
+          {
+            "sample": 0,
+            "phase": "reopen",
+            "metric": "eventLoopLagMs",
+            "value": 556.2389160000002,
+            "budget": 100
+          }
+        ],
+        "phases": {
+          "cold": {
+            "elapsedMs": 4692.0877120000005,
+            "eventLoopLagMs": 1630.5017980000002,
+            "rssGrowthBytes": 509652992,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025182,
+              "allocatedBytes": 51216384,
+              "files": 1014
+            }
+          },
+          "warm": {
+            "elapsedMs": 247.38219200000003,
+            "eventLoopLagMs": 52.923547000000326,
+            "rssGrowthBytes": 7749632,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025182,
+              "allocatedBytes": 51216384,
+              "files": 1014
+            }
+          },
+          "same-size-edit": {
+            "elapsedMs": 1114.6247209999992,
+            "eventLoopLagMs": 29.934878000000026,
+            "rssGrowthBytes": 31952896,
+            "rawReads": 1002,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49034202,
+              "allocatedBytes": 51228672,
+              "files": 1014
+            }
+          },
+          "reopen": {
+            "elapsedMs": 2083.720763000001,
+            "eventLoopLagMs": 556.2389160000002,
+            "rssGrowthBytes": 58003456,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 37515074,
+              "allocatedBytes": 39706624,
+              "files": 1014
+            }
+          }
+        }
+      }
+    ],
+    "0.8.0": [
+      {
+        "status": "completed-with-failures",
+        "loadAverageBefore": [
+          1.93,
+          6.16,
+          11.61
+        ],
+        "failures": [
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "eventLoopLagMs",
+            "value": 1593.661384,
+            "budget": 100
+          },
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "rssGrowthBytes",
+            "value": 514048000,
+            "budget": 134217728
+          },
+          {
+            "sample": 0,
+            "phase": "reopen",
+            "metric": "eventLoopLagMs",
+            "value": 593.9624279999989,
+            "budget": 100
+          }
+        ],
+        "phases": {
+          "cold": {
+            "elapsedMs": 4686.810491,
+            "eventLoopLagMs": 1593.661384,
+            "rssGrowthBytes": 514048000,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025182,
+              "allocatedBytes": 51220480,
+              "files": 1014
+            }
+          },
+          "warm": {
+            "elapsedMs": 253.36484699999983,
+            "eventLoopLagMs": 61.16869200000019,
+            "rssGrowthBytes": 20967424,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025182,
+              "allocatedBytes": 51220480,
+              "files": 1014
+            }
+          },
+          "same-size-edit": {
+            "elapsedMs": 1112.418286,
+            "eventLoopLagMs": 34.84340799999973,
+            "rssGrowthBytes": 24018944,
+            "rawReads": 1002,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49034201,
+              "allocatedBytes": 51232768,
+              "files": 1014
+            }
+          },
+          "reopen": {
+            "elapsedMs": 2122.388179999999,
+            "eventLoopLagMs": 593.9624279999989,
+            "rssGrowthBytes": 8110080,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 37515073,
+              "allocatedBytes": 39710720,
+              "files": 1014
+            }
+          }
+        }
+      },
+      {
+        "status": "completed-with-failures",
+        "loadAverageBefore": [
+          2.53,
+          6.15,
+          11.55
+        ],
+        "failures": [
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "eventLoopLagMs",
+            "value": 1549.8129600000002,
+            "budget": 100
+          },
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "rssGrowthBytes",
+            "value": 509091840,
+            "budget": 134217728
+          },
+          {
+            "sample": 0,
+            "phase": "reopen",
+            "metric": "eventLoopLagMs",
+            "value": 562.6584320000002,
+            "budget": 100
+          }
+        ],
+        "phases": {
+          "cold": {
+            "elapsedMs": 4627.266389,
+            "eventLoopLagMs": 1549.8129600000002,
+            "rssGrowthBytes": 509091840,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025182,
+              "allocatedBytes": 51216384,
+              "files": 1014
+            }
+          },
+          "warm": {
+            "elapsedMs": 249.44431499999973,
+            "eventLoopLagMs": 48.84224499999982,
+            "rssGrowthBytes": 7929856,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025182,
+              "allocatedBytes": 51216384,
+              "files": 1014
+            }
+          },
+          "same-size-edit": {
+            "elapsedMs": 1107.4039789999997,
+            "eventLoopLagMs": 25.70864800000072,
+            "rssGrowthBytes": 31838208,
+            "rawReads": 1002,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49034202,
+              "allocatedBytes": 51228672,
+              "files": 1014
+            }
+          },
+          "reopen": {
+            "elapsedMs": 2093.334650999999,
+            "eventLoopLagMs": 562.6584320000002,
+            "rssGrowthBytes": 58855424,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 37515074,
+              "allocatedBytes": 39706624,
+              "files": 1014
+            }
+          }
+        }
+      },
+      {
+        "status": "completed-with-failures",
+        "loadAverageBefore": [
+          2.16,
+          5.72,
+          11.24
+        ],
+        "failures": [
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "eventLoopLagMs",
+            "value": 1691.9823649999998,
+            "budget": 100
+          },
+          {
+            "sample": 0,
+            "phase": "cold",
+            "metric": "rssGrowthBytes",
+            "value": 510201856,
+            "budget": 134217728
+          },
+          {
+            "sample": 0,
+            "phase": "reopen",
+            "metric": "eventLoopLagMs",
+            "value": 577.4235480000007,
+            "budget": 100
+          }
+        ],
+        "phases": {
+          "cold": {
+            "elapsedMs": 4798.398333,
+            "eventLoopLagMs": 1691.9823649999998,
+            "rssGrowthBytes": 510201856,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025182,
+              "allocatedBytes": 51216384,
+              "files": 1014
+            }
+          },
+          "warm": {
+            "elapsedMs": 248.6751830000003,
+            "eventLoopLagMs": 60.516617000000224,
+            "rssGrowthBytes": 10272768,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49025182,
+              "allocatedBytes": 51216384,
+              "files": 1014
+            }
+          },
+          "same-size-edit": {
+            "elapsedMs": 1125.1871419999998,
+            "eventLoopLagMs": 37.91940900000009,
+            "rssGrowthBytes": 29388800,
+            "rawReads": 1002,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 49034202,
+              "allocatedBytes": 51228672,
+              "files": 1014
+            }
+          },
+          "reopen": {
+            "elapsedMs": 2140.163229999999,
+            "eventLoopLagMs": 577.4235480000007,
+            "rssGrowthBytes": 54751232,
+            "rawReads": 1001,
+            "citationsVerified": 1,
+            "disk": {
+              "logicalBytes": 37515074,
+              "allocatedBytes": 39706624,
+              "files": 1014
+            }
+          }
+        }
+      }
+    ]
+  }
+}

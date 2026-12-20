@@ -1,0 +1,20 @@
+{
+  "hotpot": {
+    "answer_delta": false,
+    "matched_operations": true,
+    "paired_ci": false,
+    "relative_failure_reduction": false,
+    "relative_latency": false,
+    "relative_rss": true,
+    "relative_storage": true
+  },
+  "wiki": {
+    "answer_delta": false,
+    "matched_operations": true,
+    "paired_ci": false,
+    "relative_failure_reduction": true,
+    "relative_latency": false,
+    "relative_rss": true,
+    "relative_storage": true
+  }
+}

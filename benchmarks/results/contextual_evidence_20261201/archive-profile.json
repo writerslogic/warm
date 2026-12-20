@@ -1,0 +1,18 @@
+{
+  "delete_ms": {
+    "p50": 12.092816,
+    "p95": 16.113345
+  },
+  "documents_ingested": 512,
+  "ingest_ms": 30.094803,
+  "peak_rss_kib": 377816,
+  "persistent_bytes": 339968,
+  "reopen_and_build_ms": {
+    "p50": 121.082988,
+    "p95": 143.1179391
+  },
+  "update_ms": {
+    "p50": 12.6576275,
+    "p95": 18.08908335
+  }
+}

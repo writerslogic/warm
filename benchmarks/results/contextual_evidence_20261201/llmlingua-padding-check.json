@@ -1,0 +1,12 @@
+{
+  "byte_equivalent_cases": 33,
+  "development_cases": 3,
+  "development_cropped_ms": {
+    "p50": 1554.760382,
+    "p95": 3653.1712445
+  },
+  "development_uncropped_ms": {
+    "p50": 7729.753131,
+    "p95": 7824.5857413
+  }
+}

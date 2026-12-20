@@ -179,6 +179,36 @@ test('a requested security capability is active or construction fails', () => {
   } finally { rmSync(directory, { recursive: true, force: true }) }
 })
 
+test('encryptionEnabled false creates and reopens a plaintext store', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'warm-plaintext-'))
+  try {
+    run(`
+      const assert = require('node:assert/strict');
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const { WarmMemorySystem } = require('./index.js');
+      (async () => {
+        process.env.WARM_ENCRYPTION = 'on';
+        const directory = process.argv[1];
+        const options = { encryptionEnabled: false };
+        const writer = new WarmMemorySystem(1024, directory, options);
+        assert.equal(writer.securityStatus().encryptionActive, false);
+        assert.equal(JSON.parse(fs.readFileSync(path.join(directory, 'store.json'), 'utf8')).encrypted, false);
+        assert.equal(fs.readdirSync(directory).some(name => name.startsWith('master.key')), false);
+        await writer.memorizeDocument({ id: 'plain', text: 'Plaintext source document.' });
+        const reader = WarmMemorySystem.openReadOnly(1024, directory, options);
+        assert.equal((await reader.searchDocuments('plaintext'))[0].documentId, 'plain');
+        reader.close();
+        writer.close();
+        const reopened = new WarmMemorySystem(1024, directory);
+        assert.equal(reopened.securityStatus().encryptionActive, false);
+        reopened.close();
+        assert.throws(() => new WarmMemorySystem(1024, directory, { encryptionEnabled: true }), /incompatible store schema/);
+      })().catch(e => { console.error(e); process.exitCode = 1; });
+    `, directory)
+  } finally { rmSync(directory, { recursive: true, force: true }) }
+})
+
 test('masterKeyPath keeps the master key outside the store and refuses a missing or wrong key', () => {
   const directory = mkdtempSync(join(tmpdir(), 'warm-keypath-'))
   // Each phase runs in its own process: a store admits one engine at a time.

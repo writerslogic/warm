@@ -43,6 +43,7 @@ pub struct WarmConfigJs {
     pub signing_enabled: Option<bool>,
     pub signing_key_path: Option<String>,
     pub master_key_path: Option<String>,
+    /// Set false for a plaintext store or true to require encryption. Omit to use the store's recorded mode or the creation default.
     pub encryption_enabled: Option<bool>,
     pub encryption_passphrase: Option<String>,
     pub encryption_passphrase_env: Option<String>,
@@ -186,6 +187,7 @@ impl WarmConfigJs {
         }
         if let Some(v) = self.encryption_enabled {
             cfg.security.encryption_enabled = v;
+            cfg.security.plaintext = !v;
         }
         if let Some(v) = self.encryption_passphrase {
             cfg.security.encryption_passphrase = Some(v);

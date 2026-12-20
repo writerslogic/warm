@@ -1,0 +1,37 @@
+{
+  "earlier_tracked_changes_preserved": 54,
+  "linux": {
+    "cargo_clippy": "passed with --locked --all-targets --features python,security,local-embed -- -D warnings",
+    "cargo_test_default": {
+      "failed": 0,
+      "ignored": 25,
+      "passed": 1258
+    },
+    "installed_wheel_contract": [
+      "5 passed in 0.81s"
+    ],
+    "installed_wheel_python39_contract": "4 passed in 0.65s",
+    "installed_wheel_sha256": "dd82d3e1f1968e3891ea1f9401a70a3a1897a074edd712dbb0ed45c31150a49d",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python39_evidence_contract": [
+      "4 passed in 0.78s"
+    ],
+    "python_suite": [
+      "228 passed, 4 skipped in 24.42s"
+    ]
+  },
+  "reader_batch_equivalence": {
+    "cases": 560,
+    "exact_bits_identical": true,
+    "mean_f1_identical": true
+  },
+  "source_sha256": "1e62a138b38a788d42f26be148d6104c5a58ea64192fc3e3326fb514c674fc3b",
+  "windows": {
+    "architecture": "x64",
+    "evidence_contract": [
+      "4 passed in 1.83s"
+    ],
+    "native_binding_sha256": "55b58835983b38235cf2729dfeb60177662ba5000385e724a277c93299626af9",
+    "python": "3.11.16"
+  }
+}

@@ -4,6 +4,10 @@
 export type JsonValue = null | boolean | number | string | JsonObject | readonly JsonValue[]
 export interface JsonObject { readonly [key: string]: JsonValue }
 export interface RequestOptions { signal?: AbortSignal }
+export interface DeleteDocumentOptions extends RequestOptions {
+  purge?: boolean
+  synchronous?: boolean
+}
 export interface WarmClientOptions {
   url?: string
   apiKey?: string
@@ -34,6 +38,56 @@ export interface Added { added: number }
 export interface Deleted { deleted: boolean }
 export interface DocumentMatch { id: string; text: string; metadata: JsonValue; score: number }
 export interface QueryResponse { matches: DocumentMatch[] }
+
+export interface JournalPosition { generation: string; offset: number }
+export type HistoryTarget = { position: JournalPosition } | { timeMs: number }
+export interface HistoricalSearchOptions {
+  k?: number
+  candidateLimit?: number
+  filter?: JsonObject
+  sourceUri?: string
+  documentIds?: readonly string[]
+  embedding?: readonly number[]
+  lexicalWeight?: number
+  semanticWeight?: number
+  minSemanticScore?: number
+  fusion?: 'blend' | 'rrf'
+  bm25K1?: number
+  bm25B?: number
+}
+export type HistoryRequest =
+  | { kind: 'bounds' }
+  | { kind: 'document' | 'vector'; at: HistoryTarget; id: string }
+  | { kind: 'search'; at: HistoryTarget; query: string; options?: HistoricalSearchOptions }
+  | { kind: 'revisions'; from: JournalPosition; to: JournalPosition; limit?: number }
+export interface HistoricalRevision {
+  kind: 'document' | 'vector'
+  id: string
+  version: string | null
+  written: JournalPosition | null
+  ended: JournalPosition | null
+  deleted: boolean
+}
+export interface HistoricalPassage {
+  id: string
+  documentId: string
+  version: string
+  sourceUri: string | null
+  metadata: JsonValue
+  text: string | null
+  startByte: number
+  endByte: number
+  score: number
+  lexicalScore: number
+  semanticScore: number | null
+}
+export type HistoryResponse =
+  | { kind: 'bounds'; bounds: { oldest: JournalPosition; latest: JournalPosition } }
+  | { kind: 'document'; position: JournalPosition; document: (DocumentInfo & { text: string | null }) | null }
+  | { kind: 'vector'; position: JournalPosition; vector: { dimensions: number; indices: number[] } | null }
+  | { kind: 'search'; position: JournalPosition; results: HistoricalPassage[] }
+  | { kind: 'revisions'; revisions: HistoricalRevision[] }
+
 export interface DocumentInfo {
   id: string
   version: string

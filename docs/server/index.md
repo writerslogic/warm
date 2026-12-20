@@ -62,6 +62,7 @@ The contract is [`server/openapi.json`](openapi.json). Every operation lists the
 | `POST /api/v1/query` | read | 200 `{"matches":[{"id","text","metadata","score"}]}` best first |
 | `POST /api/v1/query/vector` | read | 200 `{"matches":[{"id","score"}]}` best first; body is the query as raw little-endian `f32` |
 | `POST /api/v1/search` | read | 200 `{"hits":[{"id","score"}]}` best first (BM25; model stages when configured) |
+| `POST /api/v1/history` | read | Retained document and raw vector state by journal position, ingest time or interval |
 | `POST /api/v1/index/maintain` | write | 200 `{"documentIndexTrained": bool}` |
 | `POST /api/v1/memory/{remember,recall,explain,forget,get,history,applyForgetting,consolidate}` | write / read | the memory API, `docs/reference/api.md` |
 | `GET /api/v1/compaction`, `POST /api/v1/compaction` | read / admin | status, run now |
@@ -109,6 +110,14 @@ A document is `{"id": str, "vector": [float], "text"?: str, "metadata"?: object}
 The graph index is persisted with the tenant store ([Storage](#storage)): every document ingested with a vector is appended to the tenant's vector log before the engine commits it; maintenance builds the graph over those rows and writes it next to the store; a restart opens the written graph instead of rebuilding it. Maintenance after a restart is a no-op until something changed; scheduled compaction rebuilds after 64 mutations. A graph file that does not read back is ignored and its rows still answer, exactly, until the next maintenance; after a stop that was not clean the index checks each of its documents against the engine before serving. The graph covers documents ingested through the documents API; while a tenant also holds embeddings written through the memory API, its unfiltered queries go to the engine's own snapshot instead.
 
 Maintenance also builds the tenant's optional document index over stored embeddings and reports whether one is trained; a store too small to train returns `false`. Ingest does not trigger training. If the store changes during training, maintenance returns a fixed internal error and can be retried.
+
+### Retained history
+
+Send `{"kind":"bounds"}` to `POST /api/v1/history` to get the oldest and latest retained positions for the selected tenant. Use a returned position in `{"kind":"search","at":{"position":{...}},"query":"text"}` to retrieve passages with their recorded version, metadata and UTF-8 byte spans. Search accepts the native document search options, including a caller-supplied dense embedding and exact metadata filters. The `document` operation takes `at` and `id` and returns the first retained chunk and document metadata. The `vector` operation takes the same fields and returns the raw hypervector's active indices. Missing records return null. The `revisions` operation takes `from` and `to` positions and lists the revisions visible across that closed interval. It defaults to 100 revisions and returns a resource-limit error if more would be needed.
+
+Use `{"timeMs": ...}` as the `at` value to resolve by memory ingest time. This selects the last retained stamped journal boundary at or before the requested time. Ordinary document and vector writes have no time anchor of their own, so use positions for exact snapshots of those writes.
+
+Journal positions are local to their store. Compaction invalidates earlier generations, and a generation served from a document checkpoint can report that history is unavailable. A default delete queues compaction and immediately removes the document from current queries. A retained historical position can keep returning the document while that purge is pending. Use `DELETE ...?synchronous=true` to wait for verified compaction. The SDKs expose this as `synchronous: true` in JS and `synchronous=True` in Python. Subsequent history requests cannot retrieve the purged material. Responses carry `Cache-Control: no-store`. The server bounds decoded state and checks the deadline between replay frames and retrieval phases. See [configuration](configuration.md).
 
 ### Bulk ingest
 

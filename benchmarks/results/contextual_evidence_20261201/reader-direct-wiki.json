@@ -1,0 +1,361 @@
+{
+  "arms": {
+    "adaptive": {
+      "answer_exact_bits_little_endian": "6b0805887dbd42e68c60",
+      "by_category": {
+        "bridge_comparison": {
+          "exact": 12,
+          "n": 22
+        },
+        "comparison": {
+          "exact": 22,
+          "n": 58
+        }
+      },
+      "complete_delivery": 59,
+      "exact": 34,
+      "mean_evidence_tokens": 248.7375,
+      "mean_f1": 0.46183035714285714,
+      "mean_input_tokens": 303.1625,
+      "mean_output_tokens": 5.9875,
+      "paired_vs_ranked": {
+        "bootstrap_95_pp": [
+          -12.5,
+          3.75
+        ],
+        "delta_pp": -3.75,
+        "exact_p": 0.548828125,
+        "gained": 4,
+        "lost": 7
+      },
+      "reader_failures_given_complete": 34,
+      "reader_latency_ms": {
+        "p50": 308.4471855,
+        "p95": 545.88881705
+      }
+    },
+    "direct": {
+      "answer_exact_bits_little_endian": "490905187dad47e69c62",
+      "by_category": {
+        "bridge_comparison": {
+          "exact": 12,
+          "n": 22
+        },
+        "comparison": {
+          "exact": 24,
+          "n": 58
+        }
+      },
+      "complete_delivery": 55,
+      "exact": 36,
+      "mean_evidence_tokens": 175.525,
+      "mean_f1": 0.4660714285714286,
+      "mean_input_tokens": 228.3,
+      "mean_output_tokens": 5.7375,
+      "paired_vs_ranked": {
+        "bootstrap_95_pp": [
+          -8.75,
+          6.25
+        ],
+        "delta_pp": -1.25,
+        "exact_p": 1.0,
+        "gained": 4,
+        "lost": 5
+      },
+      "reader_failures_given_complete": 32,
+      "reader_latency_ms": {
+        "p50": 250.4782805,
+        "p95": 489.27806274999995
+      }
+    },
+    "flat": {
+      "answer_exact_bits_little_endian": "6b0c05907d2d42e68c60",
+      "by_category": {
+        "bridge_comparison": {
+          "exact": 9,
+          "n": 22
+        },
+        "comparison": {
+          "exact": 24,
+          "n": 58
+        }
+      },
+      "complete_delivery": 54,
+      "exact": 33,
+      "mean_evidence_tokens": 249.65,
+      "mean_f1": 0.4290178571428571,
+      "mean_input_tokens": 305.5375,
+      "mean_output_tokens": 5.9,
+      "paired_vs_ranked": {
+        "bootstrap_95_pp": [
+          -13.750000000000002,
+          3.75
+        ],
+        "delta_pp": -5.0,
+        "exact_p": 0.3876953125,
+        "gained": 4,
+        "lost": 8
+      },
+      "reader_failures_given_complete": 31,
+      "reader_latency_ms": {
+        "p50": 315.0782885,
+        "p95": 532.2346885
+      }
+    },
+    "oracle": {
+      "answer_exact_bits_little_endian": "4909251075bd46a6cc62",
+      "by_category": {
+        "bridge_comparison": {
+          "exact": 9,
+          "n": 22
+        },
+        "comparison": {
+          "exact": 25,
+          "n": 58
+        }
+      },
+      "complete_delivery": 80,
+      "exact": 34,
+      "mean_evidence_tokens": 101.625,
+      "mean_f1": 0.4587053571428571,
+      "mean_input_tokens": 143.3125,
+      "mean_output_tokens": 5.975,
+      "paired_vs_ranked": {
+        "bootstrap_95_pp": [
+          -11.25,
+          3.75
+        ],
+        "delta_pp": -3.75,
+        "exact_p": 0.5078125,
+        "gained": 3,
+        "lost": 6
+      },
+      "reader_failures_given_complete": 46,
+      "reader_latency_ms": {
+        "p50": 201.41429549999998,
+        "p95": 356.21386924999985
+      }
+    },
+    "pair_paragraphs": {
+      "answer_exact_bits_little_endian": "0b0905187dad67a6dd62",
+      "by_category": {
+        "bridge_comparison": {
+          "exact": 11,
+          "n": 22
+        },
+        "comparison": {
+          "exact": 27,
+          "n": 58
+        }
+      },
+      "complete_delivery": 34,
+      "exact": 38,
+      "mean_evidence_tokens": 134.2125,
+      "mean_f1": 0.49107142857142855,
+      "mean_input_tokens": 185.2875,
+      "mean_output_tokens": 5.7125,
+      "paired_vs_ranked": {
+        "bootstrap_95_pp": [
+          -7.5,
+          8.75
+        ],
+        "delta_pp": 1.25,
+        "exact_p": 1.0,
+        "gained": 6,
+        "lost": 5
+      },
+      "reader_failures_given_complete": 19,
+      "reader_latency_ms": {
+        "p50": 232.1789635,
+        "p95": 462.2204086
+      }
+    },
+    "ppr_passages": {
+      "answer_exact_bits_little_endian": "490925907dad6ee6dd60",
+      "by_category": {
+        "bridge_comparison": {
+          "exact": 10,
+          "n": 22
+        },
+        "comparison": {
+          "exact": 29,
+          "n": 58
+        }
+      },
+      "complete_delivery": 34,
+      "exact": 39,
+      "mean_evidence_tokens": 237.25,
+      "mean_f1": 0.5202678571428571,
+      "mean_input_tokens": 290.4375,
+      "mean_output_tokens": 5.85,
+      "paired_vs_ranked": {
+        "bootstrap_95_pp": [
+          0.0,
+          6.25
+        ],
+        "delta_pp": 2.5,
+        "exact_p": 0.5,
+        "gained": 2,
+        "lost": 0
+      },
+      "reader_failures_given_complete": 18,
+      "reader_latency_ms": {
+        "p50": 292.2691655,
+        "p95": 550.6018722499998
+      }
+    },
+    "ranked": {
+      "answer_exact_bits_little_endian": "490925807dad4ee6dd60",
+      "by_category": {
+        "bridge_comparison": {
+          "exact": 10,
+          "n": 22
+        },
+        "comparison": {
+          "exact": 27,
+          "n": 58
+        }
+      },
+      "complete_delivery": 33,
+      "exact": 37,
+      "mean_evidence_tokens": 238.95,
+      "mean_f1": 0.4952678571428571,
+      "mean_input_tokens": 293.475,
+      "mean_output_tokens": 5.925,
+      "paired_vs_ranked": {
+        "bootstrap_95_pp": [
+          0.0,
+          0.0
+        ],
+        "delta_pp": 0.0,
+        "exact_p": 1.0,
+        "gained": 0,
+        "lost": 0
+      },
+      "reader_failures_given_complete": 18,
+      "reader_latency_ms": {
+        "p50": 279.957662,
+        "p95": 519.8610815499998
+      }
+    }
+  },
+  "case_ids": [
+    "d6d40f00088711ebbd6eac1f6bf848b6",
+    "1a8cdf3008d111ebbd95ac1f6bf848b6",
+    "7ebeb03c08e511ebbda4ac1f6bf848b6",
+    "a458e6be088a11ebbd6fac1f6bf848b6",
+    "ba0a418c089611ebbd76ac1f6bf848b6",
+    "c7e4808a087611ebbd67ac1f6bf848b6",
+    "b025e878095011ebbdaeac1f6bf848b6",
+    "6ee0b385096d11ebbdafac1f6bf848b6",
+    "cf57f2ef087011ebbd63ac1f6bf848b6",
+    "79703b0808a611ebbd7fac1f6bf848b6",
+    "12d10eb408be11ebbd8aac1f6bf848b6",
+    "5232c94509b811ebbdb0ac1f6bf848b6",
+    "351090cc088111ebbd6dac1f6bf848b6",
+    "91f265d908c011ebbd8aac1f6bf848b6",
+    "5e60624f08a011ebbd78ac1f6bf848b6",
+    "a87f4858086511ebbd5eac1f6bf848b6",
+    "e596b8f2084b11ebbd56ac1f6bf848b6",
+    "d3867189095111ebbdaeac1f6bf848b6",
+    "c1541135089111ebbd73ac1f6bf848b6",
+    "a228b5dc084911ebbd55ac1f6bf848b6",
+    "c4bdfbea08c911ebbd92ac1f6bf848b6",
+    "fd3ca6e9089b11ebbd78ac1f6bf848b6",
+    "9e68b794091311ebbdadac1f6bf848b6",
+    "bbc74a21093511ebbdaeac1f6bf848b6",
+    "782ef49108a711ebbd7fac1f6bf848b6",
+    "0a71ec9f08e511ebbda4ac1f6bf848b6",
+    "6875b330086711ebbd5eac1f6bf848b6",
+    "63a24046084c11ebbd56ac1f6bf848b6",
+    "434dea7708d211ebbd95ac1f6bf848b6",
+    "93749ee4088e11ebbd70ac1f6bf848b6",
+    "51c970e6097111ebbdb0ac1f6bf848b6",
+    "43a0d7cd087d11ebbd6aac1f6bf848b6",
+    "2eb7969109b111ebbdb0ac1f6bf848b6",
+    "b9dfbe48084c11ebbd56ac1f6bf848b6",
+    "ae5aefac088d11ebbd70ac1f6bf848b6",
+    "ca49776809bd11ebbdb0ac1f6bf848b6",
+    "33d4446c087511ebbd67ac1f6bf848b6",
+    "7a465cb4095111ebbdaeac1f6bf848b6",
+    "e95ab10c087711ebbd67ac1f6bf848b6",
+    "6db45b3208bf11ebbd8aac1f6bf848b6",
+    "9216849c08c811ebbd92ac1f6bf848b6",
+    "262f10c9095111ebbdaeac1f6bf848b6",
+    "1b2d775a096811ebbdafac1f6bf848b6",
+    "c6d8aee7091311ebbdadac1f6bf848b6",
+    "2e612b41089c11ebbd78ac1f6bf848b6",
+    "819dbb7a08d811ebbd9cac1f6bf848b6",
+    "71ef00ca08cf11ebbd95ac1f6bf848b6",
+    "48f3b17a08d911ebbd9cac1f6bf848b6",
+    "ca8a1872084911ebbd55ac1f6bf848b6",
+    "4d9ddebe085711ebbd5aac1f6bf848b6",
+    "3a917220089d11ebbd78ac1f6bf848b6",
+    "f872fe92096c11ebbdafac1f6bf848b6",
+    "282b45b308c911ebbd92ac1f6bf848b6",
+    "135157a8090011ebbdadac1f6bf848b6",
+    "d2c688cf084c11ebbd56ac1f6bf848b6",
+    "b0b01e73089111ebbd73ac1f6bf848b6",
+    "b434e311093211ebbdaeac1f6bf848b6",
+    "f6960ae0086011ebbd5dac1f6bf848b6",
+    "d2dc2fda092311ebbdaeac1f6bf848b6",
+    "e8d6343e087b11ebbd69ac1f6bf848b6",
+    "1e365d7808f111ebbda8ac1f6bf848b6",
+    "5b522cbd089711ebbd77ac1f6bf848b6",
+    "cae96036085111ebbd58ac1f6bf848b6",
+    "862d05d5088c11ebbd6fac1f6bf848b6",
+    "5c77f7ed08ac11ebbd82ac1f6bf848b6",
+    "909f2a1408a111ebbd79ac1f6bf848b6",
+    "844de0b0098811ebbdb0ac1f6bf848b6",
+    "a039577208b711ebbd88ac1f6bf848b6",
+    "a35ad99a08c011ebbd8aac1f6bf848b6",
+    "e715b66708be11ebbd8aac1f6bf848b6",
+    "efda356c093411ebbdaeac1f6bf848b6",
+    "909aa544086411ebbd5eac1f6bf848b6",
+    "ab13f1ec09af11ebbdb0ac1f6bf848b6",
+    "da5c6ca008c111ebbd8bac1f6bf848b6",
+    "08cfd9c4090111ebbdadac1f6bf848b6",
+    "49cd1616084c11ebbd56ac1f6bf848b6",
+    "e6d50fe008a411ebbd7dac1f6bf848b6",
+    "9d66149d08fb11ebbdacac1f6bf848b6",
+    "5b721994092e11ebbdaeac1f6bf848b6",
+    "c86dad20087511ebbd67ac1f6bf848b6"
+  ],
+  "cases": 80,
+  "load_ms": 153.073218,
+  "model": {
+    "bytes": 311089056,
+    "files": {
+      "config.json": {
+        "bytes": 1401,
+        "sha256": "439aa0fecf5a5546a1def68b1fc45e538e2c94528ce805378daf091e2bf6e4de"
+      },
+      "generation_config.json": {
+        "bytes": 147,
+        "sha256": "f5a1c7e2be8092018d8835128987edf0111637dd98e90599cc80310fef75d95a"
+      },
+      "model.safetensors": {
+        "bytes": 307867048,
+        "sha256": "495fa51e204676f1a857a9fc13c4c89f3f5ba9f480b898cebca02add25e6d749"
+      },
+      "special_tokens_map.json": {
+        "bytes": 2201,
+        "sha256": "5c87151ef0f72a99d1f766a4c418bd2a1f90aaa30a8e22fe5eca9641daebb64f"
+      },
+      "spiece.model": {
+        "bytes": 791656,
+        "sha256": "d60acb128cf7b7f2536e8f38a5b18a05535c9e14c7a355904270e15b0945ea86"
+      },
+      "tokenizer.json": {
+        "bytes": 2424064,
+        "sha256": "fe2ebbbbde2985be723e0ce18217853e4020c5e9d35bd07be2c27ab9d3ead57a"
+      },
+      "tokenizer_config.json": {
+        "bytes": 2539,
+        "sha256": "fcde0f79bffda3688119c94330866a8fbf8de20ae65a8c492c9bd47c704655a0"
+      }
+    }
+  },
+  "peak_rss_kib": 754880,
+  "prompt": "Answer the question using the sources below. Give a short answer only.\n\n{context}\nQuestion: {question}\nAnswer:"
+}

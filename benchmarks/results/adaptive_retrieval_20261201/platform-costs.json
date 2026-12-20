@@ -1,0 +1,816 @@
+{
+  "hotpot": {
+    "index_build": {
+      "adjacency_build_ms": 1850.206486,
+      "ambiguous_aliases": 115,
+      "edges": 8477,
+      "title_build_ms": 66.806314,
+      "unique_aliases": 9759
+    },
+    "linux": {
+      "adjacency_pair_lead": {
+        "complete": 187,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 28.050658,
+        "isolated_from_other_experiment_jobs": true,
+        "mean_bytes": 5469.765625,
+        "mean_embed_ms": 9.70259036875,
+        "mean_embeddings": 0.89375,
+        "mean_reads": 10.9375,
+        "mean_searches": 2.565625,
+        "mean_tokens": 242.73125,
+        "model_load_ms": 80.111535,
+        "open_ms": 283.034051,
+        "peak_rss_kib": 285196,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 280448,
+        "rss_before_kib": 151432,
+        "rss_open_kib": 274744,
+        "storage": {
+          "adjacency_index_bytes": 138119,
+          "allocated_bytes": 27009024,
+          "logical_bytes": 38713221,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 61434420
+        },
+        "warm_query_ms": {
+          "p50": 12.80192,
+          "p95": 18.8698351
+        }
+      },
+      "gaps_lead": {
+        "complete": 192,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 41.922354,
+        "mean_bytes": 5469.3875,
+        "mean_embed_ms": 18.529821171875,
+        "mean_embeddings": 0.89375,
+        "mean_reads": 10.9375,
+        "mean_searches": 2.659375,
+        "mean_tokens": 242.1375,
+        "model_load_ms": 147.496769,
+        "open_ms": 565.266902,
+        "peak_rss_kib": 283328,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 279092,
+        "rss_before_kib": 151212,
+        "rss_open_kib": 272852,
+        "storage": {
+          "allocated_bytes": 27009024,
+          "logical_bytes": 38713221,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 61296301
+        },
+        "warm_query_ms": {
+          "p50": 24.727069,
+          "p95": 38.16196499999999
+        }
+      },
+      "lexical_adjacency_lead": {
+        "complete": 182,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 15.827168,
+        "mean_bytes": 5464.271875,
+        "mean_embed_ms": 0.0,
+        "mean_embeddings": 0.0,
+        "mean_reads": 10.9375,
+        "mean_searches": 2.540625,
+        "mean_tokens": 242.046875,
+        "model_load_ms": 125.453814,
+        "open_ms": 521.955087,
+        "peak_rss_kib": 284432,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 275504,
+        "rss_before_kib": 151392,
+        "rss_open_kib": 274080,
+        "storage": {
+          "adjacency_index_bytes": 138119,
+          "allocated_bytes": 27009024,
+          "logical_bytes": 38713221,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 61434420
+        },
+        "warm_query_ms": {
+          "p50": 2.670476,
+          "p95": 4.4333031
+        }
+      },
+      "lexical_without_dense_values": {
+        "build_wall_s": 1.149084374999802,
+        "complete": 182,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 2.666896,
+        "mean_bytes": 5464.271875,
+        "mean_embed_ms": 0.0,
+        "mean_embeddings": 0.0,
+        "mean_reads": 10.9375,
+        "mean_searches": 2.540625,
+        "mean_tokens": 242.046875,
+        "model_load_ms": null,
+        "open_ms": 201.974125,
+        "peak_rss_kib": 214728,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 214728,
+        "rss_before_kib": 151336,
+        "rss_open_kib": 212676,
+        "storage": {
+          "adjacency_index_bytes": 138119,
+          "allocated_bytes": 13676544,
+          "logical_bytes": 21936004,
+          "query_model_bytes": 0,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 14036163
+        },
+        "warm_query_ms": {
+          "p50": 1.510025,
+          "p95": 2.0725159
+        }
+      },
+      "planned_gap_lead": {
+        "complete": 208,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 20.86511,
+        "isolated_from_other_experiment_jobs": true,
+        "mean_bytes": 4350.99375,
+        "mean_embed_ms": 7.250556093750001,
+        "mean_embeddings": 0.678125,
+        "mean_reads": 8.90625,
+        "mean_searches": 2.2375,
+        "mean_tokens": 232.55625,
+        "model_load_ms": 76.868202,
+        "open_ms": 272.369106,
+        "peak_rss_kib": 282492,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 279452,
+        "rss_before_kib": 151180,
+        "rss_open_kib": 272592,
+        "storage": {
+          "allocated_bytes": 27009024,
+          "logical_bytes": 38713221,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 61296301
+        },
+        "warm_query_ms": {
+          "p50": 12.112912,
+          "p95": 19.29004019999999
+        }
+      },
+      "planned_gap_open_lead": {
+        "complete": 205,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 36.875809,
+        "mean_bytes": 5431.084375,
+        "mean_embed_ms": 17.777424753125,
+        "mean_embeddings": 0.89375,
+        "mean_reads": 10.9375,
+        "mean_searches": 2.66875,
+        "mean_tokens": 242.128125,
+        "model_load_ms": 110.189609,
+        "open_ms": 501.160944,
+        "peak_rss_kib": 282920,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 278424,
+        "rss_before_kib": 151300,
+        "rss_open_kib": 272680,
+        "storage": {
+          "allocated_bytes": 27009024,
+          "logical_bytes": 38713221,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 61296301
+        },
+        "warm_query_ms": {
+          "p50": 23.37799,
+          "p95": 36.082551499999994
+        }
+      },
+      "ranked": {
+        "complete": 141,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 43.366769,
+        "mean_bytes": 5889.1875,
+        "mean_embed_ms": 20.21015651875,
+        "mean_embeddings": 0.89375,
+        "mean_reads": 10.9375,
+        "mean_searches": 0.89375,
+        "mean_tokens": 243.353125,
+        "model_load_ms": 123.26757,
+        "open_ms": 517.048341,
+        "peak_rss_kib": 283300,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 279172,
+        "rss_before_kib": 151340,
+        "rss_open_kib": 273464,
+        "storage": {
+          "allocated_bytes": 27009024,
+          "logical_bytes": 38713221,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 61296301
+        },
+        "warm_query_ms": {
+          "p50": 25.702993,
+          "p95": 37.8253662
+        }
+      },
+      "ranked_tight": {
+        "complete": 141,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 34.061875,
+        "mean_bytes": 3218.1625,
+        "mean_embed_ms": 23.0545578625,
+        "mean_embeddings": 0.89375,
+        "mean_reads": 6.425,
+        "mean_searches": 0.89375,
+        "mean_tokens": 243.353125,
+        "model_load_ms": 105.822186,
+        "open_ms": 507.42182,
+        "peak_rss_kib": 282720,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 279020,
+        "rss_before_kib": 150292,
+        "rss_open_kib": 273164,
+        "storage": {
+          "allocated_bytes": 27009024,
+          "logical_bytes": 38713221,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 61296301
+        },
+        "warm_query_ms": {
+          "p50": 26.466245,
+          "p95": 43.75739199999993
+        }
+      }
+    },
+    "linux_cold_reopens": {
+      "adjacency_pair_lead": {
+        "case_id": "5a8f9dca55429918e830d295",
+        "median_ms": 374.92047899999994,
+        "ms": [
+          407.645802,
+          373.986939,
+          374.92047899999994,
+          372.680122,
+          391.06526299999996
+        ]
+      },
+      "planned_gap_lead": {
+        "case_id": "5a8f9dca55429918e830d295",
+        "median_ms": 378.20272700000004,
+        "ms": [
+          402.741964,
+          378.20272700000004,
+          402.079938,
+          370.411091,
+          360.0671889999999
+        ]
+      }
+    },
+    "windows": {
+      "adjacency_pair_lead": {
+        "complete": 187,
+        "extension_sha256": "409a6ab8a48a6a3e8f5325ab2494a01ece7845871cdc7a16c7555b95081fcdd5",
+        "first_query_ms": 84.2213,
+        "isolated_from_other_experiment_jobs": true,
+        "mean_bytes": 5469.765625,
+        "mean_embed_ms": 49.227174375000004,
+        "mean_embeddings": 0.89375,
+        "mean_reads": 10.9375,
+        "mean_searches": 2.565625,
+        "mean_tokens": 242.73125,
+        "model_load_ms": 129.2153,
+        "open_ms": 800.9526,
+        "peak_rss_kib": 238900,
+        "platform": "Windows-10-10.0.26340-SP0",
+        "python": "3.11.16",
+        "rss_after_kib": 236316,
+        "rss_before_kib": 108320,
+        "rss_open_kib": 232764,
+        "storage": {
+          "adjacency_index_bytes": 138119,
+          "allocated_bytes": 38470598,
+          "logical_bytes": 38470598,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 72895994
+        },
+        "warm_query_ms": {
+          "p50": 59.94,
+          "p95": 94.90548999999994
+        }
+      },
+      "lexical_adjacency_lead": {
+        "complete": 182,
+        "extension_sha256": "409a6ab8a48a6a3e8f5325ab2494a01ece7845871cdc7a16c7555b95081fcdd5",
+        "first_query_ms": 6.3376,
+        "mean_bytes": 5464.271875,
+        "mean_embed_ms": 0.0,
+        "mean_embeddings": 0.0,
+        "mean_reads": 10.9375,
+        "mean_searches": 2.540625,
+        "mean_tokens": 242.046875,
+        "model_load_ms": 179.8744,
+        "open_ms": 554.7879,
+        "peak_rss_kib": 238216,
+        "platform": "Windows-10-10.0.26340-SP0",
+        "python": "3.11.16",
+        "rss_after_kib": 234400,
+        "rss_before_kib": 108192,
+        "rss_open_kib": 232740,
+        "storage": {
+          "adjacency_index_bytes": 138119,
+          "allocated_bytes": 38470598,
+          "logical_bytes": 38470598,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 72895994
+        },
+        "warm_query_ms": {
+          "p50": 4.1465,
+          "p95": 5.84251
+        }
+      },
+      "planned_gap_lead": {
+        "complete": 208,
+        "extension_sha256": "409a6ab8a48a6a3e8f5325ab2494a01ece7845871cdc7a16c7555b95081fcdd5",
+        "first_query_ms": 112.9761,
+        "isolated_from_other_experiment_jobs": true,
+        "mean_bytes": 4350.99375,
+        "mean_embed_ms": 36.7157125,
+        "mean_embeddings": 0.678125,
+        "mean_reads": 8.90625,
+        "mean_searches": 2.2375,
+        "mean_tokens": 232.55625,
+        "model_load_ms": 267.3402,
+        "open_ms": 841.3198,
+        "peak_rss_kib": 237548,
+        "platform": "Windows-10-10.0.26340-SP0",
+        "python": "3.11.16",
+        "rss_after_kib": 234292,
+        "rss_before_kib": 108292,
+        "rss_open_kib": 231224,
+        "storage": {
+          "allocated_bytes": 38470598,
+          "logical_bytes": 38470598,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 72757875
+        },
+        "warm_query_ms": {
+          "p50": 54.6143,
+          "p95": 89.92165999999996
+        }
+      },
+      "ranked": {
+        "complete": 141,
+        "extension_sha256": "409a6ab8a48a6a3e8f5325ab2494a01ece7845871cdc7a16c7555b95081fcdd5",
+        "first_query_ms": 50.6482,
+        "mean_bytes": 5889.1875,
+        "mean_embed_ms": 30.20716875,
+        "mean_embeddings": 0.89375,
+        "mean_reads": 10.9375,
+        "mean_searches": 0.89375,
+        "mean_tokens": 243.353125,
+        "model_load_ms": 162.93,
+        "open_ms": 635.2843,
+        "peak_rss_kib": 237536,
+        "platform": "Windows-10-10.0.26340-SP0",
+        "python": "3.11.16",
+        "rss_after_kib": 233848,
+        "rss_before_kib": 108472,
+        "rss_open_kib": 231432,
+        "storage": {
+          "allocated_bytes": 38470598,
+          "logical_bytes": 38470598,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 221500,
+          "total_allocated_store_plus_index_and_model_bytes": 72757875
+        },
+        "warm_query_ms": {
+          "p50": 36.4986,
+          "p95": 57.27098999999999
+        }
+      }
+    }
+  },
+  "wiki": {
+    "index_build": {
+      "adjacency_build_ms": 688.154427,
+      "ambiguous_aliases": 71,
+      "edges": 1871,
+      "title_build_ms": 19.006589,
+      "unique_aliases": 4505
+    },
+    "linux": {
+      "adjacency_pair_lead": {
+        "complete": 112,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 1.089978,
+        "isolated_from_other_experiment_jobs": true,
+        "mean_bytes": 4792.221875,
+        "mean_embed_ms": 5.2344096375,
+        "mean_embeddings": 0.584375,
+        "mean_reads": 7.84375,
+        "mean_searches": 1.65,
+        "mean_tokens": 218.109375,
+        "model_load_ms": 78.970844,
+        "open_ms": 124.056205,
+        "peak_rss_kib": 245872,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 240240,
+        "rss_before_kib": 151432,
+        "rss_open_kib": 235212,
+        "storage": {
+          "adjacency_index_bytes": 61656,
+          "allocated_bytes": 11706368,
+          "logical_bytes": 18745226,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 45943455
+        },
+        "warm_query_ms": {
+          "p50": 9.79464,
+          "p95": 13.992143899999999
+        }
+      },
+      "gaps_lead": {
+        "complete": 109,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 1.439305,
+        "mean_bytes": 4804.321875,
+        "mean_embed_ms": 9.016214446875,
+        "mean_embeddings": 0.584375,
+        "mean_reads": 7.84375,
+        "mean_searches": 1.709375,
+        "mean_tokens": 218.096875,
+        "model_load_ms": 107.341204,
+        "open_ms": 207.08689,
+        "peak_rss_kib": 244436,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 238960,
+        "rss_before_kib": 150432,
+        "rss_open_kib": 233888,
+        "storage": {
+          "allocated_bytes": 11706368,
+          "logical_bytes": 18745226,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 45881799
+        },
+        "warm_query_ms": {
+          "p50": 16.138205,
+          "p95": 26.3371563
+        }
+      },
+      "lexical_adjacency_lead": {
+        "complete": 112,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 1.195798,
+        "mean_bytes": 4971.565625,
+        "mean_embed_ms": 0.0,
+        "mean_embeddings": 0.0,
+        "mean_reads": 7.84375,
+        "mean_searches": 1.671875,
+        "mean_tokens": 217.753125,
+        "model_load_ms": 103.872803,
+        "open_ms": 209.087995,
+        "peak_rss_kib": 245764,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 235916,
+        "rss_before_kib": 151464,
+        "rss_open_kib": 235036,
+        "storage": {
+          "adjacency_index_bytes": 61656,
+          "allocated_bytes": 11706368,
+          "logical_bytes": 18745226,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 45943455
+        },
+        "warm_query_ms": {
+          "p50": 1.819076,
+          "p95": 4.269564799999998
+        }
+      },
+      "lexical_without_dense_values": {
+        "build_wall_s": 0.5028774769998563,
+        "complete": 112,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 0.939584,
+        "mean_bytes": 4971.565625,
+        "mean_embed_ms": 0.0,
+        "mean_embeddings": 0.0,
+        "mean_reads": 7.84375,
+        "mean_searches": 1.671875,
+        "mean_tokens": 217.753125,
+        "model_load_ms": null,
+        "open_ms": 86.311348,
+        "peak_rss_kib": 185360,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 185360,
+        "rss_before_kib": 150336,
+        "rss_open_kib": 183196,
+        "storage": {
+          "adjacency_index_bytes": 61656,
+          "allocated_bytes": 5390336,
+          "logical_bytes": 6162314,
+          "query_model_bytes": 0,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 5561646
+        },
+        "warm_query_ms": {
+          "p50": 1.20771,
+          "p95": 2.4797806
+        }
+      },
+      "planned_gap_lead": {
+        "complete": 137,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 1.039027,
+        "isolated_from_other_experiment_jobs": true,
+        "mean_bytes": 3910.703125,
+        "mean_embed_ms": 3.618591278125,
+        "mean_embeddings": 0.4,
+        "mean_reads": 6.05625,
+        "mean_searches": 1.35625,
+        "mean_tokens": 212.896875,
+        "model_load_ms": 74.9412,
+        "open_ms": 126.307837,
+        "peak_rss_kib": 245724,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 240648,
+        "rss_before_kib": 151488,
+        "rss_open_kib": 235632,
+        "storage": {
+          "allocated_bytes": 11706368,
+          "logical_bytes": 18745226,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 45881799
+        },
+        "warm_query_ms": {
+          "p50": 1.251362,
+          "p95": 14.446481499999997
+        }
+      },
+      "planned_gap_open_lead": {
+        "complete": 121,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 1.328445,
+        "mean_bytes": 4785.046875,
+        "mean_embed_ms": 8.741958562499999,
+        "mean_embeddings": 0.584375,
+        "mean_reads": 7.84375,
+        "mean_searches": 1.725,
+        "mean_tokens": 218.3125,
+        "model_load_ms": 102.752614,
+        "open_ms": 196.503467,
+        "peak_rss_kib": 245392,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 239964,
+        "rss_before_kib": 151400,
+        "rss_open_kib": 234960,
+        "storage": {
+          "allocated_bytes": 11706368,
+          "logical_bytes": 18745226,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 45881799
+        },
+        "warm_query_ms": {
+          "p50": 15.830483,
+          "p95": 24.5911422
+        }
+      },
+      "ranked": {
+        "complete": 80,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 1.218214,
+        "mean_bytes": 4411.7125,
+        "mean_embed_ms": 9.204600821875001,
+        "mean_embeddings": 0.584375,
+        "mean_reads": 7.84375,
+        "mean_searches": 0.584375,
+        "mean_tokens": 218.46875,
+        "model_load_ms": 103.803779,
+        "open_ms": 179.914106,
+        "peak_rss_kib": 244412,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 239032,
+        "rss_before_kib": 150376,
+        "rss_open_kib": 233980,
+        "storage": {
+          "allocated_bytes": 11706368,
+          "logical_bytes": 18745226,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 45881799
+        },
+        "warm_query_ms": {
+          "p50": 15.291304,
+          "p95": 25.163859199999994
+        }
+      },
+      "ranked_tight": {
+        "complete": 80,
+        "extension_sha256": "65a2e5a17ca09f734210a87f38346b79b0e95221958926a82c1fc460599cb9f7",
+        "first_query_ms": 1.832965,
+        "mean_bytes": 2894.903125,
+        "mean_embed_ms": 9.228567381249999,
+        "mean_embeddings": 0.584375,
+        "mean_reads": 5.009375,
+        "mean_searches": 0.584375,
+        "mean_tokens": 218.46875,
+        "model_load_ms": 107.421219,
+        "open_ms": 195.613529,
+        "peak_rss_kib": 245840,
+        "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+        "python": "3.11.16",
+        "rss_after_kib": 240252,
+        "rss_before_kib": 151368,
+        "rss_open_kib": 235176,
+        "storage": {
+          "allocated_bytes": 11706368,
+          "logical_bytes": 18745226,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 45881799
+        },
+        "warm_query_ms": {
+          "p50": 15.497056,
+          "p95": 24.703084599999997
+        }
+      }
+    },
+    "linux_cold_reopens": {
+      "adjacency_pair_lead": {
+        "case_id": "0e967bac08a711ebbd7fac1f6bf848b6",
+        "median_ms": 188.92003599999998,
+        "ms": [
+          188.49679799999998,
+          188.92003599999998,
+          181.569311,
+          190.494345,
+          194.814192
+        ]
+      },
+      "planned_gap_lead": {
+        "case_id": "0e967bac08a711ebbd7fac1f6bf848b6",
+        "median_ms": 191.48900299999997,
+        "ms": [
+          203.084217,
+          187.905734,
+          190.16386,
+          204.919531,
+          191.48900299999997
+        ]
+      }
+    },
+    "windows": {
+      "adjacency_pair_lead": {
+        "complete": 112,
+        "extension_sha256": "409a6ab8a48a6a3e8f5325ab2494a01ece7845871cdc7a16c7555b95081fcdd5",
+        "first_query_ms": 3.2828,
+        "isolated_from_other_experiment_jobs": true,
+        "mean_bytes": 4792.221875,
+        "mean_embed_ms": 26.308760625,
+        "mean_embeddings": 0.584375,
+        "mean_reads": 7.84375,
+        "mean_searches": 1.65,
+        "mean_tokens": 218.109375,
+        "model_load_ms": 241.8541,
+        "open_ms": 388.5192,
+        "peak_rss_kib": 199484,
+        "platform": "Windows-10-10.0.26340-SP0",
+        "python": "3.11.16",
+        "rss_after_kib": 195852,
+        "rss_before_kib": 109264,
+        "rss_open_kib": 192104,
+        "storage": {
+          "adjacency_index_bytes": 61656,
+          "allocated_bytes": 18630116,
+          "logical_bytes": 18630116,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 52867203
+        },
+        "warm_query_ms": {
+          "p50": 43.5199,
+          "p95": 68.75359999999998
+        }
+      },
+      "lexical_adjacency_lead": {
+        "complete": 112,
+        "extension_sha256": "409a6ab8a48a6a3e8f5325ab2494a01ece7845871cdc7a16c7555b95081fcdd5",
+        "first_query_ms": 1.9018,
+        "mean_bytes": 4971.565625,
+        "mean_embed_ms": 0.0,
+        "mean_embeddings": 0.0,
+        "mean_reads": 7.84375,
+        "mean_searches": 1.671875,
+        "mean_tokens": 217.753125,
+        "model_load_ms": 158.7476,
+        "open_ms": 231.169,
+        "peak_rss_kib": 199716,
+        "platform": "Windows-10-10.0.26340-SP0",
+        "python": "3.11.16",
+        "rss_after_kib": 193660,
+        "rss_before_kib": 109084,
+        "rss_open_kib": 192184,
+        "storage": {
+          "adjacency_index_bytes": 61656,
+          "allocated_bytes": 18630116,
+          "logical_bytes": 18630116,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 52867203
+        },
+        "warm_query_ms": {
+          "p50": 2.9733,
+          "p95": 6.46362
+        }
+      },
+      "planned_gap_lead": {
+        "complete": 137,
+        "extension_sha256": "409a6ab8a48a6a3e8f5325ab2494a01ece7845871cdc7a16c7555b95081fcdd5",
+        "first_query_ms": 3.1718,
+        "isolated_from_other_experiment_jobs": true,
+        "mean_bytes": 3910.703125,
+        "mean_embed_ms": 19.167054375,
+        "mean_embeddings": 0.4,
+        "mean_reads": 6.05625,
+        "mean_searches": 1.35625,
+        "mean_tokens": 212.896875,
+        "model_load_ms": 197.1132,
+        "open_ms": 391.8787,
+        "peak_rss_kib": 199240,
+        "platform": "Windows-10-10.0.26340-SP0",
+        "python": "3.11.16",
+        "rss_after_kib": 195728,
+        "rss_before_kib": 109444,
+        "rss_open_kib": 192048,
+        "storage": {
+          "allocated_bytes": 18630116,
+          "logical_bytes": 18630116,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 52805547
+        },
+        "warm_query_ms": {
+          "p50": 4.6763,
+          "p95": 69.84637999999995
+        }
+      },
+      "ranked": {
+        "complete": 80,
+        "extension_sha256": "409a6ab8a48a6a3e8f5325ab2494a01ece7845871cdc7a16c7555b95081fcdd5",
+        "first_query_ms": 1.8651,
+        "mean_bytes": 4411.7125,
+        "mean_embed_ms": 14.0745671875,
+        "mean_embeddings": 0.584375,
+        "mean_reads": 7.84375,
+        "mean_searches": 0.584375,
+        "mean_tokens": 218.46875,
+        "model_load_ms": 154.3907,
+        "open_ms": 250.0784,
+        "peak_rss_kib": 199432,
+        "platform": "Windows-10-10.0.26340-SP0",
+        "python": "3.11.16",
+        "rss_after_kib": 194988,
+        "rss_before_kib": 109140,
+        "rss_open_kib": 190896,
+        "storage": {
+          "allocated_bytes": 18630116,
+          "logical_bytes": 18630116,
+          "query_model_bytes": 34065777,
+          "title_index_bytes": 109654,
+          "total_allocated_store_plus_index_and_model_bytes": 52805547
+        },
+        "warm_query_ms": {
+          "p50": 24.5319,
+          "p95": 36.14422
+        }
+      }
+    }
+  }
+}

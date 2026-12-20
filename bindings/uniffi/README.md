@@ -16,3 +16,7 @@ bindings/uniffi/scripts/generate-bindings.sh swift  /tmp/warm-swift   # or: kotl
 
 `generate-bindings.sh` builds a debug host library unless `LIBRARY=<path>` names one, and reads
 the UniFFI metadata from it; the metadata is the same for every target built from this source.
+
+Pass an encryption key when creating an encrypted store. A new store with no key uses plaintext.
+An existing master-key store can still reopen with the original key file. Snapshots and restores
+use owner-only file permissions on Unix.

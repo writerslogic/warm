@@ -21,11 +21,12 @@ on:
     paths:
       - .github/workflows/npm-packages.yml
       - npm/README.md
-      - scripts/ci/npm-bundle-bindings.cjs
-      - scripts/ci/merge-sboms.py
+      - scripts/ci/npm-platform-packages.cjs
       - scripts/ci/smoke-node.cjs
+      - scripts/ci/check-versions.py
       - index.js
       - package.json
+      - package-lock.json
       - src/bindings/node/**
       - src/bindings/mod.rs
 
@@ -110,13 +111,13 @@ jobs:
         run: |
           set -euo pipefail
           cargo cyclonedx --format json --spec-version 1.5 --target "$TARGET" --features node-api,security \
-            --override-filename "writerslogic-warm-${SUFFIX}.cdx"
+            --override-filename "warm-memory-${SUFFIX}.cdx"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: binding-${{ matrix.suffix }}
           path: |
             writerslogic-warm.*.node
-            writerslogic-warm-${{ matrix.suffix }}.cdx.json
+            warm-memory-${{ matrix.suffix }}.cdx.json
           if-no-files-found: error
 
   package:
@@ -135,20 +136,22 @@ jobs:
           pattern: binding-*
           path: bindings
           merge-multiple: true
-      - name: Bundle every platform binding into the one package and pack it
+      - name: Pack the platform bindings and JavaScript package
         run: |
           set -euo pipefail
           version=$(node -p 'require("./package.json").version')
-          node scripts/ci/npm-bundle-bindings.cjs bindings .
+          node scripts/ci/npm-platform-packages.cjs bindings staging
           mkdir -p tarballs
+          for dir in staging/*/; do
+            (cd "$dir" && npm pack --ignore-scripts --pack-destination ../../tarballs)
+          done
           cp npm/README.md README.md
           npm pack --ignore-scripts --pack-destination tarballs
           tarball="tarballs/warm-memory-${version}.tgz"
           tar -xOf "$tarball" package/README.md | cmp - npm/README.md
-          test "$(tar -tzf "$tarball" | grep -c '^package/writerslogic-warm\.[a-z0-9-]*\.node$')" = 8
-          if tar -tzf "$tarball" | grep -q '^package/writerslogic-warm\.node$'; then echo "::error::development binding in the package"; exit 1; fi
-          npm sbom --sbom-format cyclonedx --package-lock-only --omit dev --omit optional --omit peer > package.cdx.json
-          python3 scripts/ci/merge-sboms.py package.cdx.json bindings/*.cdx.json > "tarballs/warm-memory-root-${version}.cdx.json"
+          if tar -tzf "$tarball" | grep '\.node$'; then echo "::error::native binding in the JavaScript package"; exit 1; fi
+          cp bindings/*.cdx.json tarballs/
+          npm sbom --sbom-format cyclonedx --package-lock-only --omit dev --omit optional --omit peer > "tarballs/warm-memory-root-${version}.cdx.json"
           ls -l tarballs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -294,7 +297,7 @@ jobs:
         with:
           name: npm-release-assets
           path: release
-      - name: Publish the package
+      - name: Publish platform packages before the JavaScript package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -313,6 +316,9 @@ jobs:
               npm publish "$tarball" --provenance --access public
             fi
           }
+          for tarball in warm-memory-{darwin,linux,win32}-*.tgz; do
+            publish_tarball "$tarball"
+          done
           publish_tarball "$(ls warm-memory-[0-9]*.tgz)"
 
   verify-published:

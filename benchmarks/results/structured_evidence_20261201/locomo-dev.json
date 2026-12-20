@@ -1,0 +1,1128 @@
+{
+  "suite": "locomo-dev",
+  "token_budget": 512,
+  "max_passages": 12,
+  "questions": 383,
+  "variants": {
+    "lexical": {
+      "groups": {
+        "all": {
+          "n": 383,
+          "complete": 204,
+          "mean_evidence_recall": 0.5798085291557876,
+          "mean_context_tokens": 364.81984334203656,
+          "paired_vs_text": {
+            "gained": 17,
+            "lost": 28,
+            "exact_p": 0.1351564508456704
+          },
+          "paired_vs_text_set": {
+            "gained": 12,
+            "lost": 25,
+            "exact_p": 0.04703102743951604
+          },
+          "paired_vs_proposition": {
+            "gained": 12,
+            "lost": 24,
+            "exact_p": 0.06524533522315323
+          }
+        },
+        "1": {
+          "n": 74,
+          "complete": 7,
+          "mean_evidence_recall": 0.2981981981981982,
+          "mean_context_tokens": 354.35135135135135,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 4,
+            "exact_p": 0.125
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 4,
+            "exact_p": 0.125
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 4,
+            "exact_p": 0.125
+          }
+        },
+        "2": {
+          "n": 90,
+          "complete": 72,
+          "mean_evidence_recall": 0.8111111111111111,
+          "mean_context_tokens": 361.5888888888889,
+          "paired_vs_text": {
+            "gained": 3,
+            "lost": 6,
+            "exact_p": 0.5078125
+          },
+          "paired_vs_text_set": {
+            "gained": 2,
+            "lost": 6,
+            "exact_p": 0.2890625
+          },
+          "paired_vs_proposition": {
+            "gained": 2,
+            "lost": 6,
+            "exact_p": 0.2890625
+          }
+        },
+        "3": {
+          "n": 19,
+          "complete": 3,
+          "mean_evidence_recall": 0.23684210526315788,
+          "mean_context_tokens": 318.7368421052632,
+          "paired_vs_text": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "4": {
+          "n": 200,
+          "complete": 122,
+          "mean_evidence_recall": 0.6125,
+          "mean_context_tokens": 374.525,
+          "paired_vs_text": {
+            "gained": 13,
+            "lost": 18,
+            "exact_p": 0.47312965989112854
+          },
+          "paired_vs_text_set": {
+            "gained": 9,
+            "lost": 15,
+            "exact_p": 0.30745625495910645
+          },
+          "paired_vs_proposition": {
+            "gained": 9,
+            "lost": 14,
+            "exact_p": 0.4048728942871094
+          }
+        }
+      },
+      "selector_p50_us": 111.027,
+      "selector_p95_us": 174.37630000000001
+    },
+    "vector": {
+      "groups": {
+        "all": {
+          "n": 383,
+          "complete": 199,
+          "mean_evidence_recall": 0.56940818102698,
+          "mean_context_tokens": 348.0,
+          "paired_vs_text": {
+            "gained": 22,
+            "lost": 38,
+            "exact_p": 0.051893895928921435
+          },
+          "paired_vs_text_set": {
+            "gained": 25,
+            "lost": 43,
+            "exact_p": 0.038460053348927506
+          },
+          "paired_vs_proposition": {
+            "gained": 25,
+            "lost": 42,
+            "exact_p": 0.049800114294728665
+          }
+        },
+        "1": {
+          "n": 74,
+          "complete": 10,
+          "mean_evidence_recall": 0.3524774774774775,
+          "mean_context_tokens": 348.2432432432432,
+          "paired_vs_text": {
+            "gained": 4,
+            "lost": 5,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 4,
+            "lost": 5,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 4,
+            "lost": 5,
+            "exact_p": 1.0
+          }
+        },
+        "2": {
+          "n": 90,
+          "complete": 67,
+          "mean_evidence_recall": 0.7555555555555555,
+          "mean_context_tokens": 352.8333333333333,
+          "paired_vs_text": {
+            "gained": 3,
+            "lost": 11,
+            "exact_p": 0.057373046875
+          },
+          "paired_vs_text_set": {
+            "gained": 3,
+            "lost": 12,
+            "exact_p": 0.03515625
+          },
+          "paired_vs_proposition": {
+            "gained": 3,
+            "lost": 12,
+            "exact_p": 0.03515625
+          }
+        },
+        "3": {
+          "n": 19,
+          "complete": 4,
+          "mean_evidence_recall": 0.2894736842105263,
+          "mean_context_tokens": 337.05263157894734,
+          "paired_vs_text": {
+            "gained": 3,
+            "lost": 1,
+            "exact_p": 0.625
+          },
+          "paired_vs_text_set": {
+            "gained": 3,
+            "lost": 1,
+            "exact_p": 0.625
+          },
+          "paired_vs_proposition": {
+            "gained": 3,
+            "lost": 1,
+            "exact_p": 0.625
+          }
+        },
+        "4": {
+          "n": 200,
+          "complete": 118,
+          "mean_evidence_recall": 0.5925,
+          "mean_context_tokens": 346.775,
+          "paired_vs_text": {
+            "gained": 12,
+            "lost": 21,
+            "exact_p": 0.16275565745308995
+          },
+          "paired_vs_text_set": {
+            "gained": 15,
+            "lost": 25,
+            "exact_p": 0.1538599441628321
+          },
+          "paired_vs_proposition": {
+            "gained": 15,
+            "lost": 24,
+            "exact_p": 0.19959086691960692
+          }
+        }
+      },
+      "selector_p50_us": 97.481,
+      "selector_p95_us": 142.42309999999998
+    },
+    "text": {
+      "groups": {
+        "all": {
+          "n": 383,
+          "complete": 215,
+          "mean_evidence_recall": 0.6118363794604004,
+          "mean_context_tokens": 334.7780678851175,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 3,
+            "lost": 5,
+            "exact_p": 0.7265625
+          },
+          "paired_vs_proposition": {
+            "gained": 4,
+            "lost": 5,
+            "exact_p": 1.0
+          }
+        },
+        "1": {
+          "n": 74,
+          "complete": 11,
+          "mean_evidence_recall": 0.34909909909909914,
+          "mean_context_tokens": 314.68918918918916,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "2": {
+          "n": 90,
+          "complete": 75,
+          "mean_evidence_recall": 0.8444444444444444,
+          "mean_context_tokens": 333.35555555555555,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 1,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 1,
+            "exact_p": 1.0
+          }
+        },
+        "3": {
+          "n": 19,
+          "complete": 2,
+          "mean_evidence_recall": 0.21052631578947367,
+          "mean_context_tokens": 274.05263157894734,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "4": {
+          "n": 200,
+          "complete": 127,
+          "mean_evidence_recall": 0.6425,
+          "mean_context_tokens": 348.62,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 3,
+            "lost": 4,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 4,
+            "lost": 4,
+            "exact_p": 1.0
+          }
+        }
+      },
+      "selector_p50_us": 93.794,
+      "selector_p95_us": 142.94249999999997
+    },
+    "text_set": {
+      "groups": {
+        "all": {
+          "n": 383,
+          "complete": 217,
+          "mean_evidence_recall": 0.6183637946040035,
+          "mean_context_tokens": 336.84595300261094,
+          "paired_vs_text": {
+            "gained": 5,
+            "lost": 3,
+            "exact_p": 0.7265625
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "1": {
+          "n": 74,
+          "complete": 11,
+          "mean_evidence_recall": 0.3558558558558559,
+          "mean_context_tokens": 315.9864864864865,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "2": {
+          "n": 90,
+          "complete": 76,
+          "mean_evidence_recall": 0.8555555555555555,
+          "mean_context_tokens": 334.6666666666667,
+          "paired_vs_text": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "3": {
+          "n": 19,
+          "complete": 2,
+          "mean_evidence_recall": 0.21052631578947367,
+          "mean_context_tokens": 278.8421052631579,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "4": {
+          "n": 200,
+          "complete": 128,
+          "mean_evidence_recall": 0.6475,
+          "mean_context_tokens": 351.055,
+          "paired_vs_text": {
+            "gained": 4,
+            "lost": 3,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        }
+      },
+      "selector_p50_us": 444.778,
+      "selector_p95_us": 669.3801
+    },
+    "adjacency": {
+      "groups": {
+        "all": {
+          "n": 383,
+          "complete": 228,
+          "mean_evidence_recall": 0.6436901653611836,
+          "mean_context_tokens": 339.77545691906005,
+          "paired_vs_text": {
+            "gained": 16,
+            "lost": 3,
+            "exact_p": 0.004425048828125
+          },
+          "paired_vs_text_set": {
+            "gained": 13,
+            "lost": 2,
+            "exact_p": 0.00738525390625
+          },
+          "paired_vs_proposition": {
+            "gained": 14,
+            "lost": 2,
+            "exact_p": 0.004180908203125
+          }
+        },
+        "1": {
+          "n": 74,
+          "complete": 10,
+          "mean_evidence_recall": 0.345045045045045,
+          "mean_context_tokens": 320.1621621621622,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 1,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 1,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 1,
+            "exact_p": 1.0
+          }
+        },
+        "2": {
+          "n": 90,
+          "complete": 77,
+          "mean_evidence_recall": 0.8666666666666667,
+          "mean_context_tokens": 338.0,
+          "paired_vs_text": {
+            "gained": 2,
+            "lost": 0,
+            "exact_p": 0.5
+          },
+          "paired_vs_text_set": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "3": {
+          "n": 19,
+          "complete": 3,
+          "mean_evidence_recall": 0.23684210526315788,
+          "mean_context_tokens": 281.36842105263156,
+          "paired_vs_text": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "4": {
+          "n": 200,
+          "complete": 138,
+          "mean_evidence_recall": 0.6925,
+          "mean_context_tokens": 353.38,
+          "paired_vs_text": {
+            "gained": 13,
+            "lost": 2,
+            "exact_p": 0.00738525390625
+          },
+          "paired_vs_text_set": {
+            "gained": 11,
+            "lost": 1,
+            "exact_p": 0.00634765625
+          },
+          "paired_vs_proposition": {
+            "gained": 12,
+            "lost": 1,
+            "exact_p": 0.00341796875
+          }
+        }
+      },
+      "selector_p50_us": 1185.534,
+      "selector_p95_us": 1607.2532999999999
+    },
+    "rare_entity": {
+      "groups": {
+        "all": {
+          "n": 383,
+          "complete": 222,
+          "mean_evidence_recall": 0.6325935596170583,
+          "mean_context_tokens": 351.8093994778068,
+          "paired_vs_text": {
+            "gained": 9,
+            "lost": 2,
+            "exact_p": 0.0654296875
+          },
+          "paired_vs_text_set": {
+            "gained": 7,
+            "lost": 2,
+            "exact_p": 0.1796875
+          },
+          "paired_vs_proposition": {
+            "gained": 8,
+            "lost": 2,
+            "exact_p": 0.109375
+          }
+        },
+        "1": {
+          "n": 74,
+          "complete": 11,
+          "mean_evidence_recall": 0.3619369369369369,
+          "mean_context_tokens": 331.1216216216216,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "2": {
+          "n": 90,
+          "complete": 77,
+          "mean_evidence_recall": 0.8666666666666667,
+          "mean_context_tokens": 352.31111111111113,
+          "paired_vs_text": {
+            "gained": 2,
+            "lost": 0,
+            "exact_p": 0.5
+          },
+          "paired_vs_text_set": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "3": {
+          "n": 19,
+          "complete": 2,
+          "mean_evidence_recall": 0.21052631578947367,
+          "mean_context_tokens": 290.1578947368421,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "4": {
+          "n": 200,
+          "complete": 132,
+          "mean_evidence_recall": 0.6675,
+          "mean_context_tokens": 365.095,
+          "paired_vs_text": {
+            "gained": 7,
+            "lost": 2,
+            "exact_p": 0.1796875
+          },
+          "paired_vs_text_set": {
+            "gained": 6,
+            "lost": 2,
+            "exact_p": 0.2890625
+          },
+          "paired_vs_proposition": {
+            "gained": 7,
+            "lost": 2,
+            "exact_p": 0.1796875
+          }
+        }
+      },
+      "selector_p50_us": 2561.428,
+      "selector_p95_us": 3525.2418000000002
+    },
+    "entity": {
+      "groups": {
+        "all": {
+          "n": 383,
+          "complete": 218,
+          "mean_evidence_recall": 0.6209747606614447,
+          "mean_context_tokens": 337.45169712793734,
+          "paired_vs_text": {
+            "gained": 6,
+            "lost": 3,
+            "exact_p": 0.5078125
+          },
+          "paired_vs_text_set": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 2,
+            "lost": 0,
+            "exact_p": 0.5
+          }
+        },
+        "1": {
+          "n": 74,
+          "complete": 11,
+          "mean_evidence_recall": 0.3558558558558559,
+          "mean_context_tokens": 315.93243243243245,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "2": {
+          "n": 90,
+          "complete": 76,
+          "mean_evidence_recall": 0.8555555555555555,
+          "mean_context_tokens": 334.93333333333334,
+          "paired_vs_text": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "3": {
+          "n": 19,
+          "complete": 2,
+          "mean_evidence_recall": 0.21052631578947367,
+          "mean_context_tokens": 280.05263157894734,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "4": {
+          "n": 200,
+          "complete": 129,
+          "mean_evidence_recall": 0.6525,
+          "mean_context_tokens": 352.0,
+          "paired_vs_text": {
+            "gained": 5,
+            "lost": 3,
+            "exact_p": 0.7265625
+          },
+          "paired_vs_text_set": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 2,
+            "lost": 0,
+            "exact_p": 0.5
+          }
+        }
+      },
+      "selector_p50_us": 1316.145,
+      "selector_p95_us": 1759.9997999999991
+    },
+    "proposition": {
+      "groups": {
+        "all": {
+          "n": 383,
+          "complete": 216,
+          "mean_evidence_recall": 0.6157528285465622,
+          "mean_context_tokens": 337.3289817232376,
+          "paired_vs_text": {
+            "gained": 5,
+            "lost": 4,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 1,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "1": {
+          "n": 74,
+          "complete": 11,
+          "mean_evidence_recall": 0.3558558558558559,
+          "mean_context_tokens": 317.72972972972974,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "2": {
+          "n": 90,
+          "complete": 76,
+          "mean_evidence_recall": 0.8555555555555555,
+          "mean_context_tokens": 334.6777777777778,
+          "paired_vs_text": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "3": {
+          "n": 19,
+          "complete": 2,
+          "mean_evidence_recall": 0.21052631578947367,
+          "mean_context_tokens": 278.4736842105263,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "4": {
+          "n": 200,
+          "complete": 127,
+          "mean_evidence_recall": 0.6425,
+          "mean_context_tokens": 351.365,
+          "paired_vs_text": {
+            "gained": 4,
+            "lost": 4,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 1,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        }
+      },
+      "selector_p50_us": 1175.899,
+      "selector_p95_us": 1607.4804
+    },
+    "combined": {
+      "groups": {
+        "all": {
+          "n": 383,
+          "complete": 217,
+          "mean_evidence_recall": 0.6183637946040035,
+          "mean_context_tokens": 337.3472584856397,
+          "paired_vs_text": {
+            "gained": 6,
+            "lost": 4,
+            "exact_p": 0.75390625
+          },
+          "paired_vs_text_set": {
+            "gained": 1,
+            "lost": 1,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "1": {
+          "n": 74,
+          "complete": 11,
+          "mean_evidence_recall": 0.3558558558558559,
+          "mean_context_tokens": 316.22972972972974,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "2": {
+          "n": 90,
+          "complete": 76,
+          "mean_evidence_recall": 0.8555555555555555,
+          "mean_context_tokens": 334.15555555555557,
+          "paired_vs_text": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "3": {
+          "n": 19,
+          "complete": 2,
+          "mean_evidence_recall": 0.21052631578947367,
+          "mean_context_tokens": 280.1578947368421,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "4": {
+          "n": 200,
+          "complete": 128,
+          "mean_evidence_recall": 0.6475,
+          "mean_context_tokens": 352.03,
+          "paired_vs_text": {
+            "gained": 5,
+            "lost": 4,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 1,
+            "lost": 1,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        }
+      },
+      "selector_p50_us": 1429.279,
+      "selector_p95_us": 2005.6102999999996
+    },
+    "phase": {
+      "groups": {
+        "all": {
+          "n": 383,
+          "complete": 216,
+          "mean_evidence_recall": 0.6157528285465622,
+          "mean_context_tokens": 337.03394255874673,
+          "paired_vs_text": {
+            "gained": 5,
+            "lost": 4,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 1,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "1": {
+          "n": 74,
+          "complete": 11,
+          "mean_evidence_recall": 0.3558558558558559,
+          "mean_context_tokens": 317.5135135135135,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "2": {
+          "n": 90,
+          "complete": 76,
+          "mean_evidence_recall": 0.8555555555555555,
+          "mean_context_tokens": 333.96666666666664,
+          "paired_vs_text": {
+            "gained": 1,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "3": {
+          "n": 19,
+          "complete": 2,
+          "mean_evidence_recall": 0.21052631578947367,
+          "mean_context_tokens": 278.4736842105263,
+          "paired_vs_text": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        },
+        "4": {
+          "n": 200,
+          "complete": 127,
+          "mean_evidence_recall": 0.6425,
+          "mean_context_tokens": 351.2,
+          "paired_vs_text": {
+            "gained": 4,
+            "lost": 4,
+            "exact_p": 1.0
+          },
+          "paired_vs_text_set": {
+            "gained": 0,
+            "lost": 1,
+            "exact_p": 1.0
+          },
+          "paired_vs_proposition": {
+            "gained": 0,
+            "lost": 0,
+            "exact_p": 1.0
+          }
+        }
+      },
+      "selector_p50_us": 1900.198,
+      "selector_p95_us": 3459.0590999999995
+    }
+  },
+  "cache": {
+    "records": 1834,
+    "mean_embedding_us": 34497.23173391494,
+    "mean_extraction_us": 93.3784078516903,
+    "proposition_rows": 1562,
+    "explicit_link_rows": 201,
+    "structure_json_bytes": 1423209
+  },
+  "data_sha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
+  "cache_bytes": 16389172
+}

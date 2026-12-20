@@ -41,7 +41,8 @@ Mean context 1,749.5 tokens, mean evidence recall 0.8182 (0.7.5: 1,749.4, 0.8182
 | `predictions.jsonl` | one row per question without the rendered prompt: question, gold, retrieved ids, 5 answers, 5 judge verdicts, F1, BLEU-1 |
 | `comparison-to-075.json` | paired comparison against `../mem0_paper_protocol_075/predictions.jsonl` |
 | `context-identity.txt` | the prompt comparison |
-| `scripts/` | `compare_contexts.py`, `dump-prompts.patch`, `compare_to_075.py` (the paired comparison; paths are the run machine's) |
+| `scripts/` | `dump-prompts.patch` and `compare_to_075.py` (the paired comparison; paths are the run machine's) |
+| `benchmarks/public/locomo/compare_contexts.py` | shared prompt identity checker |
 
 Predictions with the rendered prompts (15 MB), the stub-run predictions and the LongMemEval call cache are outside git at `/Volumes/A/.hms-lb/submissions-20261128/lme-077-evidence/`.
 

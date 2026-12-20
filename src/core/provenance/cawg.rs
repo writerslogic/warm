@@ -1,13 +1,14 @@
 // Copyright 2024-2026 WritersLogic Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-use anyhow::Result;
+use anyhow::{anyhow, ensure, Result};
 use base64::Engine;
 use ed25519_dalek::{Signer, SigningKey};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::did;
+use super::trust::TrustStore;
 use super::vc::iso8601_now;
 
 /// A hashed URI reference to a C2PA assertion.
@@ -36,6 +37,7 @@ const VC1_CONTEXT: &str = "https://www.w3.org/2018/credentials/v1";
 const ICA_CONTEXT: &str = "https://cawg.io/identity/1.1/ica/context/";
 const ICA_CREDENTIAL_TYPE: &str = "IdentityClaimsAggregationCredential";
 const COSE_CONTENT_TYPE_VC: &str = "application/vc";
+const MAX_ICA_BYTES: usize = 1024 * 1024;
 
 /// Create a CAWG Identity Claims Aggregation (ICA) identity assertion — the production
 /// path c2pa-rs ships. Builds the cogmem ICA shape: a `signer_payload`
@@ -137,6 +139,10 @@ pub fn ica_embedded_bytes(assertion: &serde_json::Value) -> Result<Vec<u8>> {
         .get("ica")
         .and_then(|v| v.as_str())
         .ok_or_else(|| anyhow::anyhow!("cawg.identity assertion has no ica field"))?;
+    ensure!(
+        ica.len() <= MAX_ICA_BYTES.div_ceil(3) * 4,
+        "ICA assertion is too large"
+    );
     base64::engine::general_purpose::STANDARD
         .decode(ica)
         .map_err(|e| anyhow::anyhow!("ica base64 decode failed: {e}"))
@@ -170,6 +176,146 @@ pub fn verify_cawg_ica(assertion_cbor: &[u8]) -> Result<serde_json::Value> {
     verify_cawg_ica_references(assertion_cbor).map(|(vc, _)| vc)
 }
 
+/// Verify the signature and configured issuer trust of an Ed25519 ICA assertion.
+/// Asset binding is checked separately by [`verify_c2pa_identity`].
+///
+/// # Errors
+/// Returns an error for an untrusted issuer, invalid signature, or unsupported ICA data.
+pub fn verify_trusted_cawg_ica(
+    assertion_cbor: &[u8],
+    trust: &TrustStore,
+) -> Result<serde_json::Value> {
+    verify_ica(assertion_cbor, Some(trust), |_| None).map(|(credential, _)| credential)
+}
+
+/// A label and effective hash from the authenticated C2PA claim's assertion table.
+pub struct C2paAssertionDigest<'a> {
+    /// JUMBF assertion label within the authenticated manifest.
+    pub label: &'a str,
+    /// Effective C2PA algorithm, including the claim default where applicable.
+    pub algorithm: &'a str,
+    /// Raw digest bytes read from the signed claim.
+    pub hash: &'a [u8],
+}
+
+/// Verify the issuer and bind a CAWG ICA assertion to a C2PA claim's authenticated hashes.
+/// The host's C2PA validator authenticates the manifest, the asset hard binding, and
+/// the extraction of this ICA assertion from that same manifest before calling this API.
+///
+/// # Errors
+/// Returns an error for unsupported claim constraints, invalid references, absent or
+/// revoked credential status when required, or an untrusted issuer or invalid signature.
+pub fn verify_c2pa_identity(
+    assertion_cbor: &[u8],
+    manifest_label: &str,
+    claim_assertions: &[C2paAssertionDigest<'_>],
+    trust: &TrustStore,
+) -> Result<serde_json::Value> {
+    ensure!(valid_label(manifest_label), "invalid C2PA manifest label");
+    let mut hashes = HashMap::new();
+    for assertion in claim_assertions {
+        ensure!(valid_label(assertion.label), "invalid C2PA assertion label");
+        ensure!(
+            hashes.insert(assertion.label, assertion).is_none(),
+            "C2PA claim repeats an assertion label"
+        );
+    }
+
+    let qualified_path = format!("c2pa/{manifest_label}/c2pa.assertions/");
+    let (credential, references) = verify_ica(assertion_cbor, Some(trust), |url| {
+        let label = claim_assertion_label(url, &qualified_path)?;
+        hashes.get(label).map(|assertion| assertion.algorithm)
+    })?;
+    let asset = &credential["credentialSubject"]["c2paAsset"];
+    for field in [
+        "expected_partial_claim",
+        "expected_claim_generator",
+        "expected_countersigners",
+    ] {
+        ensure!(
+            asset.get(field).is_none(),
+            "unsupported CAWG claim constraint: {field}"
+        );
+    }
+    if let Some(status) = credential.get("credentialStatus") {
+        let status = serde_json::from_value(status.clone())?;
+        let result = super::verify::revocation_detail(Some(&status), true, |url, index| {
+            trust.status_lookup(url, index)
+        });
+        if !result.passed {
+            return Err(anyhow!(result
+                .message
+                .unwrap_or_else(|| "CAWG credential status failed".into())));
+        }
+    }
+
+    let mut seen = HashSet::new();
+    let mut hard_binding = false;
+    for reference in &references {
+        let label = claim_assertion_label(&reference.url, &qualified_path).ok_or_else(|| {
+            anyhow!("CAWG reference names a different C2PA manifest or invalid assertion")
+        })?;
+        ensure!(
+            seen.insert(label),
+            "CAWG repeats a C2PA assertion reference"
+        );
+        ensure!(
+            label != "cawg.identity" && !label.starts_with("cawg.identity__"),
+            "unsupported nested CAWG identity reference"
+        );
+        let assertion = hashes
+            .get(label)
+            .ok_or_else(|| anyhow!("CAWG reference is absent from the C2PA claim"))?;
+        let digest_len = match assertion.algorithm {
+            "sha256" => 32,
+            "sha384" => 48,
+            "sha512" => 64,
+            _ => return Err(anyhow!("unsupported C2PA assertion hash algorithm")),
+        };
+        ensure!(
+            reference
+                .alg
+                .as_deref()
+                .is_none_or(|alg| alg == assertion.algorithm)
+                && reference.hash.len() == digest_len
+                && reference.hash == assertion.hash,
+            "CAWG reference differs from the authenticated C2PA assertion"
+        );
+        hard_binding |= matches!(
+            label,
+            "c2pa.hash.data"
+                | "c2pa.hash.boxes"
+                | "c2pa.hash.collection.data"
+                | "c2pa.hash.bmff.v2"
+                | "c2pa.hash.bmff.v3"
+        );
+    }
+    ensure!(
+        hard_binding,
+        "CAWG identity does not reference a C2PA hard binding"
+    );
+    Ok(credential)
+}
+
+fn claim_assertion_label<'a>(url: &'a str, qualified_path: &str) -> Option<&'a str> {
+    let path = url.strip_prefix("self#jumbf=")?;
+    path.strip_prefix("c2pa.assertions/")
+        .or_else(|| {
+            path.strip_prefix('/')
+                .unwrap_or(path)
+                .strip_prefix(qualified_path)
+        })
+        .filter(|label| valid_label(label))
+}
+
+fn valid_label(label: &str) -> bool {
+    !label.is_empty()
+        && label.len() <= 2048
+        && !matches!(label, "." | "..")
+        && !label.contains(['/', '\\', '#', '?', '%'])
+        && !label.chars().any(char::is_control)
+}
+
 /// An assertion an identity assertion signs over: its URL, hash algorithm and raw hash.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ReferencedAssertion {
@@ -190,8 +336,20 @@ impl ReferencedAssertion {
 pub(crate) fn verify_cawg_ica_references(
     assertion_cbor: &[u8],
 ) -> Result<(serde_json::Value, Vec<ReferencedAssertion>)> {
+    verify_ica(assertion_cbor, None, |_| None)
+}
+
+fn verify_ica<'a>(
+    assertion_cbor: &[u8],
+    trust: Option<&TrustStore>,
+    inherited_algorithm: impl Fn(&str) -> Option<&'a str>,
+) -> Result<(serde_json::Value, Vec<ReferencedAssertion>)> {
     use ciborium::value::Value;
 
+    ensure!(
+        assertion_cbor.len() <= MAX_ICA_BYTES,
+        "ICA assertion is too large"
+    );
     let assertion: Value = ciborium::from_reader(assertion_cbor)
         .map_err(|e| anyhow::anyhow!("identity assertion CBOR parse failed: {e}"))?;
     let map = match &assertion {
@@ -214,7 +372,7 @@ pub(crate) fn verify_cawg_ica_references(
             .map(|(_, v)| v)
     };
 
-    let signer_payload = match get("signer_payload") {
+    let mut signer_payload = match get("signer_payload") {
         Some(payload @ Value::Map(_)) => cbor_to_json(payload)?,
         _ => return Err(anyhow::anyhow!("missing signer_payload map")),
     };
@@ -266,19 +424,36 @@ pub(crate) fn verify_cawg_ica_references(
         .get("issuer")
         .and_then(|issuer| issuer.as_str().or_else(|| issuer.get("id")?.as_str()))
         .ok_or_else(|| anyhow::anyhow!("VC has no issuer"))?;
-    let key = ed25519_dalek::VerifyingKey::from_bytes(&super::did::ed25519_from_did_jwk(issuer)?)
-        .map_err(|e| anyhow::anyhow!("invalid issuer key: {e}"))?;
-    super::cose::verify_ed25519(&sign1, &key)
-        .map_err(|e| anyhow::anyhow!("CAWG ICA verification failed: {e}"))?;
+    if issuer.starts_with("did:web:") {
+        let trust =
+            trust.ok_or_else(|| anyhow!("CAWG did:web issuer requires a trusted document"))?;
+        let keys = trust.did_web_assertion_keys(issuer)?;
+        ensure!(
+            keys.values()
+                .any(|key| super::cose::verify_ed25519(&sign1, key).is_ok()),
+            "CAWG ICA signature did not verify with a trusted assertion key"
+        );
+    } else {
+        let key = ed25519_dalek::VerifyingKey::from_bytes(&did::ed25519_from_did_jwk(issuer)?)?;
+        ensure!(
+            trust.is_none_or(|trust| trust.is_trusted(&key)),
+            "CAWG issuer is not trusted"
+        );
+        super::cose::verify_ed25519(&sign1, &key)
+            .map_err(|e| anyhow!("CAWG ICA verification failed: {e}"))?;
+    }
 
     // The outer signer_payload is not signed; the copy inside the VC is. Everything below
     // reads the signed copy, and the two must agree so a reader of either sees the same refs.
-    let c2pa_asset = &normalize_hashes(
+    let mut c2pa_asset = normalize_hashes(
         vc.get("credentialSubject")
             .and_then(|s| s.get("c2paAsset"))
             .ok_or_else(|| anyhow::anyhow!("VC has no credentialSubject.c2paAsset"))?,
     )?;
-    if *c2pa_asset != signer_payload {
+    // Resolve an omitted alg only from the authenticated assertion in this claim.
+    inherit_reference_algorithms(&mut signer_payload, &inherited_algorithm);
+    inherit_reference_algorithms(&mut c2pa_asset, &inherited_algorithm);
+    if c2pa_asset != signer_payload {
         return Err(anyhow::anyhow!(
             "signer_payload differs from the signed c2paAsset"
         ));
@@ -298,11 +473,19 @@ pub(crate) fn verify_cawg_ica_references(
             let field = |name: &str| item.get(name).and_then(|v| v.as_str());
             let hash =
                 field("hash").ok_or_else(|| anyhow::anyhow!("referenced assertion has no hash"))?;
+            let alg = item
+                .get("alg")
+                .map(|value| {
+                    value
+                        .as_str()
+                        .ok_or_else(|| anyhow!("referenced assertion alg is not text"))
+                })
+                .transpose()?;
             Ok(ReferencedAssertion {
                 url: field("url")
                     .ok_or_else(|| anyhow::anyhow!("referenced assertion has no url"))?
                     .to_string(),
-                alg: field("alg").map(str::to_string),
+                alg: alg.map(str::to_string),
                 hash: base64::engine::general_purpose::STANDARD
                     .decode(hash)
                     .map_err(|e| anyhow::anyhow!("referenced assertion hash: {e}"))?,
@@ -329,6 +512,31 @@ pub(crate) fn verify_cawg_ica_references(
     }
 
     Ok((vc, referenced))
+}
+
+fn inherit_reference_algorithms<'a>(
+    payload: &mut serde_json::Value,
+    algorithm: &impl Fn(&str) -> Option<&'a str>,
+) {
+    if let Some(references) = payload
+        .get_mut("referenced_assertions")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for reference in references
+            .iter_mut()
+            .filter_map(serde_json::Value::as_object_mut)
+        {
+            if !reference.contains_key("alg") {
+                if let Some(alg) = reference
+                    .get("url")
+                    .and_then(serde_json::Value::as_str)
+                    .and_then(algorithm)
+                {
+                    reference.insert("alg".to_string(), alg.into());
+                }
+            }
+        }
+    }
 }
 
 fn validate_ica_vc(vc: &serde_json::Value) -> Result<()> {
@@ -624,6 +832,110 @@ mod tests {
         let mut bad = asset;
         bad["referenced_assertions"][2]["hash"] = serde_json::json!([256]);
         assert!(normalize_hashes(&bad).is_err());
+    }
+
+    #[test]
+    fn authenticated_c2pa_claim_checks_web_issuer_manifest_and_hash() {
+        use ciborium::Value;
+
+        let key = test_keypair();
+        let issuer = "did:web:ica.example";
+        let manifest = "urn:c2pa:example";
+        let hash = [0x42; 32];
+        let refs = [(
+            format!("self#jumbf=/c2pa/{manifest}/c2pa.assertions/c2pa.hash.data"),
+            "sha256".to_owned(),
+            hash.to_vec(),
+        )];
+        let encoded = create_identity_assertion_ica(&key, &refs, "Fixture agent").unwrap();
+        let bytes = ica_embedded_bytes(&encoded).unwrap();
+        let Value::Map(mut assertion) = ciborium::from_reader(bytes.as_slice()).unwrap() else {
+            panic!("expected an identity assertion map");
+        };
+        let (_, signature) = assertion
+            .iter_mut()
+            .find(|(label, _)| label.as_text() == Some("signature"))
+            .unwrap();
+        let sign1 = super::super::cose::decode_sign1(signature.as_bytes().unwrap()).unwrap();
+        let mut credential: serde_json::Value =
+            serde_json::from_slice(sign1.payload.as_ref().unwrap()).unwrap();
+        credential["issuer"] = serde_json::json!({"id": issuer});
+        *signature =
+            Value::Bytes(sign_cose_vc(&key, &serde_json::to_vec(&credential).unwrap()).unwrap());
+        let mut web_ica = Vec::new();
+        ciborium::into_writer(&Value::Map(assertion), &mut web_ica).unwrap();
+        let digests = [C2paAssertionDigest {
+            label: "c2pa.hash.data",
+            algorithm: "sha256",
+            hash: &hash,
+        }];
+
+        let mut trust = TrustStore::trusting_key(&key.verifying_key());
+        assert!(verify_c2pa_identity(&web_ica, manifest, &digests, &trust).is_err());
+        let other = "did:web:another-ica.example";
+        let unrelated = did::create_did_document(other, &key.verifying_key().to_bytes());
+        trust
+            .trust_did_web_document(other, &serde_json::to_vec(&unrelated).unwrap())
+            .unwrap();
+        assert!(verify_c2pa_identity(&web_ica, manifest, &digests, &trust).is_err());
+        let document = did::create_did_document(issuer, &key.verifying_key().to_bytes());
+        trust
+            .trust_did_web_document(issuer, &serde_json::to_vec(&document).unwrap())
+            .unwrap();
+        assert_eq!(
+            verify_c2pa_identity(&web_ica, manifest, &digests, &trust).unwrap(),
+            credential
+        );
+        assert!(verify_c2pa_identity(&web_ica, "urn:c2pa:wrong", &digests, &trust).is_err());
+        let wrong = [C2paAssertionDigest {
+            label: "c2pa.hash.data",
+            algorithm: "sha256",
+            hash: &[0; 32],
+        }];
+        assert!(verify_c2pa_identity(&web_ica, manifest, &wrong, &trust).is_err());
+        assert!(verify_c2pa_identity(&web_ica, manifest, &[], &trust).is_err());
+    }
+
+    #[test]
+    fn verifies_cai_media_identity_with_its_published_did_document() {
+        #[derive(Deserialize)]
+        struct Fixture {
+            manifest_label: String,
+            manifest_assertions: Vec<ClaimHash>,
+            did_document: serde_json::Value,
+            identity_cbor: String,
+        }
+        #[derive(Deserialize)]
+        struct ClaimHash {
+            label: String,
+            algorithm: String,
+            hash: Vec<u8>,
+        }
+
+        let fixture: Fixture =
+            serde_json::from_str(include_str!("testdata/cai_ed25519_ica.json")).unwrap();
+        let issuer = fixture.did_document["id"].as_str().unwrap();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(fixture.identity_cbor)
+            .unwrap();
+        let mut claim: Vec<_> = fixture
+            .manifest_assertions
+            .iter()
+            .map(|item| C2paAssertionDigest {
+                label: &item.label,
+                algorithm: &item.algorithm,
+                hash: &item.hash,
+            })
+            .collect();
+        let mut trust = TrustStore::new();
+        assert!(verify_c2pa_identity(&bytes, &fixture.manifest_label, &claim, &trust).is_err());
+        trust
+            .trust_did_web_document(issuer, &serde_json::to_vec(&fixture.did_document).unwrap())
+            .unwrap();
+        let vc = verify_c2pa_identity(&bytes, &fixture.manifest_label, &claim, &trust).unwrap();
+        assert_eq!(vc["issuer"], issuer);
+        claim[0].algorithm = "sha384";
+        assert!(verify_c2pa_identity(&bytes, &fixture.manifest_label, &claim, &trust).is_err());
     }
 
     #[test]

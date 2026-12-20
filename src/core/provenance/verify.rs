@@ -28,19 +28,19 @@ pub fn verify_record(record: &ProvenanceRecord, trust: &TrustStore) -> Result<Ve
     }
 
     let mut credential = None;
+    let mut verified_web_issuer = false;
     if let Some(ref vc_json) = record.vc_json {
-        details.push(outcome_detail(
-            "vc_proof",
-            &vc::verify_credential_json(vc_json),
-        ));
+        let proof = vc::verify_credential_json_with_trust(vc_json, Some(trust));
+        details.push(outcome_detail("vc_proof", &proof));
         match serde_json::from_str::<vc::FactCredential>(vc_json) {
             Ok(parsed) => {
+                verified_web_issuer = proof.is_ok() && parsed.issuer.starts_with("did:web:");
                 details.push(outcome_detail(
                     "vc_semantics",
                     &vc::validate_fact_credential(&parsed),
                 ));
                 details.push(revocation_detail(
-                    &parsed,
+                    parsed.credential_status.as_ref(),
                     trust.requires_status_lists(),
                     |url, index| trust.status_lookup(url, index),
                 ));
@@ -82,7 +82,8 @@ pub fn verify_record(record: &ProvenanceRecord, trust: &TrustStore) -> Result<Ve
                     .and_then(|d| did::ed25519_from_did_key(d).ok())
             })
             .and_then(|pk| ed25519_dalek::VerifyingKey::from_bytes(&pk).ok());
-        let trusted = signer_key.as_ref().is_some_and(|k| trust.is_trusted(k));
+        let trusted = signer_key.as_ref().is_some_and(|k| trust.is_trusted(k))
+            || (record.cose_envelope.is_none() && verified_web_issuer);
         details.push(trust_anchor_detail(trusted));
     }
 
@@ -98,13 +99,13 @@ pub fn verify_record(record: &ProvenanceRecord, trust: &TrustStore) -> Result<Ve
 /// The `revocation_status` detail of a credential. `lookup(status list URL, index)` answers
 /// whether the index is revoked, missing, or outside the known bitstring.
 pub(super) fn revocation_detail(
-    credential: &vc::FactCredential,
+    status: Option<&vc::CredentialStatus>,
     require_list: bool,
     lookup: impl Fn(&str, u64) -> StatusLookup,
 ) -> VerificationDetail {
-    let (passed, message) = match credential.credential_status {
+    let (passed, message) = match status {
         None => (true, None),
-        Some(ref status)
+        Some(status)
             if status.status_type != "BitstringStatusListEntry"
                 || status.status_purpose != "revocation" =>
         {
@@ -113,7 +114,7 @@ pub(super) fn revocation_detail(
                 Some("unsupported credential status type or purpose".to_string()),
             )
         }
-        Some(ref status) => match status.status_list_index.parse::<u64>() {
+        Some(status) => match status.status_list_index.parse::<u64>() {
             Err(_) => (
                 false,
                 Some(format!(

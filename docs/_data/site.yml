@@ -43,12 +43,12 @@ runtimes:
   - id: python
     name: Python
     status: available
-    install: uv venv && uv pip install warm-sdk
-    requires: [bindings/python/warm-sdk/pyproject.toml, examples/quickstart/python/quickstart.py]
+    install: uv pip install warm-python
+    requires: [pyproject.toml, examples/quickstart/python/embedded.py]
     snippets:
-      - examples/quickstart/python/quickstart.py:ingest
-      - examples/quickstart/python/quickstart.py:hit
-    note: An HTTP client for warm-server. The warm-python wheel (writerslogic_warm.Warm) runs document search and the memory API in-process.
+      - examples/quickstart/python/embedded.py:ingest
+      - examples/quickstart/python/embedded.py:hit
+    note: The embedded engine, `from writerslogic_warm import Warm`, with document search and the memory API in your process. To call a warm-server over HTTP instead, install warm-sdk (examples/quickstart/python/quickstart.py).
   - id: node
     name: JavaScript
     status: available

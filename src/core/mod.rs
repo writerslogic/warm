@@ -112,8 +112,9 @@ pub use config::{VectorCandidateConfig, WarmConfig};
 pub use engine::WarmCore as HmsCore;
 #[cfg(not(target_arch = "wasm32"))]
 pub use engine::{
-    HistoryBounds, HistoryError, HistoryOptions, HistoryRevision, HistoryView, JournalPosition,
-    RevisionKind, TimeResolution,
+    HistoricalVector, HistoryBounds, HistoryControl, HistoryError, HistoryOptions, HistoryRequest,
+    HistoryRequestError, HistoryResponse, HistoryRevision, HistoryTarget, HistoryView,
+    JournalPosition, RevisionKind, TimeResolution,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use engine::{PurgeStatus, PurgeTicket};

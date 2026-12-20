@@ -121,7 +121,7 @@ pub fn create_fact_credential(
     FactCredential {
         context: vec![
             "https://www.w3.org/ns/credentials/v2".to_string(),
-            "https://docs.holographic-memory.com/ns/hms/v1.jsonld".to_string(),
+            "https://writerslogic.com/warm/docs/ns/hms/v1.jsonld".to_string(),
         ],
         credential_type: vec![
             "VerifiableCredential".to_string(),
@@ -239,6 +239,15 @@ pub(crate) fn verify_document<T: Serialize>(
     issuer: &str,
     proof: &DataIntegrityProof,
 ) -> Result<VerifyingKey> {
+    verify_document_with_trust(unsigned, issuer, proof, None)
+}
+
+fn verify_document_with_trust<T: Serialize>(
+    unsigned: &T,
+    issuer: &str,
+    proof: &DataIntegrityProof,
+    trust: Option<&super::trust::TrustStore>,
+) -> Result<VerifyingKey> {
     if proof.proof_type != PROOF_TYPE
         || proof.cryptosuite != CRYPTOSUITE
         || proof.proof_purpose != PROOF_PURPOSE
@@ -258,23 +267,29 @@ pub(crate) fn verify_document<T: Serialize>(
             "verification method DID ({did_part}) does not match credential issuer ({issuer_did})"
         ));
     }
-    let canonical_method = format!(
-        "{did_part}#{}",
-        did_part
+    let web = issuer.starts_with("did:web:");
+    let verifying_key = if web {
+        anyhow::ensure!(
+            did_part == issuer,
+            "credential issuer is not a bare did:web"
+        );
+        let trust =
+            trust.ok_or_else(|| anyhow!("did:web verification requires a trusted document"))?;
+        *trust.did_web_assertion_key(issuer, &proof.verification_method)?
+    } else {
+        let multikey = did_part
             .strip_prefix("did:key:")
-            .ok_or_else(|| anyhow!("verification method is not a did:key"))?
-    );
-    if proof.verification_method != canonical_method
-        && !(proof.context.is_none() && proof.verification_method == format!("{did_part}#key-0"))
-    {
-        return Err(anyhow!(
-            "verification method does not identify the issuer's key"
-        ));
-    }
-
-    let pk_bytes = super::did::ed25519_from_did_key(did_part)?;
-    let verifying_key =
-        VerifyingKey::from_bytes(&pk_bytes).map_err(|e| anyhow!("invalid public key: {e}"))?;
+            .ok_or_else(|| anyhow!("verification method is not a did:key"))?;
+        if proof.verification_method != format!("{did_part}#{multikey}")
+            && !(proof.context.is_none()
+                && proof.verification_method == format!("{did_part}#key-0"))
+        {
+            return Err(anyhow!(
+                "verification method does not identify the issuer's key"
+            ));
+        }
+        VerifyingKey::from_bytes(&super::did::ed25519_from_did_key(did_part)?)?
+    };
 
     if !proof.proof_value.starts_with('z') {
         return Err(anyhow!("VC proofValue must use base58btc multibase"));
@@ -311,7 +326,11 @@ pub(crate) fn verify_document<T: Serialize>(
         proof_options["@context"] = context.clone();
     }
     let hash_data = proof_hash_data(&document, &proof_options)?;
-    if verifying_key.verify(&hash_data, &signature).is_err()
+    if web {
+        verifying_key
+            .verify_strict(&hash_data, &signature)
+            .map_err(|_| anyhow!("VC signature verification failed"))?;
+    } else if verifying_key.verify(&hash_data, &signature).is_err()
         && (proof.context.is_some()
             || verifying_key
                 .verify(
@@ -367,7 +386,9 @@ pub(crate) fn validate_fact_credential(credential: &FactCredential) -> Result<()
         "credential has no VC or WARM fact type"
     );
     ensure!(
-        !credential.id.is_empty() && credential.issuer.starts_with("did:key:"),
+        !credential.id.is_empty()
+            && (credential.issuer.starts_with("did:key:")
+                || credential.issuer.starts_with("did:web:")),
         "credential id or issuer is invalid"
     );
     let from = parse_datetime_stamp(&credential.valid_from)?;
@@ -508,6 +529,13 @@ pub(crate) fn parse_datetime_stamp(value: &str) -> Result<(i64, String)> {
 }
 
 pub(crate) fn verify_credential_json(json: &str) -> Result<()> {
+    verify_credential_json_with_trust(json, None)
+}
+
+pub(super) fn verify_credential_json_with_trust(
+    json: &str,
+    trust: Option<&super::trust::TrustStore>,
+) -> Result<()> {
     let mut document: serde_json::Value = serde_json::from_str(json)?;
     let object = document
         .as_object_mut()
@@ -528,7 +556,7 @@ pub(crate) fn verify_credential_json(json: &str) -> Result<()> {
     if serde_json::to_value(&proof)? != proof_value {
         return Err(anyhow!("credential proof contains unsupported fields"));
     }
-    verify_document(&document, &issuer, &proof).map(|_| ())
+    verify_document_with_trust(&document, &issuer, &proof, trust).map(|_| ())
 }
 
 /// Parse a UTC `YYYY-MM-DDTHH:MM:SSZ` timestamp into unix seconds.

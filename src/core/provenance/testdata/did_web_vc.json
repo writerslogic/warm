@@ -1,0 +1,54 @@
+{
+  "document": {
+    "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/multikey/v1"
+    ],
+    "id": "did:web:issuer.example",
+    "verificationMethod": [
+      {
+        "id": "did:web:issuer.example#fact-signing",
+        "type": "Multikey",
+        "controller": "did:web:issuer.example",
+        "publicKeyMultibase": "z6MkfZLRr4u9PCdb7dggWKxaSALZVKQxD55C3f6i9oM7swtE"
+      }
+    ],
+    "assertionMethod": [
+      "did:web:issuer.example#fact-signing"
+    ]
+  },
+  "credential": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2",
+      "https://writerslogic.com/warm/docs/ns/hms/v1.jsonld"
+    ],
+    "id": "urn:example:fact-credential",
+    "type": [
+      "VerifiableCredential",
+      "HMSFactCredential"
+    ],
+    "issuer": "did:web:issuer.example",
+    "validFrom": "2025-05-15T00:00:00Z",
+    "credentialSubject": {
+      "id": "urn:hms:fact:interop",
+      "contentHash": "f17f747f64669bfe7b0f9181a884975a452f9ca490fd505c962b5c25d48413be",
+      "sourceUri": "https://issuer.example/facts/interop",
+      "encodingMethod": "holographic-reduced-representation",
+      "dimensions": 64
+    },
+    "proof": {
+      "type": "DataIntegrityProof",
+      "created": "2026-12-20T07:40:23Z",
+      "verificationMethod": "did:web:issuer.example#fact-signing",
+      "cryptosuite": "eddsa-jcs-2022",
+      "proofPurpose": "assertionMethod",
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://writerslogic.com/warm/docs/ns/hms/v1.jsonld"
+      ],
+      "proofValue": "zb5fEyoUzucGJDcVHpDMYJvMCDRQAY9fRHEmKcHDhp2S8EdKRfPejREFJHr5E7tLPsoiJL5uhUF3EWZaht2wfSuH"
+    }
+  },
+  "content": "A fact signed by an independent issuer.",
+  "source": "https://issuer.example/facts/interop"
+}

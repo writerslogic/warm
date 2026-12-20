@@ -10,9 +10,9 @@
 //! has decided to trust; verification is authentic only when the key that
 //! produced a signature is present in the store.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use ed25519_dalek::VerifyingKey;
 
 use super::{did, status_list};
@@ -25,6 +25,7 @@ use super::{did, status_list};
 #[derive(Default, Clone)]
 pub struct TrustStore {
     keys: HashSet<[u8; 32]>,
+    web_issuers: HashMap<String, super::did_document::AssertionKeys>,
     /// Revocation bitstrings, keyed by the status list credential URL that credentials cite.
     status_lists: HashMap<String, StatusListSnapshot>,
     status_list_publishers: HashMap<String, [u8; 32]>,
@@ -84,6 +85,44 @@ impl TrustStore {
         let pk = did::ed25519_from_did_jwk(did_jwk)?;
         self.keys.insert(pk);
         Ok(self)
+    }
+
+    /// Trust the Ed25519 assertion methods of an independently authenticated `did:web` document.
+    /// A valid replacement atomically supersedes all prior methods for this DID. The caller
+    /// authenticates the document at the expected DID's URL and manages refresh and removal.
+    ///
+    /// # Errors
+    /// Returns an error for a mismatched issuer, invalid document, or unsupported key set.
+    pub fn trust_did_web_document(
+        &mut self,
+        expected_did: &str,
+        document: &[u8],
+    ) -> Result<&mut Self> {
+        let keys = super::did_document::assertion_keys(expected_did, document)?;
+        self.web_issuers.insert(expected_did.to_owned(), keys);
+        Ok(self)
+    }
+
+    /// Remove the trusted document and all of its assertion keys for this DID.
+    pub fn remove_did_web_document(&mut self, did: &str) -> bool {
+        self.web_issuers.remove(did).is_some()
+    }
+
+    pub(super) fn did_web_assertion_keys(
+        &self,
+        did: &str,
+    ) -> Result<&super::did_document::AssertionKeys> {
+        self.web_issuers
+            .get(did)
+            .ok_or_else(|| anyhow!("DID issuer has no trusted document"))
+    }
+
+    pub(super) fn did_web_assertion_key(&self, did: &str, method: &str) -> Result<&VerifyingKey> {
+        self.did_web_assertion_keys(did)?
+            .get(method)
+            .ok_or_else(|| {
+                anyhow!("verification method is not a trusted assertion method for this DID")
+            })
     }
 
     /// Convenience constructor: a store trusting a single verifying key.
@@ -254,12 +293,12 @@ impl TrustStore {
 
     /// Whether the store trusts nothing.
     pub fn is_empty(&self) -> bool {
-        self.keys.is_empty()
+        self.keys.is_empty() && self.web_issuers.is_empty()
     }
 
-    /// Number of distinct trusted keys.
+    /// Number of raw trust anchors and issuer-scoped assertion methods.
     pub fn len(&self) -> usize {
-        self.keys.len()
+        self.keys.len() + self.web_issuers.values().map(BTreeMap::len).sum::<usize>()
     }
 }
 

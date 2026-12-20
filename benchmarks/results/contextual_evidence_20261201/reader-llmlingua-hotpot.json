@@ -1,0 +1,201 @@
+{
+  "arms": {
+    "llmlingua2": {
+      "answer_exact_bits_little_endian": "80840018012010410200",
+      "by_category": {
+        "bridge": {
+          "exact": 6,
+          "n": 67
+        },
+        "comparison": {
+          "exact": 5,
+          "n": 13
+        }
+      },
+      "complete_delivery": 0,
+      "exact": 11,
+      "mean_evidence_tokens": 252.2125,
+      "mean_f1": 0.2216964285714286,
+      "mean_input_tokens": 292.3875,
+      "mean_output_tokens": 6.275,
+      "reader_failures_given_complete": 0,
+      "reader_latency_ms": {
+        "p50": 361.6839825,
+        "p95": 686.1975271499999
+      }
+    }
+  },
+  "case_ids": [
+    "5a80522b5542996402f6a4c1",
+    "5a89fc665542993b751ca9de",
+    "5ab96c93554299743d22eb63",
+    "5ab9587d55429970cfb8ea7e",
+    "5a7b23d355429931da12c9f1",
+    "5a77f4755542992a6e59e01f",
+    "5ab42d6055429942dd415eb0",
+    "5a79d2fe5542994f819ef0c3",
+    "5ae0a09a5542993d6555ebc9",
+    "5a732ab25542991f29ee2d25",
+    "5ab439bd55429942dd415eee",
+    "5a7e6c725542991319bc94a4",
+    "5ae0e8c35542997b2ef7d064",
+    "5ab90d2755429916710eb0f0",
+    "5abdaa0f55429965af743dad",
+    "5ab672165542995eadeeffe0",
+    "5a7dc3275542997cc2c4749c",
+    "5ac35a7e554299741d48a257",
+    "5ae2dfd155429928c423951b",
+    "5ae2c4d75542991a06ce98d0",
+    "5adecc7755429975fa854f9d",
+    "5ab9d2e255429955dce3ed90",
+    "5a72ba1a5542992359bc318b",
+    "5ab6c65e554299710c8d1f58",
+    "5a84edf65542994c784dda8d",
+    "5a84ad3a5542992a431d1a8b",
+    "5ab9fe1255429939ce03dc40",
+    "5a8e5f1f5542995a26add4d6",
+    "5add2dae5542992c1e3a2558",
+    "5a7ce50f55429909bec76869",
+    "5a7499eb55429929fddd8470",
+    "5a8b24f955429949d91db4cd",
+    "5a75da235542992db94736f9",
+    "5a775bab5542994aec3b72a8",
+    "5ae531a95542990ba0bbb1fc",
+    "5ae544d75542990ba0bbb249",
+    "5ac3dfee554299204fd21eab",
+    "5ae0d4c9554299603e418468",
+    "5ae7f1e65542994a481bbe4a",
+    "5a8f6b7c5542992414482abc",
+    "5ac0d981554299012d1db646",
+    "5ab4f8c95542990594ba9cbb",
+    "5a78e9d155429970f5fffdcc",
+    "5abd44d955429933744ab760",
+    "5a8777395542996e4f3087f3",
+    "5a818387554299260e20a291",
+    "5a810c44554299260e20a221",
+    "5ae6911955429908198fa626",
+    "5ab5d9af554299494045f07e",
+    "5a8f51695542992414482a3e",
+    "5ae0a48155429945ae9593df",
+    "5ab7fd6b5542990e739ec7b5",
+    "5ab529965542990594ba9d1e",
+    "5a7def0d5542990b8f503af9",
+    "5a790e69554299148911f9d7",
+    "5a8a70ea55429970aeb702e4",
+    "5ab840e255429934fafe6d3b",
+    "5a7f89c75542994857a76775",
+    "5ae4083755429970de88d885",
+    "5ab85c8d55429934fafe6d84",
+    "5a7302b75542991f9a20c5fd",
+    "5a8c78a8554299585d9e36bc",
+    "5adc0e395542996e685252c1",
+    "5ab322b1554299194fa93570",
+    "5a8b3de95542997f31a41cc3",
+    "5a8fc0065542997ba9cb3318",
+    "5ae5caff554299546bf82f69",
+    "5a7224ab55429971e9dc92dd",
+    "5a74c3f455429979e2882a0a",
+    "5ae357745542992f92d8229b",
+    "5a81db0b5542990a1d231ee2",
+    "5ab82e195542992aa3b8c8a8",
+    "5abde0655542991f6610608b",
+    "5a8b4fcc55429949d91db541",
+    "5ab846e155429919ba4e229c",
+    "5a8bc1565542996e8ac88a0c",
+    "5a7b695f5542997c3ec97156",
+    "5abca6375542993a06baf946",
+    "5a7e02e05542995ed0d1667c",
+    "5a773d8955429966f1a36cc4"
+  ],
+  "cases": 80,
+  "load_ms": 357.44163,
+  "matched_reader_exact": {
+    "adaptive": {
+      "count": 21,
+      "llmlingua2_minus_reference": {
+        "bootstrap_95_pp": [
+          -21.25,
+          -3.75
+        ],
+        "delta_pp": -12.5,
+        "exact_p": 0.012939453125,
+        "gained": 2,
+        "lost": 12
+      }
+    },
+    "flat": {
+      "count": 19,
+      "llmlingua2_minus_reference": {
+        "bootstrap_95_pp": [
+          -18.75,
+          -2.5
+        ],
+        "delta_pp": -10.0,
+        "exact_p": 0.03857421875,
+        "gained": 2,
+        "lost": 10
+      }
+    },
+    "ppr_passages": {
+      "count": 21,
+      "llmlingua2_minus_reference": {
+        "bootstrap_95_pp": [
+          -22.5,
+          -3.75
+        ],
+        "delta_pp": -12.5,
+        "exact_p": 0.021270751953125,
+        "gained": 3,
+        "lost": 13
+      }
+    },
+    "ranked": {
+      "count": 19,
+      "llmlingua2_minus_reference": {
+        "bootstrap_95_pp": [
+          -18.75,
+          -1.25
+        ],
+        "delta_pp": -10.0,
+        "exact_p": 0.057373046875,
+        "gained": 3,
+        "lost": 11
+      }
+    }
+  },
+  "model": {
+    "bytes": 311089056,
+    "files": {
+      "config.json": {
+        "bytes": 1401,
+        "sha256": "439aa0fecf5a5546a1def68b1fc45e538e2c94528ce805378daf091e2bf6e4de"
+      },
+      "generation_config.json": {
+        "bytes": 147,
+        "sha256": "f5a1c7e2be8092018d8835128987edf0111637dd98e90599cc80310fef75d95a"
+      },
+      "model.safetensors": {
+        "bytes": 307867048,
+        "sha256": "495fa51e204676f1a857a9fc13c4c89f3f5ba9f480b898cebca02add25e6d749"
+      },
+      "special_tokens_map.json": {
+        "bytes": 2201,
+        "sha256": "5c87151ef0f72a99d1f766a4c418bd2a1f90aaa30a8e22fe5eca9641daebb64f"
+      },
+      "spiece.model": {
+        "bytes": 791656,
+        "sha256": "d60acb128cf7b7f2536e8f38a5b18a05535c9e14c7a355904270e15b0945ea86"
+      },
+      "tokenizer.json": {
+        "bytes": 2424064,
+        "sha256": "fe2ebbbbde2985be723e0ce18217853e4020c5e9d35bd07be2c27ab9d3ead57a"
+      },
+      "tokenizer_config.json": {
+        "bytes": 2539,
+        "sha256": "fcde0f79bffda3688119c94330866a8fbf8de20ae65a8c492c9bd47c704655a0"
+      }
+    }
+  },
+  "peak_rss_kib": 748404,
+  "prompt": "Answer the question using the sources below. Give a short answer only.\n\n{context}\nQuestion: {question}\nAnswer:"
+}

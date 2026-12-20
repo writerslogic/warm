@@ -805,6 +805,14 @@ impl ProvenanceManager {
         record: &ProvenanceRecord,
         trust: &TrustStore,
     ) -> Result<VerificationResult> {
+        if record.cose_envelope.is_none()
+            && record
+                .issuer_did
+                .as_deref()
+                .is_some_and(|did| did.starts_with("did:web:"))
+        {
+            return verify_record(record, trust);
+        }
         let mut result = self.verify_signatures(record, Some(trust))?;
         let fallback = self.signing_key.verifying_key();
         let key = Self::resolve_cose_verifying_key(record, &fallback);
@@ -862,7 +870,7 @@ impl ProvenanceManager {
                         &vc::validate_fact_credential(&parsed),
                     ));
                     details.push(revocation_detail(
-                        &parsed,
+                        parsed.credential_status.as_ref(),
                         trust.is_some_and(TrustStore::requires_status_lists),
                         |url, index| {
                             let trusted = trust
@@ -995,21 +1003,7 @@ impl ProvenanceManager {
         trust: &TrustStore,
     ) -> Result<serde_json::Value> {
         let embedded = cawg::ica_embedded_bytes(assertion)?;
-        let vc = cawg::verify_cawg_ica(&embedded)?;
-        let issuer = vc
-            .get("issuer")
-            .and_then(|v| {
-                v.as_str()
-                    .or_else(|| v.get("id").and_then(|id| id.as_str()))
-            })
-            .ok_or_else(|| anyhow::anyhow!("CAWG assertion VC has no issuer"))?;
-        let key_bytes = did::ed25519_from_did_jwk(issuer)?;
-        let key = ed25519_dalek::VerifyingKey::from_bytes(&key_bytes)
-            .map_err(|e| anyhow::anyhow!("invalid CAWG issuer key: {e}"))?;
-        if !trust.is_trusted(&key) {
-            return Err(anyhow::anyhow!("CAWG issuer is not trusted: {issuer}"));
-        }
-        Ok(vc)
+        cawg::verify_trusted_cawg_ica(&embedded, trust)
     }
 
     pub fn keri_event_log(&self) -> &RwLock<keri::KeyEventLog> {

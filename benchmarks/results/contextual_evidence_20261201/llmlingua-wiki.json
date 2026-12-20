@@ -1,0 +1,61 @@
+{
+  "cases": 80,
+  "complete_exact_bits_little_endian": "00000000200000200000",
+  "complete_exact_string": 2,
+  "compression_ms": {
+    "p50": 1676.137396,
+    "p95": 5860.478667249999
+  },
+  "context_cache_bytes": 87919,
+  "crop_trailing_padding": true,
+  "load_ms": 766.669412,
+  "matched_complete_evidence": {
+    "adaptive": 42,
+    "flat": 38,
+    "ppr_passages": 24,
+    "ranked": 23
+  },
+  "mean_exact_string_recall": 0.03125,
+  "mean_tokens": 249.5625,
+  "model": {
+    "bytes": 713305183,
+    "files": {
+      "config.json": {
+        "bytes": 875,
+        "sha256": "e6c33ec2f099e659e125efaa8b7bb07a6e65b7d9fc36211c6fa3206e1c399085"
+      },
+      "model.safetensors": {
+        "bytes": 709388104,
+        "sha256": "22b9ecde52fec5c97e8c54a293be768727df95a81c6c8dccb03f262a50c58324"
+      },
+      "special_tokens_map.json": {
+        "bytes": 125,
+        "sha256": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
+      },
+      "tokenizer.json": {
+        "bytes": 2919362,
+        "sha256": "bf1b59b7b11c95f194f51708d918eea378e09d05f84c0e1656dc5180e8117088"
+      },
+      "tokenizer_config.json": {
+        "bytes": 1191,
+        "sha256": "214f78f6c5d034a8b405632d301ee3710eb6f075b3f5faf8241a273a13908746"
+      },
+      "vocab.txt": {
+        "bytes": 995526,
+        "sha256": "fe0fda7c425b48c516fc8f160d594c8022a0808447475c1a7c6d6479763f310c"
+      }
+    }
+  },
+  "paired_adaptive_vs_llmlingua2": {
+    "bootstrap_95_pp": [
+      38.75,
+      61.25000000000001
+    ],
+    "delta_pp": 50.0,
+    "exact_p": 1.8189894035458565e-12,
+    "gained": 40,
+    "lost": 0
+  },
+  "peak_rss_kib": 1367280,
+  "trimmed_cases": 36
+}

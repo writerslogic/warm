@@ -43,8 +43,9 @@ pub use crate::core::types::{
 pub use crate::core::EmbeddingSpace;
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::core::{
-    HistoryBounds, HistoryError, HistoryOptions, HistoryRevision, HistoryView, JournalPosition,
-    RevisionKind, TimeResolution,
+    HistoricalVector, HistoryBounds, HistoryControl, HistoryError, HistoryOptions, HistoryRequest,
+    HistoryRequestError, HistoryResponse, HistoryRevision, HistoryTarget, HistoryView,
+    JournalPosition, RevisionKind, TimeResolution,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::core::{Refresh, WarmCore};

@@ -261,7 +261,7 @@ fn encrypted_store_requires_its_key_and_hides_text() {
 
     assert!(matches!(
         WarmStore::open_blocking(path.clone(), Some(keyed(None))),
-        Err(WarmError::IncompatibleStore { .. })
+        Err(WarmError::Encryption { .. })
     ));
     let wrong = WarmStore::open_blocking(path.clone(), Some(keyed(Some("not-the-key"))));
     assert!(
@@ -274,6 +274,53 @@ fn encrypted_store_requires_its_key_and_hides_text() {
     );
     let store = WarmStore::open_blocking(path, Some(keyed(Some("passphrase-1")))).unwrap();
     assert_eq!(top_ids(&store, "uniquemarkerphrase", None), ["a"]);
+}
+
+#[test]
+fn plaintext_default_preserves_existing_master_key_stores_and_snapshots() {
+    let dir = tempfile::tempdir().unwrap();
+    let plain = open(dir.path());
+    assert!(!plain.stats().unwrap().encrypted);
+    assert!(!dir.path().join("store/master.key").exists());
+
+    let legacy = dir.path().join("legacy");
+    let legacy_path = legacy.display().to_string();
+    {
+        let mut config = writerslogic_warm::core::WarmConfig::default();
+        config.security.encryption_enabled = true;
+        let core =
+            writerslogic_warm::WarmCore::new(1024, Some(legacy_path.clone()), Some(config)).unwrap();
+        let document =
+            serde_json::from_value(serde_json::json!({"id": "legacy", "text": "retained source"}))
+                .unwrap();
+        core.memorize_document(document).unwrap();
+    }
+    let store = WarmStore::open_blocking(legacy_path, Some(small())).unwrap();
+    assert!(store.stats().unwrap().encrypted);
+    assert_eq!(top_ids(&store, "retained", None), ["legacy"]);
+
+    let backup = dir.path().join("backup");
+    let target = dir.path().join("restored");
+    store.snapshot_blocking(backup.display().to_string()).unwrap();
+    let restored = WarmStore::restore_blocking(
+        backup.display().to_string(),
+        target.display().to_string(),
+        Some(small()),
+    )
+    .unwrap();
+    assert!(restored.stats().unwrap().encrypted);
+    assert_eq!(top_ids(&restored, "retained", None), ["legacy"]);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        for path in [backup, target] {
+            let mode = std::fs::metadata(path.join("master.key"))
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+    }
 }
 
 fn walk(root: &std::path::Path) -> Vec<std::path::PathBuf> {

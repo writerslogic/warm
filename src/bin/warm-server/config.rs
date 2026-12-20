@@ -154,6 +154,12 @@ pub struct Config {
     /// Maximum top_k.
     #[arg(long, env = writerslogic_warm::compatibility::env_name("WARM_MAX_TOP_K", "HMS_MAX_TOP_K"), default_value_t = 100)]
     pub max_top_k: u32,
+    /// Estimated decoded state bytes per historical query.
+    #[arg(long, env = "WARM_MAX_HISTORY_STATE_BYTES", default_value_t = 64 * 1024 * 1024)]
+    pub max_history_state_bytes: usize,
+    /// Cooperative deadline for a historical query, including the wait for compaction.
+    #[arg(long, env = "WARM_HISTORY_TIMEOUT_MS", default_value_t = 5000)]
+    pub history_timeout_ms: u64,
     /// Route of unfiltered vector queries: `auto` (the graph index once maintenance built one,
     /// the exact scan otherwise), `exact` (always the exact scan) or `graph` (409 until a graph
     /// index is built). A request's `index` field overrides it.
@@ -334,6 +340,9 @@ impl Config {
         }
         if self.max_tenants == 0 || self.max_top_k == 0 || self.max_body_bytes == 0 {
             bail!("--max-tenants, --max-top-k and --max-body-bytes must be positive");
+        }
+        if self.max_history_state_bytes == 0 || !(1..=600_000).contains(&self.history_timeout_ms) {
+            bail!("--max-history-state-bytes must be positive and --history-timeout-ms must be 1..=600000");
         }
         if !self.rate_limit_rps.is_finite() || self.rate_limit_rps < 0.0 {
             bail!("--rate-limit-rps must be a finite number >= 0");

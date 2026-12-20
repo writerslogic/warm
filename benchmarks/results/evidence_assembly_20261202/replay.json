@@ -1,0 +1,55 @@
+{
+  "candidate_sha256": "b56414738a1c90a8508f893e70dcf52f99d823e09c8f112ccc9284a64b3527d7",
+  "families": {
+    "hotpot": {
+      "assembly_calls_per_second": {
+        "candidate": 427.4219178901821,
+        "incumbent": 264.9352480569322
+      },
+      "assembly_ms": {
+        "candidate": {
+          "p50": 2.3003609999999997,
+          "p95": 3.944206849999999
+        },
+        "incumbent": {
+          "p50": 3.7266114999999997,
+          "p95": 6.59814755
+        }
+      },
+      "cases": 320,
+      "identical": 1600,
+      "oracle_append_only_headroom": {
+        "complete": 238,
+        "fits_after_inserting_gold_into_incumbent": 3,
+        "incomplete_with_all_sources": 38,
+        "source_missing_from_delivery_pool": 44
+      }
+    },
+    "wiki": {
+      "assembly_calls_per_second": {
+        "candidate": 362.6412826327157,
+        "incumbent": 227.0776305911688
+      },
+      "assembly_ms": {
+        "candidate": {
+          "p50": 2.4916165,
+          "p95": 5.60084595
+        },
+        "incumbent": {
+          "p50": 3.7868795,
+          "p95": 9.628277899999995
+        }
+      },
+      "cases": 320,
+      "identical": 1600,
+      "oracle_append_only_headroom": {
+        "complete": 243,
+        "fits_after_inserting_gold_into_incumbent": 8,
+        "incomplete_with_all_sources": 57,
+        "source_missing_from_delivery_pool": 20
+      }
+    }
+  },
+  "incumbent_sha256": "1e62a138b38a788d42f26be148d6104c5a58ea64192fc3e3326fb514c674fc3b",
+  "rounds": 5
+}

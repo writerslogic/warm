@@ -15,6 +15,19 @@ void documentIndexTrained
 const results = await memory.search('backups', { filter: { project: 'alpha' }, k: 3 })
 const documentId: string | undefined = results[0]?.documentId
 void documentId
+const history = await warm.queryHistory({ kind: 'bounds' })
+if (history.kind === 'bounds') {
+  const offset: number = history.bounds.latest.offset
+  const at = { position: history.bounds.latest }
+  const historical = await warm.queryHistory({ kind: 'document', at, id: 'guide' })
+  if (historical.kind === 'document') {
+    const text: string | null | undefined = historical.document?.text
+    void text
+  }
+  void offset
+}
+// @ts-expect-error document history requires a position or time
+await warm.queryHistory({ kind: 'document', id: 'guide' })
 const embedder: Embedder = await createLocalEmbedder({ modelPath: './model', modelId: 'example', revision: '1' })
 const values: ArrayLike<number> = await embedder.encodeQuery('query')
 void values

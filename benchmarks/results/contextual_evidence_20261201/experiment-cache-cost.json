@@ -1,0 +1,158 @@
+{
+  "columns": [
+    "logical_bytes",
+    "allocated_bytes"
+  ],
+  "entries": {
+    "dev": {
+      "cost.json": [
+        282,
+        4096
+      ],
+      "passages.f32": [
+        3641856,
+        3645440
+      ],
+      "passages.keys": [
+        154115,
+        155648
+      ],
+      "queries.f32": [
+        368640,
+        368640
+      ],
+      "queries.keys": [
+        15600,
+        16384
+      ],
+      "reader-contexts.jsonl": [
+        3128348,
+        3129344
+      ]
+    },
+    "direct-hotpot": {
+      "cost.json": [
+        279,
+        4096
+      ],
+      "passages.f32": [
+        1224192,
+        1224704
+      ],
+      "passages.keys": [
+        51805,
+        53248
+      ],
+      "queries.f32": [
+        122880,
+        122880
+      ],
+      "queries.keys": [
+        5200,
+        8192
+      ],
+      "read-contexts.jsonl": [
+        530869,
+        532480
+      ]
+    },
+    "direct-wiki": {
+      "cost.json": [
+        278,
+        4096
+      ],
+      "passages.f32": [
+        1228800,
+        1228800
+      ],
+      "passages.keys": [
+        52000,
+        53248
+      ],
+      "queries.f32": [
+        122880,
+        122880
+      ],
+      "queries.keys": [
+        5200,
+        8192
+      ],
+      "read-contexts.jsonl": [
+        511800,
+        512000
+      ]
+    },
+    "hotpot": {
+      "cost.json": [
+        280,
+        4096
+      ],
+      "passages.f32": [
+        3675648,
+        3678208
+      ],
+      "passages.keys": [
+        155545,
+        155648
+      ],
+      "queries.f32": [
+        368640,
+        368640
+      ],
+      "queries.keys": [
+        15600,
+        16384
+      ],
+      "reader-contexts.jsonl": [
+        3159439,
+        3162112
+      ]
+    },
+    "native-profile-inputs": {
+      "documents.jsonl": [
+        21678127,
+        21680128
+      ],
+      "queries.jsonl": [
+        2055127,
+        2056192
+      ]
+    },
+    "weights": {
+      "flan": [
+        307867048,
+        307871744
+      ],
+      "llmlingua": [
+        709388104,
+        709394432
+      ]
+    },
+    "wiki": {
+      "cost.json": [
+        275,
+        4096
+      ],
+      "passages.f32": [
+        3686400,
+        3686400
+      ],
+      "passages.keys": [
+        156000,
+        159744
+      ],
+      "queries.f32": [
+        368640,
+        368640
+      ],
+      "queries.keys": [
+        15600,
+        16384
+      ],
+      "reader-contexts.jsonl": [
+        2867325,
+        2871296
+      ]
+    }
+  }
+}

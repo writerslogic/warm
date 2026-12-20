@@ -348,6 +348,105 @@
         ],
         "type": "object"
       },
+      "DocumentRecord": {
+        "description": "A stored document as the store holds it: first chunk's text, metadata and version.",
+        "properties": {
+          "chunkCount": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "metadata": true,
+          "sourceUri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "description": "Text of the first chunk; `None` for a document stored without text. A document that\nfit one chunk when stored reads back exactly (modulo leading and trailing whitespace).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "metadata",
+          "chunkCount"
+        ],
+        "type": "object"
+      },
+      "DocumentResult": {
+        "properties": {
+          "documentId": {
+            "type": "string"
+          },
+          "endByte": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lexicalScore": {
+            "format": "double",
+            "type": "number"
+          },
+          "metadata": true,
+          "score": {
+            "format": "double",
+            "type": "number"
+          },
+          "semanticScore": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sourceUri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startByte": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "documentId",
+          "version",
+          "metadata",
+          "startByte",
+          "endByte",
+          "score",
+          "lexicalScore"
+        ],
+        "type": "object"
+      },
       "ExplainReply": {
         "properties": {
           "explanation": {
@@ -959,6 +1058,45 @@
         ],
         "type": "object"
       },
+      "HistoricalVector": {
+        "description": "Active indices of a retained raw hypervector.",
+        "properties": {
+          "dimensions": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "indices": {
+            "items": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dimensions",
+          "indices"
+        ],
+        "type": "object"
+      },
+      "HistoryBounds": {
+        "description": "The retained history of the live generation.",
+        "properties": {
+          "latest": {
+            "$ref": "#/components/schemas/JournalPosition"
+          },
+          "oldest": {
+            "$ref": "#/components/schemas/JournalPosition"
+          }
+        },
+        "required": [
+          "oldest",
+          "latest"
+        ],
+        "type": "object"
+      },
       "HistoryMode": {
         "description": "Which facts recall returns.",
         "oneOf": [
@@ -992,6 +1130,335 @@
           "history"
         ],
         "type": "object"
+      },
+      "HistoryRequest": {
+        "description": "Read-only access to retained document and raw vector history.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Discover the currently retained boundaries.",
+            "properties": {
+              "kind": {
+                "const": "bounds",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Read one document at a boundary.",
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/HistoryTarget"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "document",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "at",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Retrieve passages at a boundary using lexical and supplied dense query signals.",
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/HistoryTarget"
+              },
+              "kind": {
+                "const": "search",
+                "type": "string"
+              },
+              "options": {
+                "$ref": "#/components/schemas/SearchOptions",
+                "default": {
+                  "bm25B": null,
+                  "bm25K1": null,
+                  "candidateLimit": null,
+                  "documentIds": null,
+                  "embedding": null,
+                  "filter": null,
+                  "fusion": null,
+                  "k": null,
+                  "lexicalWeight": null,
+                  "minSemanticScore": null,
+                  "semanticWeight": null,
+                  "sourceUri": null
+                }
+              },
+              "query": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "at",
+              "query"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Read a raw sparse hypervector at a boundary.",
+            "properties": {
+              "at": {
+                "$ref": "#/components/schemas/HistoryTarget"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "vector",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "at",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "List revisions visible at any boundary in a closed interval.",
+            "properties": {
+              "from": {
+                "$ref": "#/components/schemas/JournalPosition"
+              },
+              "kind": {
+                "const": "revisions",
+                "type": "string"
+              },
+              "limit": {
+                "default": 100,
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "to": {
+                "$ref": "#/components/schemas/JournalPosition"
+              }
+            },
+            "required": [
+              "kind",
+              "from",
+              "to"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "HistoryResponse": {
+        "description": "A response to a read-only history request.",
+        "oneOf": [
+          {
+            "description": "Bounds for the live journal generation.",
+            "properties": {
+              "bounds": {
+                "$ref": "#/components/schemas/HistoryBounds"
+              },
+              "kind": {
+                "const": "bounds",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "bounds"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The document, if it existed at the resolved position.",
+            "properties": {
+              "document": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DocumentRecord"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "const": "document",
+                "type": "string"
+              },
+              "position": {
+                "$ref": "#/components/schemas/JournalPosition"
+              }
+            },
+            "required": [
+              "kind",
+              "position"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The search hits at the resolved position.",
+            "properties": {
+              "kind": {
+                "const": "search",
+                "type": "string"
+              },
+              "position": {
+                "$ref": "#/components/schemas/JournalPosition"
+              },
+              "results": {
+                "items": {
+                  "$ref": "#/components/schemas/DocumentResult"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "position",
+              "results"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The vector, if it existed at the resolved position.",
+            "properties": {
+              "kind": {
+                "const": "vector",
+                "type": "string"
+              },
+              "position": {
+                "$ref": "#/components/schemas/JournalPosition"
+              },
+              "vector": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/HistoricalVector"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "position"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Metadata describing the revisions in the requested interval.",
+            "properties": {
+              "kind": {
+                "const": "revisions",
+                "type": "string"
+              },
+              "revisions": {
+                "items": {
+                  "$ref": "#/components/schemas/HistoryRevision"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "revisions"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "HistoryRevision": {
+        "description": "One write of an id, live at some position of an interval.",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JournalPosition"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The position after the frame that replaced or deleted it, when within the interval."
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RevisionKind"
+          },
+          "version": {
+            "description": "The document version; `None` for vectors.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "written": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JournalPosition"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The position after the frame that wrote it; `None` when older than the oldest\nretained position."
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "HistoryTarget": {
+        "description": "A retained boundary or an ingest time in milliseconds.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "position": {
+                "$ref": "#/components/schemas/JournalPosition"
+              }
+            },
+            "required": [
+              "position"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "timeMs": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "timeMs"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "IdMatch": {
         "description": "One vector match without stored text or metadata.",
@@ -1034,6 +1501,24 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "JournalPosition": {
+        "description": "A frame boundary in one journal generation: the state after every frame that starts\nbefore `offset`.",
+        "properties": {
+          "generation": {
+            "type": "string"
+          },
+          "offset": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "generation",
+          "offset"
         ],
         "type": "object"
       },
@@ -1892,6 +2377,13 @@
         ],
         "type": "object"
       },
+      "RevisionKind": {
+        "enum": [
+          "document",
+          "vector"
+        ],
+        "type": "string"
+      },
       "SearchHit": {
         "description": "One text search hit. `text` and `metadata` are present only when named in `include`.",
         "properties": {
@@ -1978,6 +2470,110 @@
         "required": [
           "query"
         ],
+        "type": "object"
+      },
+      "SearchOptions": {
+        "properties": {
+          "bm25B": {
+            "default": null,
+            "description": "BM25 length normalization `b` in `[0, 1]`; the default scores exactly as before (0.75).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "bm25K1": {
+            "default": null,
+            "description": "BM25 term-frequency saturation `k1`; the default scores exactly as before this option\nexisted (1.2).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "candidateLimit": {
+            "default": null,
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "documentIds": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "embedding": {
+            "default": null,
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "filter": {
+            "default": null
+          },
+          "fusion": {
+            "default": null,
+            "description": "How the lexical and semantic lists combine: `\"blend\"` (default) adds each list's\nmin-max normalized scores over its top `candidateLimit`, weighted by `lexicalWeight`\nand `semanticWeight`; `\"rrf\"` is reciprocal rank fusion with k = 60.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "k": {
+            "default": null,
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lexicalWeight": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "minSemanticScore": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "semanticWeight": {
+            "default": null,
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sourceUri": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Snapshot": {
@@ -2174,7 +2770,7 @@
     },
     "summary": "WARM HTTP service",
     "title": "warm-server",
-    "version": "0.7.10"
+    "version": "0.8.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2689,9 +3285,18 @@
             }
           },
           {
-            "description": "Default true: the journal is rewritten and what the deleted document left behind is scrubbed before the call returns. false leaves the deleted frame in the journal until a later compaction.",
+            "description": "Default true. Records a pending purge for verified compaction. Set false to leave the deleted frame in the journal until ordinary compaction.",
             "in": "query",
             "name": "purge",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Default false. With purge enabled, wait for verified compaction before acknowledging deletion.",
+            "in": "query",
+            "name": "synchronous",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -2808,6 +3413,66 @@
           }
         ],
         "summary": "Read one retained chunk and its document metadata (up to 8 MiB of text). Missing retained text is null; missing documents/chunks return 404. Byte spans do not reconstruct omitted whitespace or unretained text.",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/history": {
+      "post": {
+        "operationId": "queryHistory",
+        "parameters": [
+          {
+            "description": "Tenant whose store is used: 1..=64 of [A-Za-z0-9_-]. Defaults to the key's only tenant, else \"default\".",
+            "in": "header",
+            "name": "X-Tenant-ID",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryResponse"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error (RFC 9457 problem details)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          }
+        ],
+        "summary": "Read retained document and raw vector history by journal position, ingest time or interval.",
         "tags": [
           "documents"
         ]

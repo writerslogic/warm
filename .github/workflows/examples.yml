@@ -84,14 +84,18 @@ jobs:
             examples/external-embeddings.mjs; do
             node "$example"
           done
-      - name: README and quickstart Node snippets run against the packed package
+      - name: README and quickstart Node snippets run against the packed packages
         run: |
           set -euo pipefail
           consumer="$RUNNER_TEMP/consumer"
-          mkdir -p "$consumer"
+          mkdir -p "$consumer" "$RUNNER_TEMP/bindings"
+          # The binary lives in a platform package; pack this build as the one npm selects here.
+          cp writerslogic-warm.node "$RUNNER_TEMP/bindings/writerslogic-warm.linux-x64-gnu.node"
+          node scripts/ci/npm-platform-packages.cjs "$RUNNER_TEMP/bindings" "$RUNNER_TEMP/staging" --allow-partial
+          platform=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" --json "$RUNNER_TEMP/staging/linux-x64-gnu" | jq -r '.[0].filename')
           tarball=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" --json | jq -r '.[0].filename')
           echo '{"private": true}' > "$consumer/package.json"
-          npm install --prefix "$consumer" --ignore-scripts --omit=optional --no-audit "$RUNNER_TEMP/$tarball"
+          npm install --prefix "$consumer" --ignore-scripts --omit=optional --no-audit "$RUNNER_TEMP/$platform" "$RUNNER_TEMP/$tarball"
           WARM_JS_CONSUMER_DIR="$consumer" python3 scripts/check-readme-snippets.py js
 
   quickstart-python:
@@ -129,6 +133,21 @@ jobs:
           # The documented command, with the built wheel in place of PyPI: no source build of this checkout.
           uv run --no-project --with "$(ls "$RUNNER_TEMP"/wheel/*.whl)" python examples/quickstart/python/quickstart.py | tee "$RUNNER_TEMP/python.out"
           awk '/^query /,/^top-1 correct/' "$RUNNER_TEMP/python.out" | diff - examples/quickstart/expected-search-python.txt
+
+  quickstart-python-embedded:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: The landing-page Python snippet runs against warm-python from PyPI
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          uv run --isolated --no-project --python 3.12 --with warm-python \
+            python "$GITHUB_WORKSPACE/examples/quickstart/python/embedded.py" | tee embedded.out
+          test "$(cat embedded.out)" = "backups operations.md"
 
   docs-integration-quickstarts:
     runs-on: ubuntu-latest

@@ -27,8 +27,9 @@ mod history;
 mod image;
 mod index_cache;
 pub use history::{
-    HistoryBounds, HistoryError, HistoryOptions, HistoryRevision, HistoryView, JournalPosition,
-    RevisionKind, TimeResolution,
+    HistoricalVector, HistoryBounds, HistoryControl, HistoryError, HistoryOptions, HistoryRequest,
+    HistoryRequestError, HistoryResponse, HistoryRevision, HistoryTarget, HistoryView,
+    JournalPosition, RevisionKind, TimeResolution,
 };
 pub(crate) mod journal;
 pub(crate) mod knowledge;

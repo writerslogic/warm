@@ -1,10 +1,11 @@
 // Copyright 2024-2026 WritersLogic Contributors
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import test from 'node:test'
 import { WarmClient, WarmError } from '../dist/index.js'
-import { API_KEY, ids, vector, warmServer } from './support.mjs'
+import { API_KEY, DIM, ids, vector, warmServer } from './support.mjs'
 
 const serviceError = (status, code) => error => error instanceof WarmError &&
   error.status === status && error.statusCode === status && error.code === code &&
@@ -69,6 +70,80 @@ test('portable client against the actual warm-server HTTP API', { timeout: 60000
     assert.equal((await warm.readDocumentChunk('vector-only')).text, null)
     await warm.deleteDocument(id)
     await assert.rejects(() => warm.readDocumentChunk(id), serviceError(404, 'not_found'))
+  })
+
+  await t.test('retained history returns precise old passages and invalidates them after purge', async () => {
+    const warm = client('journal_history')
+    const id = 'source'
+    await warm.addDocuments([{ id, text: 'café🙂 before', vector: vector(0) }])
+    const { bounds: { latest: position } } = await warm.queryHistory({ kind: 'bounds' })
+    const at = { position }
+    await warm.addDocuments([{ id, text: 'after', vector: vector(1) }])
+    const { document } = await warm.queryHistory({ kind: 'document', id, at })
+    assert.equal(document.text, 'café🙂 before')
+    const { results } = await warm.queryHistory({ kind: 'search', query: 'before', at })
+    assert.equal(results[0].text, document.text)
+    assert.equal(results[0].endByte, Buffer.byteLength(document.text))
+    await warm.deleteDocument(id, { synchronous: true })
+    await assert.rejects(() => warm.queryHistory({ kind: 'document', id, at }),
+      serviceError(409, 'history_unavailable'))
+  })
+
+  // The fixture tests/integration_tests/server_history.rs checks against the Rust API: each
+  // read at each recorded position is the same through the SDK as over raw HTTP.
+  await t.test('every retained position answers through the SDK as over raw HTTP', async () => {
+    const fixture = JSON.parse(await readFile(new URL('../../../../tests/fixtures/history_views_v1.json', import.meta.url), 'utf8'))
+    const warm = client(fixture.tenant)
+    const unit = axis => Array.from({ length: DIM }, (_, i) => (i === axis ? 1 : 0))
+    const reads = position => {
+      const at = { position }
+      return [
+        ...fixture.documents.map(id => ({ kind: 'document', id, at })),
+        ...fixture.searches.map(({ query, options, axis }) => ({
+          kind: 'search', at, query, options: axis === undefined ? options : { ...options, embedding: unit(axis) },
+        })),
+        ...fixture.vectors.map(id => ({ kind: 'vector', id, at })),
+      ]
+    }
+    const latest = async () => (await warm.queryHistory({ kind: 'bounds' })).bounds.latest
+    const positions = [await latest()]
+    let anchorTime
+    for (const step of fixture.steps) {
+      if (step.op === 'add') {
+        await warm.addDocuments(step.documents.map(({ id, text, axis, metadata = {} }) => ({ id, text, vector: unit(axis), metadata })))
+      } else if (step.op === 'remember') {
+        anchorTime = (await warm.memory.remember(step.fact.text, { id: step.fact.id })).ingestTime
+      } else {
+        assert.equal(step.op, 'delete')
+        await warm.deleteDocument(step.id)
+      }
+      positions.push(await latest())
+    }
+    const requests = positions.flatMap(position => [...reads(position), { kind: 'revisions', from: positions[0], to: position }])
+    requests.push({ kind: 'document', id: fixture.anchor.id, at: { timeMs: anchorTime } })
+    for (const request of requests) {
+      const response = await fetch(`${server.url}/api/v1/history`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${server.apiKey}`, 'x-tenant-id': fixture.tenant, 'content-type': 'application/json' },
+        body: JSON.stringify(request),
+      })
+      const expected = await response.json()
+      assert.equal(response.status, 200, JSON.stringify({ request, expected }))
+      assert.deepEqual(await warm.queryHistory(request), expected, JSON.stringify(request))
+    }
+    const anchored = await warm.queryHistory(requests.at(-1))
+    assert.deepEqual(anchored.position, positions[fixture.anchor.step + 1])
+    assert.match(anchored.document.text, /^Holographic/)
+
+    const { purge } = fixture
+    await warm.deleteDocument(purge.id, { synchronous: true })
+    for (const position of positions) {
+      await assert.rejects(() => warm.queryHistory({ kind: 'document', id: purge.deleted, at: { position } }),
+        serviceError(409, 'history_unavailable'))
+    }
+    for (const request of reads(await latest())) {
+      assert.ok(!JSON.stringify(await warm.queryHistory(request)).includes(purge.marker), JSON.stringify(request))
+    }
   })
 
   await t.test('authentication and tenant isolation cover both document and memory APIs', async () => {

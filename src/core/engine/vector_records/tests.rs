@@ -461,7 +461,7 @@ fn filtered_record_ranking_matches_canonical_vector_search() -> Result<()> {
 }
 
 #[test]
-fn cold_exact_defers_graph_until_automatic_or_graph_search() -> Result<()> {
+fn cold_auto_defers_graph_until_explicit_graph_search() -> Result<()> {
     let root = tempfile::tempdir()?;
     let core = open(root.path())?;
     let operations = (0..documents::DEFAULT_GRAPH_MIN_ROWS)
@@ -470,9 +470,22 @@ fn cold_exact_defers_graph_until_automatic_or_graph_search() -> Result<()> {
         })
         .collect();
     core.mutate_vector_records(operations, &Default::default())?;
-    let exact = core.query_vector_records(&[0.0, 1.0, 0.0], 1, &Default::default())?;
+    drop(core);
+    let core = open(root.path())?;
+    let auto = VectorRecordQueryOptions {
+        mode: Some("auto".into()),
+        ..Default::default()
+    };
     assert_eq!(
-        exact.diagnostics.route,
+        core.query_vector_records(&[0.0, 1.0, 0.0], 1, &auto)?
+            .diagnostics
+            .route,
+        documents::VectorSearchRoute::FullExact
+    );
+    assert_eq!(
+        core.query_vector_records(&[0.0, 1.0, 0.0], 1, &auto)?
+            .diagnostics
+            .route,
         documents::VectorSearchRoute::FullExact
     );
     let status = core.vector_index_status();
@@ -490,6 +503,12 @@ fn cold_exact_defers_graph_until_automatic_or_graph_search() -> Result<()> {
         documents::VectorSearchRoute::FullGraph
     );
     assert!(core.vector_index_status().graph);
+    assert_eq!(
+        core.query_vector_records(&[0.0, 1.0, 0.0], 1, &auto)?
+            .diagnostics
+            .route,
+        documents::VectorSearchRoute::FullGraph
+    );
     Ok(())
 }
 

@@ -64,20 +64,29 @@ impl Inner {
         if path.is_empty() {
             return Err(WarmError::invalid("path must not be empty"));
         }
-        let config = options.to_config()?;
-        let core = guarded(|| {
-            Ok(WarmCore::new(
-                options.dimensions,
-                Some(path.to_owned()),
-                Some(config),
-            )?)
+        let requested_key = options.encryption_key.is_some();
+        let (core, encrypted) = guarded(|| {
+            let open = |config| {
+                WarmCore::new(options.dimensions, Some(path.to_owned()), Some(config))
+                    .map_err(WarmError::from)
+            };
+            match open(options.to_config()?) {
+                Ok(core) => Ok((core, requested_key)),
+                Err(WarmError::IncompatibleStore { .. }) if !requested_key => {
+                    // Older bindings without a passphrase inherited the core's master-key default.
+                    let mut config = options.to_config()?;
+                    config.security.plaintext = false;
+                    open(config).map(|core| (core, true))
+                }
+                Err(error) => Err(error),
+            }
         })?;
         Ok(Arc::new(Self {
             core: RwLock::new(Some(Arc::new(core))),
             gate: RwLock::new(()),
             path: std::fs::canonicalize(path)?,
             dimensions: options.dimensions,
-            encrypted: options.encryption_key.is_some(),
+            encrypted,
         }))
     }
 

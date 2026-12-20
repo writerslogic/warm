@@ -1,6 +1,6 @@
 {
   "name": "warm-sdk",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Portable HTTP client for WARM document search and temporal agent memory",
   "license": "Apache-2.0",
   "author": "WritersLogic, Inc. <david@writerslogic.com>",
@@ -10,13 +10,24 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-      "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     }
   },
-  "files": ["dist", "README.md"],
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "sideEffects": false,
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "build": "node scripts/require-node.mjs && tsup",
     "typecheck": "tsc6 --noEmit",
@@ -33,6 +44,15 @@
     "directory": "bindings/js/warm-sdk"
   },
   "homepage": "https://writerslogic.com/warm",
-  "bugs": { "url": "https://github.com/writerslogic/warm/issues" },
-  "keywords": ["memory", "agents", "search", "http", "typescript", "warm"]
+  "bugs": {
+    "url": "https://github.com/writerslogic/warm/issues"
+  },
+  "keywords": [
+    "memory",
+    "agents",
+    "search",
+    "http",
+    "typescript",
+    "warm"
+  ]
 }

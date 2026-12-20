@@ -17,6 +17,7 @@
 [Website](https://writerslogic.com/warm) ·
 [Docs](https://writerslogic.com/warm/docs/) ·
 [Quickstart](docs/quickstart.md) ·
+[Compatibility](docs/security.md#stability-and-compatibility) ·
 [Contribute](CONTRIBUTING.md)
 
 ---
@@ -29,6 +30,15 @@ document search, a graph vector index, a memory API (`remember`, `recall`, `forg
 vector-symbolic fact store. Use it inside your application, over HTTP, or from an MCP client. The
 library makes no network calls and sends no telemetry. Document search is conventional hybrid
 retrieval; the holographic part is the vector-symbolic layer ([concepts](docs/concepts.md)).
+
+Persistent local memory for an MCP client, with no server to run and no account:
+
+```sh
+npx -y warm-mcp
+```
+
+Configuration for Claude Code, Codex CLI, Gemini CLI, VS Code, Cursor and others is in
+[`integrations/editors`](integrations/editors).
 
 <!-- warm-packages:start -->
 ## WARM packages
@@ -121,18 +131,24 @@ async function main() {
 main().catch(error => { console.error(error); process.exit(1) })
 ```
 
-Python, against a running `warm-server` (`WARM_API_KEY=change-me warm-server --input-dim 384`):
+Python, embedded engine (`uv pip install warm-python`). The engine runs in your process; there is
+no server to start:
 
 ```python
-from writerslogic_warm_sdk import WarmClient
+from writerslogic_warm import Warm
 
-client = WarmClient(url="http://127.0.0.1:8080", api_key="change-me", tenant_id="demo")
-client.memory.remember_many([{"id": "backups", "text": "Restore deleted documents from verified backups."}])
-print(client.memory.recall("restore backups", k=3))
+# 4,096-dimension store in ./memory; nothing leaves this machine.
+warm = Warm(4096, "./memory")
+warm.memorize_document({"id": "backups",
+                        "text": "Restore deleted documents from verified backups.",
+                        "sourceUri": "operations.md", "version": "1",
+                        "metadata": {"project": "alpha"}})
+hit = warm.search_documents("restore backups")[0]
+print(hit["documentId"], hit["sourceUri"])
 ```
 
-The [quickstart](docs/quickstart.md) covers the JavaScript client, MCP and facts that change over
-time. Runnable versions with a SQLite FTS5 comparison are in
+The [quickstart](docs/quickstart.md) covers the Python and JavaScript HTTP clients for
+`warm-server`, MCP and facts that change over time. Runnable versions with a SQLite FTS5 comparison are in
 [`examples/quickstart`](examples/quickstart).
 
 ## Benchmarks
