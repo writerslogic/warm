@@ -5,6 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
+## [0.8.2] - 2026-12-21
+
+### Fixed
+
+- WARM asset signing names the trust lists that C2PA validation results cite. Ingredients are
+  validated only against the claim-signing and timestamp lists, under the URIs the release pins:
+  the official C2PA trust list URIs for a conformance assessment. Before this change, results named
+  the lists `https://c2pa-rs/unknown_trust_list_<sha256>`. A test root is now its own list, named
+  `session-test-certificates` in an assessment, and is trusted only to verify the generator's own
+  test-signed output.
+
 ## [0.8.1] - 2026-12-20
 
 ### Changed
