@@ -229,5 +229,23 @@ class ReportPolicy(unittest.TestCase):
                 self.assertFalse(self.accepts(report, True))
 
 
+class TrustSetTest(unittest.TestCase):
+    PEM = b"-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n"
+
+    def test_ingredients_use_only_the_named_lists_and_the_test_root_only_verifies(self):
+        trust = generator.trust_sets(self.PEM, "https://lists.example/claim.pem", self.PEM,
+                                     "https://lists.example/tsa.pem", self.PEM, "session-test-certificates")
+        self.assertEqual([(entry["kind"], entry["uri"]) for entry in trust["sign"]],
+                         [("manifest", "https://lists.example/claim.pem"), ("tsa", "https://lists.example/tsa.pem")])
+        self.assertEqual(trust["verify"], [*trust["sign"], {"kind": "manifest", "uri": "session-test-certificates",
+                                                             "pem": self.PEM.decode()}])
+
+    def test_unnamed_duplicate_or_malformed_lists_are_rejected(self):
+        for claim_uri, tsa_uri, tsa in (("", "t", self.PEM), ("same", "same", self.PEM), ("has space", "t", self.PEM),
+                                         ("c", "t", b"not a certificate"), ("c" * 513, "t", self.PEM)):
+            with self.subTest(claim_uri=claim_uri[:8], tsa_uri=tsa_uri), self.assertRaises(generator.Rejected):
+                generator.trust_sets(self.PEM, claim_uri, tsa, tsa_uri)
+
+
 if __name__ == "__main__":
     unittest.main()

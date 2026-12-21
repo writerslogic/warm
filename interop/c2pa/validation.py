@@ -5,6 +5,7 @@
 
 import argparse
 import datetime as dt
+import json
 import os
 import re
 import sys
@@ -14,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from generator import (MAX_ASSET, MAX_CONFIG, MAX_PROVENANCE, MAX_REPORT, PRODUCT_VERSION,
                        Rejected, parse_json, pin_file, private_directory, read_file, require, run,
-                       safe_environment)
+                       safe_environment, content_uri, trust_sets)
 
 
 def validation_time(value):
@@ -47,15 +48,20 @@ def validate(args):
             and config["product_version"] == PRODUCT_VERSION, "Invalid assessment runtime receipt")
     engine, _ = pin_file(config["engine"])
     clock, _ = pin_file(config["clock"])
-    snapshots = [read_file(args.asset, MAX_ASSET),
-                 read_file(args.c2pa_trust, MAX_PROVENANCE), read_file(args.tsa_trust, MAX_PROVENANCE)]
+    asset = read_file(args.asset, MAX_ASSET)
+    claim, tsa = read_file(args.c2pa_trust, MAX_PROVENANCE), read_file(args.tsa_trust, MAX_PROVENANCE)
+    test = read_file(args.test_trust, MAX_PROVENANCE) if args.test_trust else None
+    require(args.test_trust_uri is None or test is not None, "Test trust URI given without a test trust list")
+    anchors = trust_sets(claim, args.c2pa_trust_uri or content_uri("manifest", claim),
+                         tsa, args.tsa_trust_uri or content_uri("tsa", tsa), test,
+                         args.test_trust_uri or (content_uri("test", test) if test is not None else None))["verify"]
     previous = os.umask(0o077)
     try:
         with private_directory(prefix="warm-c2pa-validation-") as temporary:
             stage = Path(temporary)
-            paths = [stage / name for name in ("asset.png", "manifest.pem", "tsa.pem")]
-            for path, data in zip(paths, snapshots):
-                path.write_bytes(data)
+            paths = [stage / "asset.png", stage / "trust.json"]
+            paths[0].write_bytes(asset)
+            paths[1].write_text(json.dumps({"anchors": anchors}))
             environment = safe_environment()
             environment["DYLD_INSERT_LIBRARIES"] = str(clock)
             environment["HMS_C2PA_VALIDATION_EPOCH"] = f"{seconds}:{nanoseconds}"
@@ -79,6 +85,10 @@ def main():
     parser.add_argument("asset", type=Path)
     parser.add_argument("c2pa_trust", type=Path)
     parser.add_argument("tsa_trust", type=Path)
+    parser.add_argument("--c2pa-trust-uri", help="URI naming the claim-signing trust list (default: a content URN)")
+    parser.add_argument("--tsa-trust-uri", help="URI naming the timestamp trust list (default: a content URN)")
+    parser.add_argument("--test-trust", type=Path, help="Test root, trusted as its own claim-signing list")
+    parser.add_argument("--test-trust-uri", help="URI naming the test trust list (default: a content URN)")
     parser.add_argument("time")
     try:
         validate(parser.parse_args())

@@ -30,6 +30,11 @@ from security_gate import write_fresh
 
 # The PNG supplied in the Administrator's sample library; case a ingests it.
 OFFICIAL_PNG_SHA256 = "4c5b26ee01a716bb4031e0f976a31ddb7729b43d879845d4bf984425c160d515"
+# The URIs the Conformulator gives the official lists, which validation results cite.
+OFFICIAL_TRUST_URI = "https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TRUST-LIST.pem"
+OFFICIAL_TSA_TRUST_URI = "https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TSA-TRUST-LIST.pem"
+# The Conformulator's name for the list holding its session test certificates, which this test root signs.
+TEST_TRUST_URI = "session-test-certificates"
 # The published Conformulator test signing certificate (DER) and its validity window.
 TEST_LEAF_SHA256 = "b27c27d45019dc80d4755a26207b9e02e236e54d70928573d68e4ece18068755"
 # crJSON carries no certificate bytes, so a sample names its signer by issuer and serial.
@@ -127,9 +132,18 @@ def codes(report, section):
     return sorted({entry.get("code") for entry in manifests[0].get("validationResults", {}).get(section, [])})
 
 
-def validate_at(runtime, asset, claim, tsa, time, destination):
+def trust_view(directory, claim, tsa, test=False):
+    """Lists equal to an official list carry its official URI; the test root is its own session list."""
+    options = ((["--c2pa-trust-uri", OFFICIAL_TRUST_URI] if claim == "official" else [])
+               + (["--tsa-trust-uri", OFFICIAL_TSA_TRUST_URI] if tsa == "official-tsa" else [])
+               + (["--test-trust", str(directory / "test-root.pem"), "--test-trust-uri", TEST_TRUST_URI] if test else []))
+    return directory / (claim + ".pem"), directory / (tsa + ".pem"), options
+
+
+def validate_at(runtime, asset, view, time, destination):
+    claim, tsa, options = view
     result = subprocess.run(["/opt/homebrew/bin/python3", "-I", "-S", str(ROOT / "interop/c2pa/validation.py"),
-                             "--runtime", str(runtime), str(asset), str(claim), str(tsa), time],
+                             "--runtime", str(runtime), *options, str(asset), str(claim), str(tsa), time],
                             capture_output=True, timeout=120)
     require(result.returncode == 0, "Assessment validation failed: " + result.stderr.decode(errors="replace").strip())
     write_fresh(destination, result.stdout)
@@ -153,7 +167,7 @@ def generate(case_directory, release, source, mode, provenance):
 def qualify(args):
     started = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     now = started.isoformat().replace("+00:00", "Z")
-    config, tools, anchors, pinned = load_release(args.release)
+    config, tools, trust, pinned = load_release(args.release)
     require(config["purpose"] == "assessment", "Qualification requires the assessment release")
     runtime = parse_json(read_file(args.runtime, 1024 * 1024, private=True))
     require(runtime.get("product_version") == PRODUCT_VERSION and runtime.get("engine", {}).get("sha256")
@@ -162,8 +176,11 @@ def qualify(args):
     pin_file(runtime["clock"])
     official, official_tsa, test_root = (read_file(path, MAX_PROVENANCE) for path in
                                          (args.official_trust, args.official_tsa_trust, args.test_root))
-    require(anchors[0] == official + test_root and anchors[1] == official_tsa,
-            "Release trust lists are not the official lists plus the test root")
+    sign, verify = trust["sign"], trust["verify"]
+    require([(entry["uri"], entry["pem"].encode()) for entry in sign]
+            == [(OFFICIAL_TRUST_URI, official), (OFFICIAL_TSA_TRUST_URI, official_tsa)]
+            and len(verify) == 3 and (verify[2]["uri"], verify[2]["pem"].encode()) == (TEST_TRUST_URI, test_root),
+            "Release must sign with the official lists under their official URIs and verify with the test root")
     provenance = read_file(args.provenance, MAX_PROVENANCE)
     samples = {name: read_file(args.samples / name, MAX_ASSET)
                for name in ("a-ingredient1.png", "a-sample.png", "b-ingredient1.png", "b-sample.png")}
@@ -178,11 +195,11 @@ def qualify(args):
     output = args.output.resolve(strict=True)
     trust = output / "trust"
     trust.mkdir(mode=0o700)
-    files = {"official": official, "official-tsa": official_tsa, "release-claim": anchors[0],
+    files = {"official": official, "official-tsa": official_tsa,
              "official-claim-and-tsa": official + official_tsa, "test-root": test_root, "empty": b""}
     for name, data in files.items():
         (trust / (name + ".pem")).write_bytes(data)
-    trusted = (trust / "release-claim.pem", trust / "official-tsa.pem")
+    release_view = trust_view(trust, "official", "official-tsa", test=True)
     results = []
 
     with private_directory(prefix="warm-c2pa-qualify-") as temporary:
@@ -195,20 +212,22 @@ def qualify(args):
             staged[name] = str(path)
         predicate = stage / "validate.jq"
         predicate.write_bytes(pinned[str(ROOT / "interop/c2pa/validate-active-manifest.jq")])
+        verify_set = stage / "verify-trust.json"
+        verify_set.write_text(json.dumps({"anchors": verify}))
         for case in ("a", "b"):
             sample = args.samples / (case + "-sample.png")
             ingredient = args.samples / (case + "-ingredient1.png")
-            verification, detailed = validate_with(staged, stage, sample, trusted, case + "-verify")
+            verification, detailed = validate_with(staged, stage, sample, verify_set, case + "-verify")
             failures = failure_codes(detailed)
             run([staged["jq"], "-e", "--arg", "digest", digest(provenance), "--arg", "product", PRODUCT_NAME,
                  "--arg", "version", PRODUCT_VERSION, "--arg", "spec", SPEC_VERSION,
                  "--arg", "provenance_label", PROVENANCE_LABEL, "--arg", "provenance_profile", PROVENANCE_PROFILE,
                  "--argjson", "allow_untrusted", "false", "-f", str(predicate), str(verification)],
                 stage / (case + "-predicate.json"), 10)
-            report, _ = validate_at(args.runtime, sample, *trusted, now, output / (case + "-crjson.json"))
+            report, _ = validate_at(args.runtime, sample, release_view, now, output / (case + "-crjson.json"))
             inherited = None
             if case == "a":
-                source, _ = validate_at(args.runtime, ingredient, *trusted, now, output / "a-ingredient-crjson.json")
+                source, _ = validate_at(args.runtime, ingredient, release_view, now, output / "a-ingredient-crjson.json")
                 upstream = [manifest.get("label") for manifest in source["manifests"]]
                 labels = [manifest.get("label") for manifest in report["manifests"]]
                 inherited = len(labels) == len(upstream) + 1 and set(upstream) <= set(labels)
@@ -239,18 +258,18 @@ def qualify(args):
 
     a_sample, scott = args.samples / "a-sample.png", args.samples / "a-ingredient1.png"
     validations = [
-        ("claim-root-in-tsa-only", a_sample, "official", "test-root", now, {"failure": [UNTRUSTED]}),
-        ("expired-time", a_sample, "release-claim", "official-tsa", EXPIRED_TIME,
+        ("claim-root-in-tsa-only", a_sample, "official", "test-root", False, now, {"failure": [UNTRUSTED]}),
+        ("expired-time", a_sample, "official", "official-tsa", True, EXPIRED_TIME,
          {"failure": ["signingCredential.expired", UNTRUSTED]}),
-        ("future-credential", a_sample, "release-claim", "official-tsa", FUTURE_TIME,
+        ("future-credential", a_sample, "official", "official-tsa", True, FUTURE_TIME,
          {"failure": ["signingCredential.expired", UNTRUSTED]}),
-        ("timestamp-root-in-tsa-role", scott, "official", "official-tsa", now,
+        ("timestamp-root-in-tsa-role", scott, "official", "official-tsa", False, now,
          {"failure": [], "success_includes": "timeStamp.trusted"}),
-        ("timestamp-root-in-claim-role-only", scott, "official-claim-and-tsa", "empty", now,
+        ("timestamp-root-in-claim-role-only", scott, "official-claim-and-tsa", "empty", False, now,
          {"failure": [], "informational_includes": "timeStamp.untrusted", "success_excludes": "timeStamp.trusted"}),
     ]
-    for name, asset, claim, tsa, time, expected in validations:
-        report, exit_code = validate_at(args.runtime, asset, trust / (claim + ".pem"), trust / (tsa + ".pem"), time,
+    for name, asset, claim, tsa, test, time, expected in validations:
+        report, exit_code = validate_at(args.runtime, asset, trust_view(trust, claim, tsa, test), time,
                                         output / (name + "-crjson.json"))
         failures, success, informational = (codes(report, section) for section in ("failure", "success", "informational"))
         passed = failures == sorted(expected["failure"])
@@ -258,7 +277,7 @@ def qualify(args):
         passed &= expected.get("informational_includes", "") in informational or "informational_includes" not in expected
         passed &= expected.get("success_excludes") not in success
         results.append({"case": name, "kind": "negative" if expected["failure"] or "success_excludes" in expected else "positive",
-                        "asset_sha256": digest(read_file(asset, MAX_ASSET)), "claim_trust": claim, "tsa_trust": tsa,
+                        "asset_sha256": digest(read_file(asset, MAX_ASSET)), "claim_trust": claim, "tsa_trust": tsa, "test_trust": test,
                         "validation_time": time, "exit_code": exit_code, "failure_codes": failures,
                         "timestamp_codes": [code for code in success + informational if code.startswith("timeStamp.")],
                         "passed": passed})
