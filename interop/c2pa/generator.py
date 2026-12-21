@@ -47,6 +47,7 @@ PROVENANCE_PROFILE = "urn:hms:provenance:v2"
 PARENT_LABEL = "source"
 PURPOSES = ("production", "assessment")
 UNTRUSTED = "signingCredential.untrusted"
+MAX_TRUST_URI = 512
 
 
 class Rejected(ValueError):
@@ -246,10 +247,43 @@ def publish(source, location):
     os.fsync(directory)
 
 
+def trust_uri(value):
+    """Validation results cite this URI as the list a credential was found in."""
+    require(isinstance(value, str) and 0 < len(value) <= MAX_TRUST_URI and all(33 <= ord(c) <= 126 for c in value),
+            "Trust list URI must be 1 to 512 visible ASCII characters")
+    return value
+
+
+def content_uri(role, data):
+    return "urn:warm:trust:" + role + ":sha256:" + digest(data)
+
+
+def pem_text(data, name):
+    require(data.isascii() and (not data or b"-----BEGIN CERTIFICATE-----" in data), "Invalid " + name + " trust anchors")
+    return data.decode("ascii")
+
+
+def trust_sets(claim, claim_uri, tsa, tsa_uri, test=None, test_uri=None):
+    """Ingredients are trusted only through the named claim and timestamp lists. A test root, kept as its own
+    named list, joins them only to verify the generator's own test-signed output."""
+    sign = [{"kind": "manifest", "uri": trust_uri(claim_uri), "pem": pem_text(claim, "claim-signing")},
+            {"kind": "tsa", "uri": trust_uri(tsa_uri), "pem": pem_text(tsa, "timestamp")}]
+    verify = list(sign)
+    if test is not None:
+        require(test, "Test trust list is empty")
+        verify.append({"kind": "manifest", "uri": trust_uri(test_uri), "pem": pem_text(test, "test")})
+    require(len({entry["uri"] for entry in verify}) == len(verify), "Trust list URIs must be distinct")
+    return {"sign": sign, "verify": verify}
+
+
+def claim_anchors(trust_set):
+    return any(entry["kind"] == "manifest" and entry["pem"] for entry in trust_set)
+
+
 def load_release(path):
     config = parse_json(read_file(path, MAX_CONFIG, private=True))
     required = {"product_version", "purpose", "platform", "profile", "tools", "files", "claim_signer",
-                "c2pa_trust", "tsa_trust", "security"}
+                "c2pa_trust", "c2pa_trust_uri", "tsa_trust", "tsa_trust_uri", "test_trust", "test_trust_uri", "security"}
     require(isinstance(config, dict) and set(config) == required, "Invalid release configuration fields")
     require(config["product_version"] == PRODUCT_VERSION, "Unsupported product release")
     require(config["purpose"] in PURPOSES, "Release purpose must be production or assessment")
@@ -285,7 +319,13 @@ def load_release(path):
     _, anchors = pin_file(config["c2pa_trust"], MAX_PROVENANCE)
     _, tsa = pin_file(config["tsa_trust"], MAX_PROVENANCE)
     require(b"-----BEGIN CERTIFICATE-----" in anchors, "Claim-signing trust anchors are missing")
-    require(not tsa or b"-----BEGIN CERTIFICATE-----" in tsa, "Invalid timestamp trust anchors")
+    test = None
+    if config["test_trust"] is not None:
+        require(config["purpose"] == "assessment", "Only an assessment release may trust a test root")
+        _, test = pin_file(config["test_trust"], MAX_PROVENANCE)
+    else:
+        require(config["test_trust_uri"] is None, "Test trust URI given without a test trust list")
+    trust = trust_sets(anchors, config["c2pa_trust_uri"], tsa, config["tsa_trust_uri"], test, config["test_trust_uri"])
     security = config["security"]
     require(isinstance(security, dict) and set(security) == {"scan", "sbom", "ledger", "previous"}
             and isinstance(security["previous"], list), "Release security inputs are incomplete")
@@ -303,7 +343,7 @@ def load_release(path):
                             parse_json(reports["ledger"]), previous, dt.datetime.now(dt.timezone.utc))
     except ValueError as error:
         raise Rejected(str(error)) from error
-    return config, tools, (anchors, tsa), pinned
+    return config, tools, trust, pinned
 
 
 def signer_info(command, stage):
@@ -370,9 +410,9 @@ def failure_codes(report):
     return found
 
 
-def validate_with(tools, stage, asset, trust_paths, name, detailed=True):
+def validate_with(tools, stage, asset, trust_path, name, detailed=True):
     report = stage / (name + ".json")
-    arguments = [tools["engine"], "validate", str(asset), *map(str, trust_paths), "@now"]
+    arguments = [tools["engine"], "validate", str(asset), str(trust_path), "@now"]
     run(arguments + (["--detailed"] if detailed else []), report)
     return report, parse_json(read_file(report, MAX_REPORT))
 
@@ -395,12 +435,17 @@ def sign(args):
         selected = shutil.which(claim[0])
         require(selected is not None, "Development signer executable is unavailable")
         claim[0] = str(Path(selected).absolute())
-        anchors = tuple(read_file(path, MAX_PROVENANCE) if path else b""
-                        for path in (args.claim_trust, args.tsa_trust))
+        claim_pem, tsa_pem = (read_file(path, MAX_PROVENANCE) if path else b"" for path in (args.claim_trust, args.tsa_trust))
+        test_pem = read_file(args.test_trust, MAX_PROVENANCE) if args.test_trust else None
+        require(args.test_trust_uri is None or test_pem is not None, "Test trust URI given without a test trust list")
+        trust = trust_sets(claim_pem, args.claim_trust_uri or content_uri("manifest", claim_pem),
+                           tsa_pem, args.tsa_trust_uri or content_uri("tsa", tsa_pem), test_pem,
+                           args.test_trust_uri or (content_uri("test", test_pem) if test_pem is not None else None))
     else:
-        require(args.engine is None and args.claim_trust is None and args.tsa_trust is None,
+        require(all(value is None for value in (args.engine, args.claim_trust, args.tsa_trust, args.test_trust,
+                                                args.claim_trust_uri, args.tsa_trust_uri, args.test_trust_uri)),
                 "Release tools and trust lists come from the pinned release")
-        config, tools, anchors, pinned = load_release(args.release)
+        config, tools, trust, pinned = load_release(args.release)
         purpose = config["purpose"]
         claim = config["claim_signer"]
         require(not args.claim_signer or args.claim_signer == " ".join(claim), "Claim signer differs from the pinned release")
@@ -426,16 +471,17 @@ def sign(args):
                         == "warm-c2pa-engine " + PRODUCT_VERSION + " SDK " + SDK_VERSION, "Unsupported C2PA engine version")
                 source_path, signed_path = stage / "source.png", stage / "signed.png"
                 source_path.write_bytes(source)
-                trust_paths = (stage / "claim-trust.pem", stage / "tsa-trust.pem")
-                for path, data in zip(trust_paths, anchors):
-                    path.write_bytes(data)
+                sign_trust, verify_trust = stage / "sign-trust.json", stage / "verify-trust.json"
+                sign_trust.write_text(json.dumps({"anchors": trust["sign"]}))
+                verify_trust.write_text(json.dumps({"anchors": trust["verify"]}))
                 # Without a claim trust list nothing can be trusted, so only then
                 # is an untrusted signer tolerated.
-                tolerated = [] if anchors[0] else [UNTRUSTED]
+                ingredient_tolerated, tolerated = ([] if claim_anchors(trust[key]) else [UNTRUSTED]
+                                                   for key in ("sign", "verify"))
                 if incoming is not None:
-                    _, received = validate_with(tools, stage, source_path, trust_paths, "ingredient")
+                    _, received = validate_with(tools, stage, source_path, sign_trust, "ingredient")
                     failures = failure_codes(received)
-                    require(all(code in tolerated for code in failures),
+                    require(all(code in ingredient_tolerated for code in failures),
                             "Incoming Content Credentials failed validation: " + ", ".join(sorted(set(failures))))
                 with private_directory(prefix="warm-c2pa-callback-", dir="/private/tmp" if sys.platform == "darwin" else "/tmp") as callback_directory:
                     callback = Path(callback_directory)
@@ -448,10 +494,10 @@ def sign(args):
                     manifest_path = stage / "manifest.json"
                     manifest_path.write_text(json.dumps(definition(provenance)))
                     run([tools["engine"], "sign", str(source_path), str(manifest_path), str(chain_path),
-                         *map(str, trust_paths), str(signed_path), "--", *claim], stage / "sign.log", 120)
+                         str(sign_trust), str(signed_path), "--", *claim], stage / "sign.log", 120)
                 signed = read_file(signed_path, MAX_ASSET)
                 require(png(signed) is not None, "Signed output carries no manifest store")
-                verification_path, verification = validate_with(tools, stage, signed_path, trust_paths, "verify")
+                verification_path, verification = validate_with(tools, stage, signed_path, verify_trust, "verify")
                 failures = failure_codes(verification)
                 require(all(code in tolerated for code in failures),
                         "Signed output failed validation: " + ", ".join(sorted(set(failures))))
@@ -466,7 +512,7 @@ def sign(args):
                      "--argjson", "allow_untrusted", json.dumps(bool(tolerated)), "-f", str(predicate),
                      str(verification_path)], stage / "predicate.json", 10)
                 if report:
-                    crjson_path, _ = validate_with(tools, stage, signed_path, trust_paths, "crjson", detailed=False)
+                    crjson_path, _ = validate_with(tools, stage, signed_path, verify_trust, "crjson", detailed=False)
                     publish(crjson_path, report)
                 with signed_path.open("rb") as asset:
                     os.fsync(asset.fileno())
@@ -489,6 +535,9 @@ def parser():
     result.add_argument("--engine", type=Path, help="Development engine path")
     result.add_argument("--claim-trust", type=Path, help="Development claim-signing trust list")
     result.add_argument("--tsa-trust", type=Path, help="Development timestamp trust list")
+    result.add_argument("--test-trust", type=Path, help="Development test root, trusted only to verify the output")
+    for role in ("claim", "tsa", "test"):
+        result.add_argument("--" + role + "-trust-uri", help="URI naming the development " + role + " trust list")
     result.add_argument("--manifest-mode", choices=("embedded", "compressed", "detached"), default="embedded")
     result.add_argument("--report", help="Write the signed output's crJSON validation report here")
     result.add_argument("source")

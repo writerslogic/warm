@@ -40,7 +40,9 @@ class ReleaseGate(unittest.TestCase):
             "tools": {name: release.pin(binary) for name in ("jq", "signer", "engine")},
             "files": [release.pin(path) for path in [*sources, chain, signer_config]],
             "claim_signer": [str(binary.resolve()), "--config", str(signer_config.resolve())],
-            "c2pa_trust": release.pin(chain), "tsa_trust": release.pin(chain)}
+            "c2pa_trust": release.pin(chain), "c2pa_trust_uri": "https://trust.example/claim.pem",
+            "tsa_trust": release.pin(chain), "tsa_trust_uri": "https://trust.example/tsa.pem",
+            "test_trust": None, "test_trust_uri": None}
         self.configuration["tools"]["python"] = release.pin(sys.executable)
 
     def configure(self, age):

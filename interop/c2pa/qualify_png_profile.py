@@ -30,6 +30,9 @@ from security_gate import write_fresh
 
 # The PNG supplied in the Administrator's sample library; case a ingests it.
 OFFICIAL_PNG_SHA256 = "4c5b26ee01a716bb4031e0f976a31ddb7729b43d879845d4bf984425c160d515"
+# The URIs the Conformulator gives the official lists, which validation results cite.
+OFFICIAL_TRUST_URI = "https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TRUST-LIST.pem"
+OFFICIAL_TSA_TRUST_URI = "https://raw.githubusercontent.com/c2pa-org/conformance-public/main/trust-list/C2PA-TSA-TRUST-LIST.pem"
 # The published Conformulator test signing certificate (DER) and its validity window.
 TEST_LEAF_SHA256 = "b27c27d45019dc80d4755a26207b9e02e236e54d70928573d68e4ece18068755"
 # crJSON carries no certificate bytes, so a sample names its signer by issuer and serial.
@@ -153,7 +156,7 @@ def generate(case_directory, release, source, mode, provenance):
 def qualify(args):
     started = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     now = started.isoformat().replace("+00:00", "Z")
-    config, tools, anchors, pinned = load_release(args.release)
+    config, tools, trust, pinned = load_release(args.release)
     require(config["purpose"] == "assessment", "Qualification requires the assessment release")
     runtime = parse_json(read_file(args.runtime, 1024 * 1024, private=True))
     require(runtime.get("product_version") == PRODUCT_VERSION and runtime.get("engine", {}).get("sha256")
@@ -162,8 +165,11 @@ def qualify(args):
     pin_file(runtime["clock"])
     official, official_tsa, test_root = (read_file(path, MAX_PROVENANCE) for path in
                                          (args.official_trust, args.official_tsa_trust, args.test_root))
-    require(anchors[0] == official + test_root and anchors[1] == official_tsa,
-            "Release trust lists are not the official lists plus the test root")
+    sign, verify = trust["sign"], trust["verify"]
+    require([(entry["uri"], entry["pem"].encode()) for entry in sign]
+            == [(OFFICIAL_TRUST_URI, official), (OFFICIAL_TSA_TRUST_URI, official_tsa)]
+            and len(verify) == 3 and verify[2]["pem"].encode() == test_root,
+            "Release must sign with the official lists under their official URIs and verify with the test root")
     provenance = read_file(args.provenance, MAX_PROVENANCE)
     samples = {name: read_file(args.samples / name, MAX_ASSET)
                for name in ("a-ingredient1.png", "a-sample.png", "b-ingredient1.png", "b-sample.png")}
@@ -178,7 +184,7 @@ def qualify(args):
     output = args.output.resolve(strict=True)
     trust = output / "trust"
     trust.mkdir(mode=0o700)
-    files = {"official": official, "official-tsa": official_tsa, "release-claim": anchors[0],
+    files = {"official": official, "official-tsa": official_tsa, "release-claim": official + test_root,
              "official-claim-and-tsa": official + official_tsa, "test-root": test_root, "empty": b""}
     for name, data in files.items():
         (trust / (name + ".pem")).write_bytes(data)

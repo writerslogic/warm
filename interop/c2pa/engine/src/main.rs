@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! WARM asset-signing engine. One c2pa-rs build signs PNG assets through an
-//! external Keychain signer and validates PNG assets offline against separate
+//! external Keychain signer and validates PNG assets offline against named
 //! claim-signing and timestamp trust lists.
 
 use anyhow::{anyhow, bail, ensure, Context as _, Result};
 use c2pa::{Builder, CallbackSigner, Context, Reader, SigningAlg};
 use chrono::{DateTime, Utc};
-use serde_json::json;
+use serde_json::{json, Value};
 use std::{
     ffi::OsString,
     fs::File,
@@ -30,6 +30,9 @@ const MAX_ASSET: u64 = 16 * 1024 * 1024;
 /// Profile `max_manifest_bytes`; it also bounds the manifest definition.
 const MAX_MANIFEST: u64 = 1024 * 1024;
 const MAX_TRUST: u64 = 4 * 1024 * 1024;
+/// Anchor lists in one trust set, and the length of the URI that names each.
+const MAX_TRUST_LISTS: usize = 8;
+const MAX_TRUST_URI: usize = 512;
 const MAX_CHAIN: u64 = 64 * 1024;
 /// A raw ES256 signature (r || s).
 const ES256_SIGNATURE: usize = 64;
@@ -44,8 +47,9 @@ const PARENT_LABEL: &str = "source";
 const UNTRUSTED: &str = "signingCredential.untrusted";
 
 const USAGE: &str = "usage: warm-c2pa-engine --version\n\
-    \x20      warm-c2pa-engine validate ASSET CLAIM_TRUST_PEM TSA_TRUST_PEM RFC3339_TIME|@now [--detailed]\n\
-    \x20      warm-c2pa-engine sign SOURCE DEFINITION_JSON CHAIN_PEM CLAIM_TRUST_PEM TSA_TRUST_PEM OUTPUT -- SIGNER [ARG...]";
+    \x20      warm-c2pa-engine validate ASSET TRUST_SET_JSON RFC3339_TIME|@now [--detailed]\n\
+    \x20      warm-c2pa-engine sign SOURCE DEFINITION_JSON CHAIN_PEM TRUST_SET_JSON OUTPUT -- SIGNER [ARG...]\n\
+    TRUST_SET_JSON: {\"anchors\": [{\"kind\": \"manifest\"|\"tsa\", \"uri\": URI, \"pem\": PEM}, ...]}";
 
 /// Reads a regular, non-symlink file of at most `maximum` bytes, and rejects it
 /// if it changed while being read.
@@ -77,23 +81,86 @@ fn public_input(path: &Path, maximum: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn trust_list(path: &Path) -> Result<String> {
-    let anchors = String::from_utf8(public_input(path, MAX_TRUST)?)?;
+/// One named anchor list. The URI is what validation results cite as the list
+/// a credential was found in, so it must name the list's published source.
+struct TrustList {
+    tsa: bool,
+    uri: String,
+    pem: String,
+}
+
+/// Reads a trust set: named claim-signing and timestamp anchor lists, each
+/// either empty or PEM certificates.
+fn trust_set(path: &Path) -> Result<Vec<TrustList>> {
+    let set: Value = serde_json::from_slice(&public_input(path, MAX_TRUST)?)
+        .context("trust set must be JSON")?;
+    let lists = set
+        .as_object()
+        .filter(|object| object.len() == 1)
+        .and_then(|object| object.get("anchors"))
+        .and_then(Value::as_array)
+        .context("trust set must be an object with only an anchors array")?;
     ensure!(
-        anchors.is_empty() || anchors.contains("-----BEGIN CERTIFICATE-----"),
-        "trust input must be an empty or PEM trust list"
+        !lists.is_empty() && lists.len() <= MAX_TRUST_LISTS,
+        "trust set must name between 1 and {MAX_TRUST_LISTS} anchor lists"
     );
-    Ok(anchors)
+    let mut parsed = Vec::with_capacity(lists.len());
+    for list in lists {
+        let entry = list
+            .as_object()
+            .filter(|object| object.len() == 3)
+            .context("each anchor list must have exactly kind, uri and pem")?;
+        let field = |name: &str| entry.get(name).and_then(Value::as_str);
+        let tsa = match field("kind") {
+            Some("manifest") => false,
+            Some("tsa") => true,
+            _ => bail!("anchor list kind must be manifest or tsa"),
+        };
+        let uri = field("uri").context("anchor list uri must be a string")?;
+        ensure!(
+            !uri.is_empty()
+                && uri.len() <= MAX_TRUST_URI
+                && uri.bytes().all(|byte| byte.is_ascii_graphic()),
+            "anchor list uri must be 1 to {MAX_TRUST_URI} visible ASCII characters"
+        );
+        ensure!(
+            parsed.iter().all(|other: &TrustList| other.uri != uri),
+            "anchor list uris must be distinct"
+        );
+        let pem = field("pem").context("anchor list pem must be a string")?;
+        ensure!(
+            pem.is_empty() || pem.contains("-----BEGIN CERTIFICATE-----"),
+            "anchor list pem must be empty or PEM certificates"
+        );
+        parsed.push(TrustList {
+            tsa,
+            uri: uri.to_owned(),
+            pem: pem.to_owned(),
+        });
+    }
+    Ok(parsed)
+}
+
+/// Whether any claim-signing anchor is present; without one nothing can be
+/// trusted.
+fn has_claim_anchors(lists: &[TrustList]) -> bool {
+    lists.iter().any(|list| !list.tsa && !list.pem.is_empty())
 }
 
 /// Claim and timestamp anchors stay in separate roles (the SDK patch enforces
-/// the split), and validation never reaches the network.
-fn context(claim_trust: &str, tsa_trust: &str) -> Result<Context> {
+/// the split), and validation never reaches the network. Each list keeps its
+/// own URI, which validation results cite.
+fn context(lists: &[TrustList]) -> Result<Context> {
+    let anchors: Vec<Value> = lists
+        .iter()
+        .map(|list| {
+            json!({"trust_anchors": list.pem, "trust_uri": list.uri,
+                   "trust_kind": if list.tsa { "tsa" } else { "manifest" },
+                   "trust_config": if list.tsa { TSA_EKUS } else { CLAIM_EKUS }})
+        })
+        .collect();
     let settings = json!({
-        "trust": {"trust_config": CLAIM_EKUS, "anchors": [
-            {"trust_anchors": claim_trust, "trust_kind": "manifest", "trust_config": CLAIM_EKUS},
-            {"trust_anchors": tsa_trust, "trust_kind": "tsa", "trust_config": TSA_EKUS}
-        ]},
+        "trust": {"trust_config": CLAIM_EKUS, "anchors": anchors},
         "verify": {"verify_after_reading": true, "verify_trust": true,
                    "verify_timestamp_trust": true, "remote_manifest_fetch": false, "ocsp_fetch": false}
     });
@@ -106,10 +173,10 @@ fn utf8(argument: &OsString) -> Result<&str> {
 
 async fn validate(arguments: &[OsString]) -> Result<()> {
     ensure!(
-        arguments.len() == 4 || (arguments.len() == 5 && arguments[4] == "--detailed"),
+        arguments.len() == 3 || (arguments.len() == 4 && arguments[3] == "--detailed"),
         "{USAGE}"
     );
-    let time = utf8(&arguments[3])?;
+    let time = utf8(&arguments[2])?;
     if time != "@now" {
         let requested = DateTime::parse_from_rfc3339(time)?.with_timezone(&Utc);
         ensure!(
@@ -119,13 +186,12 @@ async fn validate(arguments: &[OsString]) -> Result<()> {
     }
     let asset = public_input(Path::new(&arguments[0]), MAX_ASSET)?;
     ensure!(asset.starts_with(PNG_SIGNATURE), "the profile is PNG only");
-    let claim_trust = trust_list(Path::new(&arguments[1]))?;
-    let tsa_trust = trust_list(Path::new(&arguments[2]))?;
-    let reader = Reader::from_context(context(&claim_trust, &tsa_trust)?)
+    let trust = trust_set(Path::new(&arguments[1]))?;
+    let reader = Reader::from_context(context(&trust)?)
         .with_stream_async("image/png", Cursor::new(asset))
         .await
         .context("C2PA SDK rejected the asset")?;
-    let output = if arguments.len() == 5 {
+    let output = if arguments.len() == 4 {
         reader.detailed_json_checked()
     } else {
         reader.crjson_checked()
@@ -215,7 +281,7 @@ fn sign(arguments: &[OsString]) -> Result<()> {
         .iter()
         .position(|argument| argument == "--")
         .context(USAGE)?;
-    ensure!(separator == 6 && arguments.len() > 7, "{USAGE}");
+    ensure!(separator == 5 && arguments.len() > 6, "{USAGE}");
     let path = |index: usize| Path::new(&arguments[index]);
     let source = public_input(path(0), MAX_ASSET)?;
     ensure!(source.starts_with(PNG_SIGNATURE), "the profile is PNG only");
@@ -226,14 +292,14 @@ fn sign(arguments: &[OsString]) -> Result<()> {
         std::str::from_utf8(&chain).is_ok_and(|pem| pem.contains("-----BEGIN CERTIFICATE-----")),
         "signing chain must be PEM certificates"
     );
-    let claim_trust = trust_list(path(3))?;
-    let tsa_trust = trust_list(path(4))?;
+    let trust = trust_set(path(3))?;
+    let tolerate_untrusted = !has_claim_anchors(&trust);
     let command = arguments[separator + 1..].to_vec();
 
     // Incoming Content Credentials must validate before anything is signed over
     // them. Without a claim trust list nothing can be trusted, so only then is
     // an untrusted signer tolerated.
-    match Reader::from_context(context(&claim_trust, &tsa_trust)?)
+    match Reader::from_context(context(&trust)?)
         .with_stream("image/png", Cursor::new(source.as_slice()))
     {
         Ok(reader) => {
@@ -246,7 +312,7 @@ fn sign(arguments: &[OsString]) -> Result<()> {
                 .unwrap_or_default()
                 .iter()
                 .map(|status| status.code())
-                .filter(|code| !(claim_trust.is_empty() && *code == UNTRUSTED))
+                .filter(|code| !(tolerate_untrusted && *code == UNTRUSTED))
                 .collect();
             ensure!(
                 failures.is_empty(),
@@ -258,7 +324,7 @@ fn sign(arguments: &[OsString]) -> Result<()> {
         Err(error) => return Err(error).context("C2PA SDK rejected the incoming manifest"),
     }
 
-    let mut builder = Builder::from_context(context(&claim_trust, &tsa_trust)?)
+    let mut builder = Builder::from_context(context(&trust)?)
         .with_definition(definition.as_str())
         .context("C2PA SDK rejected the manifest definition")?;
     builder
@@ -298,7 +364,7 @@ fn sign(arguments: &[OsString]) -> Result<()> {
         signed.len() as u64 <= MAX_ASSET,
         "signed PNG exceeds the profile asset limit"
     );
-    write_new(path(5), &signed)
+    write_new(path(4), &signed)
 }
 
 fn run() -> Result<()> {

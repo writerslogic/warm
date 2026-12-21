@@ -43,7 +43,9 @@ def prepare(args):
                   "signer": args.signer, "engine": args.engine}.items()},
         "files": [pin(path) for path in dict.fromkeys(Path(path).resolve(strict=True) for path in files)],
         "claim_signer": [str(args.signer.resolve(strict=True)), "--config", str(args.signer_config.resolve(strict=True))],
-        "c2pa_trust": pin(args.c2pa_trust), "tsa_trust": pin(args.tsa_trust),
+        "c2pa_trust": pin(args.c2pa_trust), "c2pa_trust_uri": args.c2pa_trust_uri,
+        "tsa_trust": pin(args.tsa_trust), "tsa_trust_uri": args.tsa_trust_uri,
+        "test_trust": pin(args.test_trust) if args.test_trust else None, "test_trust_uri": args.test_trust_uri,
         "security": {"scan": pin(args.scan), "sbom": pin(args.sbom), "ledger": pin(args.ledger),
                      "previous": [pin(path) for path in args.previous]}}
     destination = output_location(args.output)
@@ -70,6 +72,8 @@ def package(args):
     validate_signer(configuration, pinned)
     entries = [*configuration["tools"].values(), *configuration["files"], configuration["profile"],
                configuration["c2pa_trust"], configuration["tsa_trust"]]
+    if configuration["test_trust"] is not None:
+        entries.append(configuration["test_trust"])
     entries += [configuration["security"][key] for key in ("scan", "sbom", "ledger")]
     entries += configuration["security"]["previous"]
     destination = output_location(args.output)
@@ -102,6 +106,10 @@ def main():
     creation = commands.add_parser("prepare")
     for name in ("signer-config", "signer", "engine", "jq", "c2pa-trust", "tsa-trust", "runtime-inventory", "scan", "sbom", "ledger", "output"):
         creation.add_argument("--" + name, type=Path, required=True)
+    for name in ("c2pa-trust-uri", "tsa-trust-uri"):
+        creation.add_argument("--" + name, required=True, help="URI naming the trust list's published source")
+    creation.add_argument("--test-trust", type=Path, help="Assessment test root, trusted only to verify the output")
+    creation.add_argument("--test-trust-uri", help="URI naming the test trust list")
     creation.add_argument("--purpose", choices=PURPOSES, required=True)
     creation.add_argument("--previous", type=Path, action="append", default=[])
     packaging = commands.add_parser("package")
