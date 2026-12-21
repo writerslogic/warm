@@ -6,7 +6,7 @@
         "instanceID": "xmp.iid:7ac60435-c365-4334-b4b6-83260bb852a6",
         "claim_generator_info": {
           "name": "WARM asset signing",
-          "version": "0.8.1",
+          "version": "0.8.2",
           "specVersion": "2.4",
           "org.contentauth.c2pa_rs": "0.91.7"
         },
