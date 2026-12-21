@@ -50,8 +50,11 @@ def validate(args):
     clock, _ = pin_file(config["clock"])
     asset = read_file(args.asset, MAX_ASSET)
     claim, tsa = read_file(args.c2pa_trust, MAX_PROVENANCE), read_file(args.tsa_trust, MAX_PROVENANCE)
+    test = read_file(args.test_trust, MAX_PROVENANCE) if args.test_trust else None
+    require(args.test_trust_uri is None or test is not None, "Test trust URI given without a test trust list")
     anchors = trust_sets(claim, args.c2pa_trust_uri or content_uri("manifest", claim),
-                         tsa, args.tsa_trust_uri or content_uri("tsa", tsa))["sign"]
+                         tsa, args.tsa_trust_uri or content_uri("tsa", tsa), test,
+                         args.test_trust_uri or (content_uri("test", test) if test is not None else None))["verify"]
     previous = os.umask(0o077)
     try:
         with private_directory(prefix="warm-c2pa-validation-") as temporary:
@@ -84,6 +87,8 @@ def main():
     parser.add_argument("tsa_trust", type=Path)
     parser.add_argument("--c2pa-trust-uri", help="URI naming the claim-signing trust list (default: a content URN)")
     parser.add_argument("--tsa-trust-uri", help="URI naming the timestamp trust list (default: a content URN)")
+    parser.add_argument("--test-trust", type=Path, help="Test root, trusted as its own claim-signing list")
+    parser.add_argument("--test-trust-uri", help="URI naming the test trust list (default: a content URN)")
     parser.add_argument("time")
     try:
         validate(parser.parse_args())
