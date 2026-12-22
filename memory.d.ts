@@ -130,7 +130,7 @@ export interface RecallOptions {
   /** Longer facts are returned as their best matching passage (32..8192, default 1024). */
   passageTokens?: number
   /**
-   * `true` (default) leaves out texts equal after whitespace, case and trailing punctuation are
+   * `true` (default) leaves out texts equal after whitespace, case and a final period are
    * normalized; `'similar'` also leaves out nearly the same words and can drop a fact that
    * differs in one. Needs `tokenBudget`.
    */

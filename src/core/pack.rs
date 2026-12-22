@@ -35,9 +35,6 @@ const TOP_RANKS: usize = 3;
 const DENSITY_FLOOR: usize = 64;
 /// Marks that may end one copy of a text and not another. Symbols such as `+`, `#`, `%` or a
 /// currency sign carry meaning and stay.
-const TRAILING: [char; 13] = [
-    '.', ',', ';', ':', '!', '?', '…', '。', '，', '；', '：', '！', '？',
-];
 const NEGATORS: [&str; 8] = [
     "no", "not", "never", "none", "nor", "without", "cannot", "neither",
 ];
@@ -166,12 +163,14 @@ pub struct PackItem {
     /// The full stored text; a passage is cut from it.
     pub text: Option<String>,
     pub role: Option<TurnRole>,
-    /// Facts differing in status, subject, entities, event time, validity or role are never
-    /// duplicates of one another.
+    /// Facts differing in status, subject, entities, source, metadata, event time, validity or
+    /// role are never duplicates of one another.
     pub status: FactStatus,
     pub subject: Option<String>,
     /// Sorted.
     pub entities: Vec<String>,
+    pub source: Option<String>,
+    pub metadata: serde_json::Value,
     pub event_time: Option<Millis>,
     pub valid_from: Option<Millis>,
     pub valid_to: Option<Millis>,
@@ -461,6 +460,8 @@ impl Packer<'_> {
                 status: item.status,
                 subject: item.subject.clone(),
                 entities: item.entities.clone(),
+                source: item.source.clone(),
+                metadata: item.metadata.clone(),
                 event_time: item.event_time,
                 valid_from: item.valid_from,
                 valid_to: item.valid_to,
@@ -676,9 +677,12 @@ fn same_fact(a: &PackItem, b: &PackItem) -> bool {
         && a.valid_to == b.valid_to
         && a.subject == b.subject
         && a.entities == b.entities
+        && a.source == b.source
+        && a.metadata == b.metadata
 }
 
-/// `text` in lower case with single spaces and without trailing punctuation.
+/// `text` in lower case with single spaces and without a final period. Any other final
+/// punctuation stays: a question or an exclamation is not the statement.
 fn normalized(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for word in text.split_whitespace() {
@@ -688,9 +692,9 @@ fn normalized(text: &str) -> String {
         out.extend(word.chars().flat_map(char::to_lowercase));
     }
     let kept = out
-        .trim_end_matches(|c| c == ' ' || TRAILING.contains(&c))
-        .len();
-    // A text of punctuation only is compared as it stands.
+        .strip_suffix(['.', '。'])
+        .map_or(out.len(), |rest| rest.trim_end().len());
+    // A lone period is compared as it stands.
     if kept > 0 {
         out.truncate(kept);
     }
@@ -954,6 +958,8 @@ mod tests {
                 status: FactStatus::Current,
                 subject: None,
                 entities: Vec::new(),
+                source: None,
+                metadata: serde_json::Value::Null,
                 event_time: None,
                 valid_from: None,
                 valid_to: None,
@@ -1015,6 +1021,8 @@ mod tests {
             status: FactStatus::Current,
             subject: None,
             entities: Vec::new(),
+            source: None,
+            metadata: serde_json::Value::Null,
             event_time: None,
             valid_from: None,
             valid_to: None,

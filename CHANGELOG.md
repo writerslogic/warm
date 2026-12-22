@@ -23,7 +23,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   budget and relevance per token the other half. Off by default; recall without it is unchanged.
   `recallPacked` in Node, `recall_packed` in Rust and the Python client, `packing` in the native
   Python `recall` reply, and `token_budget` on the MCP `recall` tool. By default only texts equal
-  after whitespace, case and trailing punctuation are normalized count as repeats;
+  after whitespace, case and a final period are normalized, from facts of the same source and
+  metadata, count as repeats;
   `dedupe: "similar"` also drops nearly equal ones. `Dedupe`, `PackedResult`, `PackingExplanation` and `PackingSummary` are new, and struct literals of
   `RecallOptions`, `Recalled` and `Explanation` need the new fields.
 

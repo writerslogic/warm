@@ -557,6 +557,8 @@ fn pack_item(memory: &mut Memory, semantic_score: Option<f64>) -> PackItem {
             tags.sort_unstable();
             tags
         },
+        source: None,
+        metadata: Value::Object(memory.metadata.clone()),
         event_time: None,
         valid_from: None,
         valid_to: None,

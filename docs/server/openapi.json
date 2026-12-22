@@ -197,7 +197,7 @@
             "$ref": "#/components/schemas/DedupeMode"
           }
         ],
-        "description": "Which candidates of a budgeted recall repeat an included one. Facts of different subject,\nentities, validity, event time, status or speaker role never do.\n\n`true` leaves out a text equal to an included one once whitespace, case and trailing\npunctuation are normalized; `false` leaves out nothing."
+        "description": "Which candidates of a budgeted recall repeat an included one. Facts of different subject,\nentities, source, metadata, validity, event time, status or speaker role never do.\n\n`true` leaves out a text equal to an included one once whitespace, case and a final period\nare normalized; `false` leaves out nothing."
       },
       "DedupeMode": {
         "oneOf": [

@@ -1101,6 +1101,8 @@ fn pack_item(result: &mut Recalled, semantic_score: Option<f64>) -> PackItem {
             entities.sort_unstable();
             entities
         },
+        source: result.source_uri.clone(),
+        metadata: result.metadata.clone(),
         event_time: result.event_time,
         valid_from: result.valid_from,
         valid_to: result.valid_to,

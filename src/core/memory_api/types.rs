@@ -267,10 +267,10 @@ pub struct RecallOptions {
 }
 
 /// Which candidates of a budgeted recall repeat an included one. Facts of different subject,
-/// entities, validity, event time, status or speaker role never do.
+/// entities, source, metadata, validity, event time, status or speaker role never do.
 ///
-/// `true` leaves out a text equal to an included one once whitespace, case and trailing
-/// punctuation are normalized; `false` leaves out nothing.
+/// `true` leaves out a text equal to an included one once whitespace, case and a final period
+/// are normalized; `false` leaves out nothing.
 #[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]

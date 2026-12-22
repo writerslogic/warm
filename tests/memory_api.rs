@@ -3022,13 +3022,13 @@ fn default_deduplication_keeps_every_distinct_fact() {
     for (n, change) in changes.into_iter().enumerate() {
         assert!(both_kept(fact("a", text), with("b", change)), "{n}");
     }
-    for other in [
-        text,
-        "  the   HARBOUR ferry\nis late ",
-        "The harbour ferry is late!?…",
-    ] {
+    for other in [text, "  the   HARBOUR ferry\nis late "] {
         assert!(!both_kept(fact("a", text), fact("b", other)), "{other:?}");
     }
+    assert!(both_kept(
+        fact("a", text),
+        fact("b", "The harbour ferry is late!?…")
+    ));
 }
 
 #[test]
@@ -3175,4 +3175,46 @@ fn a_long_run_of_whitespace_costs_tokens() {
         .results
         .iter()
         .all(|r| r.text.as_ref().unwrap().len() < 200));
+}
+
+#[test]
+fn a_question_exclamation_source_or_metadata_is_not_a_repeat() {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Arc::new(ManualClock::new(1));
+    let memory = memory_at(dir.path(), &clock);
+    let with = |id: &str, text: &str, uri: Option<&str>, metadata: Option<serde_json::Value>| {
+        RememberInput {
+            source_uri: uri.map(str::to_owned),
+            metadata,
+            ..fact(id, text)
+        }
+    };
+    memory
+        .remember_many(vec![
+            with("asked", "the harbour gate is open?", None, None),
+            with("stated", "the harbour gate is open.", None, None),
+            with("shouted", "the harbour gate is open!", None, None),
+            with("bare", "the harbour gate is open", None, None),
+            with("north", "harbour ferry docked", Some("log:north"), None),
+            with("south", "harbour ferry docked", Some("log:south"), None),
+            with("red", "harbour buoy lit", None, Some(json!({"c": "red"}))),
+            with(
+                "green",
+                "harbour buoy lit",
+                None,
+                Some(json!({"c": "green"})),
+            ),
+        ])
+        .unwrap();
+    let pack = packed(&memory, "harbour gate ferry buoy", &budget(4000));
+    let kept = ids(&pack.results);
+    for id in ["asked", "shouted", "north", "south", "red", "green"] {
+        assert!(kept.contains(&id), "{id}: {kept:?}");
+    }
+    // A final period alone is ignored.
+    assert_eq!(
+        usize::from(kept.contains(&"stated")) + usize::from(kept.contains(&"bare")),
+        1,
+        "{kept:?}"
+    );
 }
