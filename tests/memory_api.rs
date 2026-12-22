@@ -2290,3 +2290,72 @@ mod turns {
         }
     }
 }
+
+/// Equal in shape, keys and strings; floats within a last-place difference between platforms.
+fn assert_same_output(actual: &serde_json::Value, golden: &serde_json::Value, at: &str) {
+    use serde_json::Value;
+    match (actual, golden) {
+        (Value::Object(a), Value::Object(g)) => {
+            let keys = |m: &serde_json::Map<String, Value>| m.keys().cloned().collect::<Vec<_>>();
+            assert_eq!(keys(a), keys(g), "{at}");
+            for (key, value) in a {
+                assert_same_output(value, &g[key], &format!("{at}.{key}"));
+            }
+        }
+        (Value::Array(a), Value::Array(g)) => {
+            assert_eq!(a.len(), g.len(), "{at}");
+            for (i, (a, g)) in a.iter().zip(g).enumerate() {
+                assert_same_output(a, g, &format!("{at}[{i}]"));
+            }
+        }
+        (Value::Number(a), Value::Number(g)) if a.is_f64() || g.is_f64() => {
+            let (a, g) = (a.as_f64().unwrap(), g.as_f64().unwrap());
+            assert!((a - g).abs() <= 1e-12, "{at}: {a} != {g}");
+        }
+        _ => assert_eq!(actual, golden, "{at}"),
+    }
+}
+
+#[test]
+fn default_recall_and_explain_output_is_unchanged() {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Arc::new(ManualClock::new(5_000));
+    let memory = memory_at(dir.path(), &clock);
+    let call = |op: &str, request: serde_json::Value| memory.call(op, request).unwrap();
+    call(
+        "remember",
+        json!({"facts": [
+            {"id": "old", "text": "The station timetable lists the morning train.", "eventTime": 1000},
+            {"id": "new", "text": "The station timetable lists the evening train.", "supersedes": ["old"]},
+            {"id": "note", "text": "Bring the umbrella to the station.", "subject": "umbrella",
+             "entities": ["station"], "metadata": {"group": "a"}, "sourceUri": "fixture:note"},
+        ]}),
+    );
+    call(
+        "remember",
+        json!({"sessionId": "s", "turns": [
+            {"role": "user", "text": "When does the train leave the station?"},
+            {"role": "assistant", "text": "The train leaves the station at nine."},
+        ]}),
+    );
+    call(
+        "remember",
+        json!({"episode": "trip", "step": 0, "tree": {"role": "main", "name": "station",
+            "children": [{"role": "button", "name": "train timetable"}]}}),
+    );
+    let query = "station train timetable";
+    let actual = json!({
+        "recall": call("recall", json!({"query": query})),
+        "explained": call("recall", json!({"query": query, "explain": true, "history": "all"})),
+        "explain": call("explain", json!({"query": query, "id": "old"})),
+    });
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/memory_default_output_v1.json"
+    );
+    if std::env::var_os("WARM_WRITE_GOLDEN").is_some() {
+        std::fs::write(path, serde_json::to_string_pretty(&actual).unwrap() + "\n").unwrap();
+    }
+    let golden = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert_same_output(&actual, &golden, "$");
+}
