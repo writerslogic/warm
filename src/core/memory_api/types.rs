@@ -242,6 +242,153 @@ pub struct RecallOptions {
     /// (`candidateLimit`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub role_weights: Option<RoleWeights>,
+    /// Fills the result up to this many tokens of returned text (1..=200000), counted by the
+    /// built-in estimator, instead of returning `k` results. `candidateLimit` (default 200)
+    /// candidates are considered and `k`, when given, caps the results.
+    #[cfg_attr(feature = "server", schemars(range(min = 1, max = 200000)))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub token_budget: Option<u32>,
+    /// A fact longer than this many tokens (32..=8192, default 1024, at most a quarter of the
+    /// budget) is returned as its passage best matching the query. Needs `tokenBudget`.
+    #[cfg_attr(feature = "server", schemars(range(min = 32, max = 8192)))]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub passage_tokens: Option<u32>,
+    /// Leaves out near-duplicates of a better ranked result; default true. Needs `tokenBudget`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dedupe: Option<bool>,
+    /// Adds the turns before and after included turns while budget remains. Needs
+    /// `tokenBudget`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub neighbors: Option<bool>,
+    /// The order of the returned results; `"relevance"` by default. It does not change which
+    /// results are returned.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order: Option<RecallOrder>,
+}
+
+/// The order recall returns its results in.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RecallOrder {
+    /// Best first. The default.
+    #[default]
+    Relevance,
+    /// By event time, else ingest time, then session and position; undated results last.
+    Chronological,
+}
+
+/// Why a candidate is or is not in a budgeted result.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PackReason {
+    /// Included: one of the three best ranked candidates.
+    TopRank,
+    /// Included: by rank value per token.
+    Density,
+    /// Included: the turn before or after an included turn.
+    Neighbor,
+    /// Cut: it did not fit the budget left.
+    OverBudget,
+    /// Cut: nearly the same text as an included result.
+    Duplicate,
+    /// Cut: `k` results were already included.
+    Limit,
+    /// Cut: the fact has no stored text to count.
+    NoText,
+    /// The fact was not among the candidates of the query.
+    NotCandidate,
+}
+
+/// The packing decision for one fact, in an explanation.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackingExplanation {
+    pub reason: PackReason,
+    /// Tokens of the text as delivered, or as it would have been.
+    pub tokens: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duplicate_of: Option<String>,
+}
+
+/// A candidate left out of a budgeted result.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackingCut {
+    pub id: String,
+    pub reason: PackReason,
+    pub tokens: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duplicate_of: Option<String>,
+}
+
+/// Where a returned passage lies in the stored text, end exclusive, in the units each language
+/// slices strings by.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Passage {
+    /// UTF-8 bytes (Rust).
+    pub start_byte: u32,
+    pub end_byte: u32,
+    /// UTF-16 code units (JavaScript).
+    pub start_utf16: u32,
+    pub end_utf16: u32,
+    /// Unicode code points (Python).
+    pub start_char: u32,
+    pub end_char: u32,
+}
+
+/// What packing did to a returned result.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackedResult {
+    /// Estimated tokens of the returned text.
+    pub tokens: u32,
+    /// Present when the text is a passage of the stored text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passage: Option<Passage>,
+    /// Present for a turn added because it is next to this result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub neighbor_of: Option<String>,
+}
+
+/// A budgeted recall as a whole.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackingSummary {
+    pub token_budget: u32,
+    /// The sum of the results' `packed.tokens`; never above `tokenBudget`.
+    pub tokens_used: u32,
+    /// The token estimator that counted, by name.
+    pub estimator: String,
+    /// Candidates considered.
+    pub candidates: u32,
+    /// The largest share, 0 to 1, of the query terms' weight found in any one returned text.
+    /// It measures word coverage, not whether the question can be answered. Absent when the
+    /// query has no terms.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coverage: Option<f64>,
+    /// The largest semantic score among the returned results, when vectors were compared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_semantic_score: Option<f64>,
+    /// The candidates left out; present with `explain`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<Vec<PackingCut>>,
+}
+
+/// The results of a budgeted recall with the account of the packing.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecallPack {
+    pub results: Vec<Recalled>,
+    pub packing: PackingSummary,
 }
 
 /// Score multipliers by speaker role, each 0..=4. A role not named, and a fact that is not a
@@ -302,6 +449,9 @@ pub struct Recalled {
     /// Present when the fact is a conversation turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn: Option<TurnView>,
+    /// Present in a budgeted recall.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub packed: Option<PackedResult>,
 }
 
 #[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
@@ -363,6 +513,9 @@ pub struct Explanation {
     /// The role weight applied to the score; present only when `roleWeights` was given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role_factor: Option<f64>,
+    /// The packing decision; present only when `tokenBudget` was given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub packing: Option<PackingExplanation>,
 }
 
 /// Where a region of an observation occurred.

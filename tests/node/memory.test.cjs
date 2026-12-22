@@ -225,3 +225,30 @@ test('conversation turns are stored once, linked and recalled by role', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('packed recall matches the Rust and HTTP contract, and offsets slice the stored text', async () => {
+  const { WarmMemorySystem } = require('../..')
+  const { Memory } = require('../../memory')
+  const fixture = require('../fixtures/memory_packing_v1.json')
+  const directory = mkdtempSync(join(tmpdir(), 'warm-packing-'))
+  const system = new WarmMemorySystem(256, directory)
+  try {
+    const memory = new Memory(system)
+    for (const fact of fixture.facts) await memory.remember(fact)
+    const { query, ...options } = fixture.request
+    const reply = await memory.recallPacked(query, options)
+    for (const [pointer, expected] of Object.entries(fixture.expect)) {
+      const value = pointer.slice(1).split('/').reduce((at, key) => at?.[key], reply)
+      assert.deepEqual(value, expected, pointer)
+    }
+    const [first] = reply.results
+    const { startUtf16, endUtf16 } = first.packed.passage
+    assert.equal(fixture.facts[0].text.slice(startUtf16, endUtf16), first.text)
+    assert.deepEqual((await memory.recall(query, options)).map(r => r.id), reply.results.map(r => r.id))
+    await assert.rejects(() => memory.recallPacked(query, {}), TypeError)
+    await assert.rejects(() => memory.recall(query, { dedupe: false }), { code: 'invalid_request' })
+  } finally {
+    system.close?.()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})

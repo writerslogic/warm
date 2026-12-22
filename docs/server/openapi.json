@@ -480,6 +480,13 @@
               "null"
             ]
           },
+          "dedupe": {
+            "description": "Leaves out near-duplicates of a better ranked result; default true. Needs `tokenBudget`.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "embedding": {
             "default": null,
             "items": {
@@ -570,6 +577,34 @@
               "null"
             ]
           },
+          "neighbors": {
+            "description": "Adds the turns before and after included turns while budget remains. Needs\n`tokenBudget`.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecallOrder"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The order of the returned results; `\"relevance\"` by default. It does not change which\nresults are returned."
+          },
+          "passageTokens": {
+            "description": "A fact longer than this many tokens (32..=8192, default 1024, at most a quarter of the\nbudget) is returned as its passage best matching the query. Needs `tokenBudget`.",
+            "format": "uint32",
+            "maximum": 8192,
+            "minimum": 32,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "query": {
             "type": "string"
           },
@@ -607,6 +642,16 @@
             "description": "Only facts about this subject.",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "tokenBudget": {
+            "description": "Fills the result up to this many tokens of returned text (1..=200000), counted by the\nbuilt-in estimator, instead of returning `k` results. `candidateLimit` (default 200)\ncandidates are considered and `k`, when given, caps the results.",
+            "format": "uint32",
+            "maximum": 200000,
+            "minimum": 1,
+            "type": [
+              "integer",
               "null"
             ]
           }
@@ -669,6 +714,17 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "packing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackingExplanation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The packing decision; present only when `tokenBudget` was given."
           },
           "provenance": {
             "description": "For a result from the experience core: the episodes and steps where the region\noccurred (at most eight, in episode order).",
@@ -1833,6 +1889,243 @@
         ],
         "type": "object"
       },
+      "PackReason": {
+        "description": "Why a candidate is or is not in a budgeted result.",
+        "oneOf": [
+          {
+            "const": "top-rank",
+            "description": "Included: one of the three best ranked candidates.",
+            "type": "string"
+          },
+          {
+            "const": "density",
+            "description": "Included: by rank value per token.",
+            "type": "string"
+          },
+          {
+            "const": "neighbor",
+            "description": "Included: the turn before or after an included turn.",
+            "type": "string"
+          },
+          {
+            "const": "over-budget",
+            "description": "Cut: it did not fit the budget left.",
+            "type": "string"
+          },
+          {
+            "const": "duplicate",
+            "description": "Cut: nearly the same text as an included result.",
+            "type": "string"
+          },
+          {
+            "const": "limit",
+            "description": "Cut: `k` results were already included.",
+            "type": "string"
+          },
+          {
+            "const": "no-text",
+            "description": "Cut: the fact has no stored text to count.",
+            "type": "string"
+          },
+          {
+            "const": "not-candidate",
+            "description": "The fact was not among the candidates of the query.",
+            "type": "string"
+          }
+        ]
+      },
+      "PackedResult": {
+        "description": "What packing did to a returned result.",
+        "properties": {
+          "neighborOf": {
+            "description": "Present for a turn added because it is next to this result.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Passage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present when the text is a passage of the stored text."
+          },
+          "tokens": {
+            "description": "Estimated tokens of the returned text.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tokens"
+        ],
+        "type": "object"
+      },
+      "PackingCut": {
+        "description": "A candidate left out of a budgeted result.",
+        "properties": {
+          "duplicateOf": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PackReason"
+          },
+          "tokens": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "tokens"
+        ],
+        "type": "object"
+      },
+      "PackingExplanation": {
+        "description": "The packing decision for one fact, in an explanation.",
+        "properties": {
+          "duplicateOf": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PackReason"
+          },
+          "tokens": {
+            "description": "Tokens of the text as delivered, or as it would have been.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reason",
+          "tokens"
+        ],
+        "type": "object"
+      },
+      "PackingSummary": {
+        "description": "A budgeted recall as a whole.",
+        "properties": {
+          "candidates": {
+            "description": "Candidates considered.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "coverage": {
+            "description": "The largest share, 0 to 1, of the query terms' weight found in any one returned text.\nIt measures word coverage, not whether the question can be answered. Absent when the\nquery has no terms.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cut": {
+            "description": "The candidates left out; present with `explain`.",
+            "items": {
+              "$ref": "#/components/schemas/PackingCut"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "estimator": {
+            "description": "The token estimator that counted, by name.",
+            "type": "string"
+          },
+          "tokenBudget": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tokensUsed": {
+            "description": "The sum of the results' `packed.tokens`; never above `tokenBudget`.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "topSemanticScore": {
+            "description": "The largest semantic score among the returned results, when vectors were compared.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "tokenBudget",
+          "tokensUsed",
+          "estimator",
+          "candidates"
+        ],
+        "type": "object"
+      },
+      "Passage": {
+        "description": "Where a returned passage lies in the stored text, end exclusive, in the units each language\nslices strings by.",
+        "properties": {
+          "endByte": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "endChar": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "endUtf16": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "startByte": {
+            "description": "UTF-8 bytes (Rust).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "startChar": {
+            "description": "Unicode code points (Python).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "startUtf16": {
+            "description": "UTF-16 code units (JavaScript).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "startByte",
+          "endByte",
+          "startUtf16",
+          "endUtf16",
+          "startChar",
+          "endChar"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "description": "RFC 9457 problem details, plus the deprecated `error` object kept for v1 SDK clients.",
         "properties": {
@@ -1955,8 +2248,34 @@
         },
         "type": "object"
       },
+      "RecallOrder": {
+        "description": "The order recall returns its results in.",
+        "oneOf": [
+          {
+            "const": "relevance",
+            "description": "Best first. The default.",
+            "type": "string"
+          },
+          {
+            "const": "chronological",
+            "description": "By event time, else ingest time, then session and position; undated results last.",
+            "type": "string"
+          }
+        ]
+      },
       "RecallReply": {
         "properties": {
+          "packing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackingSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present when the request gave `tokenBudget`."
+          },
           "results": {
             "items": {
               "$ref": "#/components/schemas/Recalled"
@@ -1988,6 +2307,13 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "dedupe": {
+            "description": "Leaves out near-duplicates of a better ranked result; default true. Needs `tokenBudget`.",
+            "type": [
+              "boolean",
               "null"
             ]
           },
@@ -2078,6 +2404,34 @@
               "null"
             ]
           },
+          "neighbors": {
+            "description": "Adds the turns before and after included turns while budget remains. Needs\n`tokenBudget`.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecallOrder"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The order of the returned results; `\"relevance\"` by default. It does not change which\nresults are returned."
+          },
+          "passageTokens": {
+            "description": "A fact longer than this many tokens (32..=8192, default 1024, at most a quarter of the\nbudget) is returned as its passage best matching the query. Needs `tokenBudget`.",
+            "format": "uint32",
+            "maximum": 8192,
+            "minimum": 32,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "query": {
             "type": "string"
           },
@@ -2115,6 +2469,16 @@
             "description": "Only facts about this subject.",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "tokenBudget": {
+            "description": "Fills the result up to this many tokens of returned text (1..=200000), counted by the\nbuilt-in estimator, instead of returning `k` results. `candidateLimit` (default 200)\ncandidates are considered and `k`, when given, caps the results.",
+            "format": "uint32",
+            "maximum": 200000,
+            "minimum": 1,
+            "type": [
+              "integer",
               "null"
             ]
           }
@@ -2162,6 +2526,17 @@
           },
           "metadata": {
             "description": "The caller's metadata, without the reserved `_mem` key."
+          },
+          "packed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackedResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present in a budgeted recall."
           },
           "score": {
             "description": "The document search score after the recency policy.",

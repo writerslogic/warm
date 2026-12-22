@@ -1,0 +1,48 @@
+{
+ "facts": [
+  {
+   "id": "long",
+   "text": "Weather stayed mild — 😀 all week. Weather stayed mild — 😀 all week. Weather stayed mild — 😀 all week. Weather stayed mild — 😀 all week. Weather stayed mild — 😀 all week. Weather stayed mild — 😀 all week. Weather stayed mild — 😀 all week. Weather stayed mild — 😀 all week. The spare key is under the blue flowerpot."
+  },
+  {
+   "id": "cut",
+   "text": "Spare key cut on Monday."
+  },
+  {
+   "id": "copy",
+   "text": "Spare key cut on Monday!"
+  },
+  {
+   "id": "other",
+   "text": "The key lesson of the week."
+  }
+ ],
+ "request": {
+  "query": "spare key flowerpot",
+  "tokenBudget": 200,
+  "passageTokens": 32,
+  "explain": true
+ },
+ "expect": {
+  "/packing/tokensUsed": 42,
+  "/packing/estimator": "warm-tokens-1",
+  "/packing/candidates": 4,
+  "/packing/coverage": 1.0,
+  "/packing/cut/0/id": "cut",
+  "/packing/cut/0/reason": "duplicate",
+  "/packing/cut/0/duplicateOf": "copy",
+  "/results/0/id": "long",
+  "/results/0/packed/tokens": 29,
+  "/results/0/text": "Weather stayed mild — 😀 all week. Weather stayed mild — 😀 all week. The spare key is under the blue flowerpot.",
+  "/results/0/packed/passage/startByte": 234,
+  "/results/0/packed/passage/endByte": 354,
+  "/results/0/packed/passage/startUtf16": 210,
+  "/results/0/packed/passage/endUtf16": 322,
+  "/results/0/packed/passage/startChar": 204,
+  "/results/0/packed/passage/endChar": 314,
+  "/results/0/explanation/packing/reason": "top-rank",
+  "/results/1/id": "copy",
+  "/results/2/id": "other",
+  "/results/2/explanation/packing/reason": "density"
+ }
+}

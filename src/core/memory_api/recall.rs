@@ -17,13 +17,18 @@
 //! vectors exist; `fusion: "rrf"` selects reciprocal-rank fusion.
 
 use anyhow::Result;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::index::{Edge, Index};
 use super::stamp::{user_metadata, Stamp};
 use super::types::*;
 use super::{Memory, MemoryError, RecencyContext};
-use crate::core::documents::{terms_with, Analyzer, DocumentResult, SearchOptions};
+use crate::core::documents::{
+    matches_metadata, terms_with, Analyzer, DocumentResult, SearchOptions,
+};
+use crate::core::pack::{
+    PackItem, PackRequest, PackSource, DEFAULT_CANDIDATES, DEFAULT_PASSAGE_TOKENS,
+};
 
 /// Searches tried before a recall settles for an index that may trail the searched revision.
 const SNAPSHOT_ATTEMPTS: usize = 4;
@@ -141,9 +146,220 @@ impl Memory {
     /// By default only facts that are current now are returned, ranked as document search
     /// ranks them. `options` selects history, an `as_of` or `known_at` time, a subject or
     /// entities, and per-result explanations.
+    ///
+    /// With `tokenBudget` the results are those [`recall_packed`](Self::recall_packed) returns.
     pub fn recall(&self, query: &str, options: &RecallOptions) -> Result<Vec<Recalled>> {
+        if options.token_budget.is_some() {
+            return Ok(self.recall_packed(query, options)?.results);
+        }
         self.check_recall_options(options)?;
-        self.with_revision(|| self.recall_once(query, options))
+        let mut results = self.with_revision(|| self.recall_once(query, options))?;
+        if options.order == Some(RecallOrder::Chronological) {
+            results.sort_by(|a, b| chronological(a).cmp(&chronological(b)));
+        }
+        Ok(results)
+    }
+
+    /// The facts that fill `options.tokenBudget` for `query`, with the account of the packing.
+    ///
+    /// The candidates are ranked as recall ranks them; see [`WarmCore::pack_recall`] for the
+    /// selection. `explain` lists every candidate left out, with the reason.
+    ///
+    /// [`WarmCore::pack_recall`]: crate::core::WarmCore::pack_recall
+    pub fn recall_packed(&self, query: &str, options: &RecallOptions) -> Result<RecallPack> {
+        check!(
+            options.token_budget.is_some(),
+            "a packed recall needs tokenBudget"
+        );
+        self.check_recall_options(options)?;
+        self.with_revision(|| self.pack_once(query, options))
+    }
+
+    fn pack_once(&self, query: &str, options: &RecallOptions) -> Result<RecallPack> {
+        let mut ranking = options.clone();
+        ranking.k = Some(
+            options
+                .candidate_limit
+                .unwrap_or(DEFAULT_CANDIDATES)
+                .clamp(1, 1000),
+        );
+        let mut semantic = HashMap::new();
+        let documents = self.recall_documents(query, &ranking, Some(&mut semantic))?;
+        let ranked = self.merge_regions(query, &ranking, documents)?;
+        let candidates: Vec<PackItem> = ranked
+            .iter()
+            .map(|result| pack_item(result, semantic.get(&result.id).copied()))
+            .collect();
+        let budget = options.token_budget.unwrap_or_default();
+        let request = PackRequest {
+            token_budget: budget,
+            passage_tokens: options.passage_tokens.unwrap_or(DEFAULT_PASSAGE_TOKENS),
+            dedupe: options.dedupe.unwrap_or(true),
+            limit: options.k.map(|k| k as usize),
+            order: options.order.unwrap_or_default(),
+        };
+        let mut found: Vec<Option<Recalled>> = ranked.into_iter().map(Some).collect();
+        let mut adjacent: HashMap<String, Recalled> = HashMap::new();
+        let by_id: HashMap<String, TurnView> = found
+            .iter()
+            .flatten()
+            .filter_map(|result| Some((result.id.clone(), result.turn.clone()?)))
+            .collect();
+        let with_neighbors = options.neighbors.unwrap_or(false);
+        let outcome = self.core.pack_recall(query, &candidates, &request, |id| {
+            let mut items = Vec::new();
+            let Some(turn) = by_id.get(id).filter(|_| with_neighbors) else {
+                return Ok(items);
+            };
+            for next in [&turn.previous_id, &turn.next_id].into_iter().flatten() {
+                if let Some(result) = self.neighbor(next, options)? {
+                    items.push(pack_item(&result, None));
+                    adjacent.insert(next.clone(), result);
+                }
+            }
+            Ok(items)
+        })?;
+        let terms = options
+            .explain
+            .then(|| query_terms(self.core.analyzer(), query));
+        let results = outcome
+            .included
+            .into_iter()
+            .map(|packed| {
+                let mut result = match &packed.source {
+                    PackSource::Candidate(i) => found[*i].take(),
+                    PackSource::Neighbor(id) => adjacent.remove(id),
+                }
+                .ok_or_else(|| anyhow::anyhow!("packing selected a result twice"))?;
+                if let (PackSource::Neighbor(id), Some(terms)) = (&packed.source, &terms) {
+                    result.explanation = Some(self.unranked(id, terms, options)?);
+                }
+                if let Some(explanation) = result.explanation.as_mut() {
+                    explanation.packing = Some(PackingExplanation {
+                        reason: packed.reason,
+                        tokens: packed.packed.tokens,
+                        duplicate_of: None,
+                    });
+                }
+                result.text = Some(packed.text);
+                result.packed = Some(packed.packed);
+                Ok(result)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let mut packing = outcome.summary;
+        if !options.explain {
+            packing.cut = None;
+        }
+        Ok(RecallPack { results, packing })
+    }
+
+    /// The turn `id` as a neighbor result, when the recall's filters admit it.
+    fn neighbor(&self, id: &str, options: &RecallOptions) -> Result<Option<Recalled>> {
+        let Some(document) = self.core.get_document(id)? else {
+            return Ok(None);
+        };
+        let now = options.as_of.unwrap_or_else(|| self.clock.now_millis());
+        let index = self.index.read();
+        let stamp = Stamp::from_parts(&document.version, &document.metadata);
+        let Some(status) = evaluate(stamp.as_ref(), index.edges(id), now, options.known_at) else {
+            return Ok(None);
+        };
+        let history = options.history.unwrap_or(self.config.default_history);
+        let known = stamp.unwrap_or_default();
+        let eligible = match history {
+            HistoryMode::All => true,
+            HistoryMode::Current => status == FactStatus::Current,
+            HistoryMode::Historical => status != FactStatus::Current,
+        } && options
+            .subject
+            .as_ref()
+            .is_none_or(|subject| known.subject.as_deref() == Some(subject.trim()))
+            && options.entities.as_ref().is_none_or(|entities| {
+                entities
+                    .iter()
+                    .any(|entity| known.entities.iter().any(|k| k == entity.trim()))
+            })
+            && options.roles.as_ref().is_none_or(|roles| {
+                known
+                    .turn
+                    .as_ref()
+                    .is_some_and(|turn| roles.contains(&turn.role))
+            })
+            && matches_metadata(&document.metadata, options.filter.as_ref());
+        if !eligible {
+            return Ok(None);
+        }
+        Ok(Some(Recalled {
+            superseded_by: sorted_ids(index.edges(id)),
+            id: id.to_owned(),
+            text: document.text,
+            score: 0.0,
+            status,
+            ingest_time: Some(known.ingest),
+            event_time: known.event,
+            valid_from: known.valid_from,
+            valid_to: known.valid_to,
+            subject: known.subject,
+            entities: known.entities,
+            supersedes: known.supersedes,
+            metadata: user_metadata(document.metadata),
+            source_uri: document.source_uri,
+            explanation: None,
+            turn: known
+                .turn
+                .map(|turn| index.turn_view(turn, options.known_at)),
+            packed: None,
+        }))
+    }
+
+    /// The explanation of a fact outside the ranked candidates: its terms, validity and chain.
+    fn unranked(
+        &self,
+        id: &str,
+        terms: &ExplainTerms,
+        options: &RecallOptions,
+    ) -> Result<Explanation> {
+        let document = self
+            .core
+            .get_document(id)?
+            .ok_or_else(|| MemoryError::NotFound(format!("unknown fact {id:?}")))?;
+        let now = options.as_of.unwrap_or_else(|| self.clock.now_millis());
+        let index = self.index.read();
+        let stamp = Stamp::from_parts(&document.version, &document.metadata);
+        let status = evaluate(stamp.as_ref(), index.edges(id), now, options.known_at)
+            .unwrap_or(FactStatus::Current);
+        Ok(Explanation {
+            retrieved: false,
+            rank: None,
+            lexical_score: None,
+            semantic_score: None,
+            retrieval_score: None,
+            lexical_weight: options.lexical_weight.unwrap_or(1.0),
+            semantic_weight: options.semantic_weight.unwrap_or(1.0),
+            fusion: options.fusion.clone().unwrap_or_else(|| "blend".into()),
+            matched_terms: document
+                .text
+                .as_deref()
+                .map(|text| matched_terms(terms, text))
+                .unwrap_or_default(),
+            recency_factor: 1.0,
+            historical_factor: 1.0,
+            final_score: None,
+            status,
+            as_of: now,
+            known_at: options.known_at,
+            valid_from: stamp.as_ref().and_then(|s| s.valid_from),
+            valid_to: stamp.as_ref().and_then(|s| s.valid_to),
+            within_validity: stamp.as_ref().is_none_or(|s| {
+                s.valid_from.is_none_or(|from| from <= now) && s.valid_to.is_none_or(|to| now < to)
+            }),
+            chain: self.chain(&index, id)?,
+            provenance: None,
+            role_factor: options
+                .role_weights
+                .map(|weights| weights.factor(turn_role(stamp.as_ref()))),
+            packing: None,
+        })
     }
 
     fn check_recall_options(&self, options: &RecallOptions) -> Result<()> {
@@ -170,15 +386,45 @@ impl Memory {
         if let Some(embedding) = &options.embedding {
             self.check_embedding(embedding, "query embedding")?;
         }
+        match options.token_budget {
+            Some(budget) => {
+                check!(
+                    (1..=200_000).contains(&budget),
+                    "tokenBudget must be 1..=200000"
+                );
+                check!(
+                    options
+                        .passage_tokens
+                        .is_none_or(|tokens| (32..=8192).contains(&tokens)),
+                    "passageTokens must be 32..=8192"
+                );
+                check!(
+                    options.k.is_none_or(|k| (1..=1000).contains(&k)),
+                    "k must be 1..=1000"
+                );
+            }
+            None => check!(
+                options.passage_tokens.is_none()
+                    && options.dedupe.is_none()
+                    && options.neighbors.is_none(),
+                "passageTokens, dedupe and neighbors need tokenBudget"
+            ),
+        }
         Ok(())
     }
 
     fn recall_once(&self, query: &str, options: &RecallOptions) -> Result<Vec<Recalled>> {
-        let documents = self.recall_documents(query, options)?;
+        let documents = self.recall_documents(query, options, None)?;
         self.merge_regions(query, options, documents)
     }
 
-    fn recall_documents(&self, query: &str, options: &RecallOptions) -> Result<Vec<Recalled>> {
+    /// `semantic`, when given, receives the semantic score of each result that has one.
+    fn recall_documents(
+        &self,
+        query: &str,
+        options: &RecallOptions,
+        semantic: Option<&mut HashMap<String, f64>>,
+    ) -> Result<Vec<Recalled>> {
         let k = options.k.unwrap_or(self.config.default_k);
         self.core
             .validate_document_search(query, &options.search_options(k))
@@ -193,6 +439,11 @@ impl Memory {
             .explain
             .then(|| query_terms(self.core.analyzer(), query));
         let ranked = std::mem::take(&mut run.ranked);
+        if let Some(semantic) = semantic {
+            semantic.extend(ranked.iter().filter_map(|ranked| {
+                Some((ranked.hit.document_id.clone(), ranked.hit.semantic_score?))
+            }));
+        }
         ranked
             .into_iter()
             .enumerate()
@@ -214,9 +465,47 @@ impl Memory {
     /// The rank is among the ranked candidates with history included, so it can differ from
     /// the position in a current-only recall. A fact outside the candidates is still
     /// explained, with `retrieved: false`.
+    ///
+    /// With `tokenBudget`, `packing` says what the budgeted recall of the same options did with
+    /// the fact.
     pub fn explain(&self, query: &str, id: &str, options: &RecallOptions) -> Result<Explanation> {
         self.check_recall_options(options)?;
-        self.with_revision(|| self.explain_once(query, id, options))
+        self.with_revision(|| {
+            let mut explanation = self.explain_once(query, id, options)?;
+            if options.token_budget.is_some() {
+                explanation.packing = Some(self.packing_of(query, id, options)?);
+            }
+            Ok(explanation)
+        })
+    }
+
+    fn packing_of(
+        &self,
+        query: &str,
+        id: &str,
+        options: &RecallOptions,
+    ) -> Result<PackingExplanation> {
+        let mut explained = options.clone();
+        explained.explain = true;
+        let pack = self.pack_once(query, &explained)?;
+        if let Some(included) = pack.results.into_iter().find(|result| result.id == id) {
+            if let Some(packing) = included.explanation.and_then(|e| e.packing) {
+                return Ok(packing);
+            }
+        }
+        let cut = pack.packing.cut.into_iter().flatten().find(|c| c.id == id);
+        Ok(cut.map_or(
+            PackingExplanation {
+                reason: PackReason::NotCandidate,
+                tokens: 0,
+                duplicate_of: None,
+            },
+            |cut| PackingExplanation {
+                reason: cut.reason,
+                tokens: cut.tokens,
+                duplicate_of: cut.duplicate_of,
+            },
+        ))
     }
 
     fn explain_once(&self, query: &str, id: &str, options: &RecallOptions) -> Result<Explanation> {
@@ -301,6 +590,7 @@ impl Memory {
             role_factor: options
                 .role_weights
                 .map(|weights| weights.factor(turn_role(stamp.as_ref()))),
+            packing: None,
         })
     }
 
@@ -708,6 +998,7 @@ impl Memory {
             source_uri: hit.source_uri,
             explanation,
             turn: known.turn.map(|turn| index.turn_view(turn, known_at)),
+            packed: None,
         }
     }
 
@@ -752,6 +1043,7 @@ impl Memory {
             chain: self.chain(index, id)?,
             provenance: None,
             role_factor: ranked.role,
+            packing: None,
         })
     }
 
@@ -781,6 +1073,36 @@ impl Memory {
         });
         Ok(links)
     }
+}
+
+fn pack_item(result: &Recalled, semantic_score: Option<f64>) -> PackItem {
+    PackItem {
+        id: result.id.clone(),
+        text: result.text.clone(),
+        role: result.turn.as_ref().map(|turn| turn.role),
+        status: result.status,
+        event_time: result.event_time,
+        time: result.event_time.or(result.ingest_time),
+        session: result
+            .turn
+            .as_ref()
+            .map(|turn| (turn.session_id.clone(), turn.position)),
+        // A region or an effect row of the experience core is delivered whole.
+        cuttable: !(result.ingest_time.is_none() && result.id.starts_with("experience:")),
+        semantic_score,
+    }
+}
+
+/// The key of chronological order: undated last, then time, session, position and id.
+fn chronological(result: &Recalled) -> (bool, Option<Millis>, Option<(&str, u32)>, &str) {
+    let time = result.event_time.or(result.ingest_time);
+    let turn = result.turn.as_ref();
+    (
+        time.is_none(),
+        time,
+        turn.map(|t| (t.session_id.as_str(), t.position)),
+        &result.id,
+    )
 }
 
 fn turn_role(stamp: Option<&Stamp>) -> Option<TurnRole> {

@@ -94,7 +94,7 @@ impl Memory {
     /// | op | request | response |
     /// |---|---|---|
     /// | `remember` | a [`RememberInput`], `{"facts": [..]}` or a [`TurnBatch`] | `{"remembered": [Remembered]}` |
-    /// | `recall` | `{"query", ..RecallOptions}` | `{"results": [Recalled]}` |
+    /// | `recall` | `{"query", ..RecallOptions}` | `{"results": [Recalled]}`, plus `"packing"` with `tokenBudget` |
     /// | `explain` | `{"query", "id", ..RecallOptions}` | `{"explanation": Explanation}` |
     /// | `forget` | `{"scope": ForgetScope, ..ForgetOptions}` | [`ForgetReport`] |
     /// | `get` | `{"id"}` | `{"fact": FactRecord or null}` |
@@ -152,6 +152,9 @@ impl Memory {
                 let mut map = object(request)?;
                 let query = take_string(&mut map, "query")?;
                 let options: RecallOptions = parse(Value::Object(map))?;
+                if options.token_budget.is_some() {
+                    return to_value(&self.recall_packed(&query, &options)?);
+                }
                 Ok(json!({ "results": self.recall(&query, &options)? }))
             }
             "explain" => {

@@ -713,7 +713,8 @@ impl PyWarm {
     }
 
     /// The facts relevant to `query`, best first. `options` takes `k`, `asOf`, `knownAt`,
-    /// `subject`, `entities`, `roles`, `roleWeights` and the other recall fields.
+    /// `subject`, `entities`, `roles`, `roleWeights`, `tokenBudget` and the other recall fields.
+    /// With `tokenBudget` the reply also holds `packing`, the account of the budget.
     #[pyo3(signature = (query, options=None))]
     fn recall<'py>(
         &self,

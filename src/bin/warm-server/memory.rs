@@ -129,9 +129,11 @@ async fn run(op: &'static str, scope: Scope, state: Arc<AppState>, req: Request)
         };
         validate_memory_request(op, &request, state)?;
         let core = state.core(tenant)?;
+        // A budgeted recall has no default count, so the server's limit is its cap.
         if matches!(op, "recall" | "explain")
             && request.get("k").is_none_or(Value::is_null)
-            && core.memory().config().default_k > state.cfg.max_top_k
+            && (core.memory().config().default_k > state.cfg.max_top_k
+                || request.get("tokenBudget").is_some_and(|v| !v.is_null()))
         {
             if let Some(map) = request.as_object_mut() {
                 map.insert("k".into(), state.cfg.max_top_k.into());

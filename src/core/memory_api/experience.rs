@@ -420,6 +420,7 @@ fn region_explanation(
                 .collect(),
         ),
         role_factor: None,
+        packing: None,
     }
 }
 
@@ -471,6 +472,7 @@ fn effect_result(hit: EffectHit, score: f64, explanation: Option<Explanation>) -
         source_uri: None,
         explanation,
         turn: None,
+        packed: None,
     }
 }
 
@@ -493,5 +495,6 @@ fn region_result(hit: RegionHit, score: f64, explanation: Option<Explanation>) -
         source_uri: None,
         explanation,
         turn: None,
+        packed: None,
     }
 }

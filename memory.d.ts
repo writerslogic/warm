@@ -125,6 +125,64 @@ export interface RecallOptions {
   roles?: TurnRole[]
   /** Multiplies each turn's score within the ranked candidates. */
   roleWeights?: RoleWeights
+  /** Fill up to this many estimated tokens of text (1..200000); `k` then only caps. */
+  tokenBudget?: number
+  /** Longer facts are returned as their best matching passage (32..8192, default 1024). */
+  passageTokens?: number
+  /** Leave out near-duplicates; default true. Needs `tokenBudget`. */
+  dedupe?: boolean
+  /** Add adjacent turns while budget remains. Needs `tokenBudget`. */
+  neighbors?: boolean
+  /** Default `relevance`. */
+  order?: RecallOrder
+}
+
+export type RecallOrder = 'relevance' | 'chronological'
+
+export type PackReason =
+  | 'top-rank' | 'density' | 'neighbor'
+  | 'over-budget' | 'duplicate' | 'limit' | 'no-text' | 'not-candidate'
+
+export interface PackingExplanation {
+  reason: PackReason
+  tokens: number
+  duplicateOf?: string
+}
+
+/** Offsets of a passage in the stored text, end exclusive. Slice with `startUtf16`/`endUtf16`. */
+export interface Passage {
+  startByte: number
+  endByte: number
+  startUtf16: number
+  endUtf16: number
+  startChar: number
+  endChar: number
+}
+
+export interface PackedResult {
+  /** Estimated tokens of `text`. */
+  tokens: number
+  /** Present when `text` is a passage of the stored text. */
+  passage?: Passage
+  /** Present for a turn added because it is next to this result. */
+  neighborOf?: string
+}
+
+export interface PackingSummary {
+  tokenBudget: number
+  tokensUsed: number
+  estimator: string
+  candidates: number
+  /** Word coverage of the query by the best single result, 0 to 1. Not a confidence. */
+  coverage?: number
+  topSemanticScore?: number
+  /** Present with `explain`. */
+  cut?: (PackingExplanation & { id: string })[]
+}
+
+export interface RecallPack {
+  results: Recalled[]
+  packing: PackingSummary
 }
 
 export interface ChainLink {
@@ -156,6 +214,8 @@ export interface Explanation {
   chain: ChainLink[]
   /** Present only when `roleWeights` was given. */
   roleFactor?: number
+  /** Present only when `tokenBudget` was given. */
+  packing?: PackingExplanation
 }
 
 export interface Recalled {
@@ -175,6 +235,8 @@ export interface Recalled {
   sourceUri: string | null
   explanation: Explanation | null
   turn?: TurnView
+  /** Present in a budgeted recall. */
+  packed?: PackedResult
 }
 
 export interface FactRecord {
@@ -247,6 +309,8 @@ export class Memory {
   /** One atomic transaction: every turn is stored or none is. A retry stores each turn once. */
   rememberConversation(batch: TurnBatch): Promise<Remembered[]>
   recall(query: string, options?: RecallOptions): Promise<Recalled[]>
+  /** `recall` with `tokenBudget`, returning the account of the budget too. */
+  recallPacked(query: string, options: RecallOptions & { tokenBudget: number }): Promise<RecallPack>
   capabilities(contractVersion?: number): Promise<{
     contractVersion: number
     profile: string

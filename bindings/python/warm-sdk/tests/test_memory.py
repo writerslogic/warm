@@ -302,3 +302,26 @@ def test_async_conversation_batch():
 
     assert asyncio.run(run())[0].id == "f1"
     assert body(requests[0]) == {"sessionId": "s", "turns": [{"role": "user", "text": "hi"}]}
+
+
+def test_recall_packed_sends_the_budget_and_parses_the_account():
+    requests = []
+    packing = {"tokenBudget": 50, "tokensUsed": 3, "estimator": "warm-tokens-1", "candidates": 1, "coverage": 0.5}
+    passage = {"startByte": 0, "endByte": 5, "startUtf16": 0, "endUtf16": 5, "startChar": 0, "endChar": 5}
+
+    def handler(request):
+        requests.append(request)
+        result = dict(RECALLED, packed={"tokens": 3, "passage": passage})
+        return httpx.Response(200, json={"results": [result], "packing": packing})
+
+    memory = MemoryClient(WarmClient(transport=httpx.MockTransport(handler)))
+    reply = memory.recall_packed(
+        "q", token_budget=50, passage_tokens=32, dedupe=False, neighbors=True, order="chronological"
+    )
+    assert body(requests[0]) == {
+        "query": "q", "tokenBudget": 50, "passageTokens": 32, "dedupe": False,
+        "neighbors": True, "order": "chronological",
+    }
+    assert reply.packing == packing
+    assert reply.results[0].packed == {"tokens": 3, "passage": passage}
+    assert memory.recall("q", token_budget=50)[0].packed["tokens"] == 3

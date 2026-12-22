@@ -189,8 +189,34 @@ export interface RecallOptions extends RequestOptions {
   /** Only turns spoken by one of these roles. */
   roles?: readonly TurnRole[] | null
   roleWeights?: RoleWeights | null
+  /** Fill up to this many estimated tokens of text; `k` then only caps the results. */
+  tokenBudget?: number | null
+  /** Longer facts are returned as their best matching passage. Needs `tokenBudget`. */
+  passageTokens?: number | null
+  /** Leave out near-duplicates; default true. Needs `tokenBudget`. */
+  dedupe?: boolean | null
+  /** Add adjacent turns while budget remains. Needs `tokenBudget`. */
+  neighbors?: boolean | null
+  order?: 'relevance' | 'chronological' | null
 }
 export type ExplainOptions = RecallOptions
+export type PackReason = 'top-rank' | 'density' | 'neighbor' | 'over-budget' | 'duplicate' | 'limit' | 'no-text' | 'not-candidate'
+export interface PackingExplanation { reason: PackReason; tokens: number; duplicateOf?: string }
+/** Offsets of a passage in the stored text, end exclusive. Slice with `startUtf16`/`endUtf16`. */
+export interface Passage { startByte: number; endByte: number; startUtf16: number; endUtf16: number; startChar: number; endChar: number }
+export interface PackedResult { tokens: number; passage?: Passage; neighborOf?: string }
+export interface PackingSummary {
+  tokenBudget: number
+  tokensUsed: number
+  estimator: string
+  candidates: number
+  /** Word coverage of the query by the best single result, 0 to 1. Not a confidence. */
+  coverage?: number
+  topSemanticScore?: number
+  /** Present with `explain`. */
+  cut?: (PackingExplanation & { id: string })[]
+}
+export interface RecallPack { results: Recalled[]; packing: PackingSummary }
 export interface Remembered {
   id: string
   created: boolean
@@ -228,6 +254,8 @@ export interface Explanation {
   provenance?: { episode: string; step: number; count: number }[]
   /** Present only when `roleWeights` was given. */
   roleFactor?: number
+  /** Present only when `tokenBudget` was given. */
+  packing?: PackingExplanation
 }
 export interface FactRecord {
   id: string
@@ -249,6 +277,8 @@ export interface Recalled extends Omit<FactRecord, 'effectiveFrom'> {
   score: number
   sourceUri?: string | null
   explanation?: Explanation | null
+  /** Present in a budgeted recall. */
+  packed?: PackedResult
 }
 export type ForgetScope =
   | { kind: 'ids'; ids: readonly string[] }

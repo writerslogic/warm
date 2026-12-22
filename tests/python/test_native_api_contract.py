@@ -18,3 +18,25 @@ def test_package_provides_declared_stable_python_operations():
             assert operation.get("exception"), operation["operation"]
         else:
             assert callable(getattr(engine, method)), operation["operation"]
+
+
+def test_packed_recall_matches_the_shared_contract(tmp_path):
+    fixtures = Path(__file__).parents[1] / "fixtures"
+    fixture = json.loads((fixtures / "memory_packing_v1.json").read_text(encoding="utf-8"))
+    store = warm.Warm(256, str(tmp_path))
+    try:
+        for fact in fixture["facts"]:
+            store.remember(fact)
+        request = dict(fixture["request"])
+        query = request.pop("query")
+        reply = store.recall(query, request)
+        for pointer, expected in fixture["expect"].items():
+            value = reply
+            for key in pointer[1:].split("/"):
+                value = value[int(key)] if isinstance(value, list) else value[key]
+            assert value == expected, pointer
+        passage = reply["results"][0]["packed"]["passage"]
+        stored = fixture["facts"][0]["text"]
+        assert stored[passage["startChar"] : passage["endChar"]] == reply["results"][0]["text"]
+    finally:
+        store.close()

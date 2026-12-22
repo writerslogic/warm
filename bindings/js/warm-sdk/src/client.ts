@@ -16,7 +16,7 @@ const bool: Validator = value => v.boolean(value, 'option')
 const rememberKeys = ['id', 'eventTime', 'validFrom', 'validTo', 'subject', 'supersedes', 'entities', 'metadata', 'embedding', 'sourceUri', 'turn']
 const turnKeys = ['role', 'text', 'eventTime', 'id', 'metadata', 'entities', 'embedding', 'sourceUri']
 const turnRoles = ['user', 'assistant', 'system', 'tool']
-const recallKeys = ['k', 'asOf', 'knownAt', 'history', 'subject', 'entities', 'filter', 'embedding', 'lexicalWeight', 'semanticWeight', 'minSemanticScore', 'fusion', 'candidateLimit', 'explain', 'roles', 'roleWeights']
+const recallKeys = ['k', 'asOf', 'knownAt', 'history', 'subject', 'entities', 'filter', 'embedding', 'lexicalWeight', 'semanticWeight', 'minSemanticScore', 'fusion', 'candidateLimit', 'explain', 'roles', 'roleWeights', 'tokenBudget', 'passageTokens', 'dedupe', 'neighbors', 'order']
 
 function copy(source: Input, target: Input, key: string, validate: Validator, wire = key, nullable = true): void {
   if (source[key] !== undefined) target[wire] = source[key] === null && nullable ? null : validate(source[key])
@@ -93,6 +93,12 @@ function recall(source: Input, query: unknown): Input {
   copy(source, out, 'explain', bool, 'explain', false)
   copy(source, out, 'roles', roles)
   copy(source, out, 'roleWeights', roleWeights)
+  copy(source, out, 'tokenBudget', value => v.integer(value, 'tokenBudget', 1, 200_000))
+  copy(source, out, 'passageTokens', value => v.integer(value, 'passageTokens', 32, 8192))
+  copy(source, out, 'dedupe', bool)
+  copy(source, out, 'neighbors', bool)
+  copy(source, out, 'order', value => v.choice(value, 'order', ['relevance', 'chronological']))
+  if (out.tokenBudget == null && (out.passageTokens != null || out.dedupe != null || out.neighbors != null)) throw new RangeError('passageTokens, dedupe and neighbors need tokenBudget')
   if (typeof out.k === 'number' && typeof out.candidateLimit === 'number' && out.candidateLimit < out.k) throw new RangeError('candidateLimit must be at least k')
   const weight = ((out.lexicalWeight as number | null | undefined) ?? 1) + ((out.semanticWeight as number | null | undefined) ?? 1)
   if (!Number.isFinite(weight) || weight <= 0) throw new RangeError('Search weights must have a finite positive sum')
@@ -261,6 +267,14 @@ export class MemoryClient {
   async recall(query: string, options: T.RecallOptions = {}): Promise<T.Recalled[]> {
     const source = v.record(options, 'recall options', [...recallKeys, 'signal'])
     return this.#transport.request('POST', '/api/v1/memory/recall', recall(source, query), v.signal(source.signal), envelope<T.Recalled[]>(schemas.recalled, 'results'))
+  }
+
+  /** The results that fill `tokenBudget`, with the account of the packing. */
+  async recallPacked(query: string, options: T.RecallOptions & { tokenBudget: number }): Promise<T.RecallPack> {
+    const source = v.record(options, 'recall options', [...recallKeys, 'signal'])
+    const payload = recall(source, query)
+    if (payload.tokenBudget == null) throw new RangeError('recallPacked needs tokenBudget')
+    return this.#transport.request('POST', '/api/v1/memory/recall', payload, v.signal(source.signal), response<T.RecallPack>(schemas.packed))
   }
 
   async explain(query: string, id: string, options: T.ExplainOptions = {}): Promise<T.Explanation> {

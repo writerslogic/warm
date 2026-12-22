@@ -98,6 +98,12 @@ class Memory {
     return results
   }
 
+  /** The results that fill `tokenBudget`, with `packing`: the account of the budget. */
+  async recallPacked(query, options = {}) {
+    if (options.tokenBudget === undefined) throw new TypeError('recallPacked needs tokenBudget')
+    return this.#call('recall', wire(options, { query }))
+  }
+
   async capabilities(contractVersion = 1) {
     return (await this.#call('capabilities', { contractVersion })).capabilities
   }

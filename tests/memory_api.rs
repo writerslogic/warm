@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use serde_json::json;
 use writerslogic_warm::core::memory_api::*;
+use writerslogic_warm::core::pack::{estimate_tokens, ESTIMATOR};
 use writerslogic_warm::core::WarmConfig;
 use writerslogic_warm::{DocumentInput, EmbeddingSpace, SearchOptions, WarmCore};
 
@@ -2358,4 +2359,555 @@ fn default_recall_and_explain_output_is_unchanged() {
     }
     let golden = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     assert_same_output(&actual, &golden, "$");
+}
+
+fn budget(tokens: u32) -> RecallOptions {
+    RecallOptions {
+        token_budget: Some(tokens),
+        ..RecallOptions::default()
+    }
+}
+
+fn packed(memory: &Memory, query: &str, options: &RecallOptions) -> RecallPack {
+    let pack = memory.recall_packed(query, options).unwrap();
+    let used: u32 = pack
+        .results
+        .iter()
+        .map(|r| {
+            let tokens = r.packed.as_ref().unwrap().tokens;
+            let text = r.text.as_deref().unwrap();
+            assert_eq!(tokens as usize, estimate_tokens(text), "{text:?}");
+            tokens
+        })
+        .sum();
+    assert_eq!(used, pack.packing.tokens_used);
+    assert!(used <= options.token_budget.unwrap(), "{used}");
+    pack
+}
+
+fn cut_reason(pack: &RecallPack, id: &str) -> Option<PackReason> {
+    let cut = pack.packing.cut.as_ref()?;
+    cut.iter().find(|c| c.id == id).map(|c| c.reason)
+}
+
+fn remember_all(memory: &Memory, facts: &[(&str, &str)]) {
+    memory
+        .remember_many(facts.iter().map(|(id, text)| fact(id, text)).collect())
+        .unwrap();
+}
+
+#[test]
+fn packed_recall_never_exceeds_the_budget_at_its_boundaries() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    remember_all(
+        &memory,
+        &[
+            ("a", "The harbour ferry leaves at noon from the north pier."),
+            ("b", "Ferry tickets are sold in the harbour office."),
+            ("c", "The harbour cafe opens early."),
+        ],
+    );
+    let all = packed(&memory, "harbour ferry", &budget(200_000));
+    assert_eq!(all.results.len(), 3);
+    assert_eq!(all.packing.estimator, ESTIMATOR);
+    assert_eq!(all.packing.candidates, 3);
+    let total = all.packing.tokens_used;
+    for (tokens, kept) in [(total - 1, 2), (total, 3), (total + 1, 3)] {
+        let pack = packed(&memory, "harbour ferry", &budget(tokens));
+        assert_eq!(pack.results.len(), kept, "{tokens}");
+    }
+    for tokens in [1, 95, 96] {
+        packed(&memory, "harbour ferry", &budget(tokens));
+    }
+    // `k` caps the packed results.
+    let options = RecallOptions {
+        k: Some(1),
+        explain: true,
+        ..budget(1000)
+    };
+    let capped = packed(&memory, "harbour ferry", &options);
+    assert_eq!(capped.results.len(), 1);
+    assert_eq!(capped.packing.cut.as_ref().unwrap().len(), 2);
+    assert!(capped
+        .packing
+        .cut
+        .unwrap()
+        .iter()
+        .all(|c| c.reason == PackReason::Limit));
+    // `recall` returns the same results.
+    assert_eq!(
+        memory.recall("harbour ferry", &budget(1000)).unwrap(),
+        packed(&memory, "harbour ferry", &budget(1000)).results
+    );
+}
+
+#[test]
+fn packing_options_are_bounded_and_need_a_budget() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    remember_all(&memory, &[("a", "harbour")]);
+    let invalid = |options: RecallOptions| {
+        let error = memory.recall("harbour", &options).unwrap_err();
+        assert!(
+            matches!(
+                error.downcast_ref::<MemoryError>(),
+                Some(MemoryError::Invalid(_))
+            ),
+            "{options:?}: {error:#}"
+        );
+    };
+    let valid = |options: RecallOptions| {
+        memory.recall("harbour", &options).unwrap();
+    };
+    invalid(budget(0));
+    valid(budget(1));
+    valid(budget(200_000));
+    invalid(budget(200_001));
+    for (tokens, ok) in [(31, false), (32, true), (8192, true), (8193, false)] {
+        let options = RecallOptions {
+            passage_tokens: Some(tokens),
+            ..budget(100)
+        };
+        if ok {
+            valid(options)
+        } else {
+            invalid(options)
+        }
+    }
+    for options in [
+        RecallOptions {
+            passage_tokens: Some(100),
+            ..Default::default()
+        },
+        RecallOptions {
+            dedupe: Some(false),
+            ..Default::default()
+        },
+        RecallOptions {
+            neighbors: Some(true),
+            ..Default::default()
+        },
+        RecallOptions {
+            k: Some(0),
+            ..budget(10)
+        },
+        RecallOptions {
+            candidate_limit: Some(0),
+            ..budget(10)
+        },
+    ] {
+        invalid(options);
+    }
+    assert!(memory
+        .recall_packed("harbour", &RecallOptions::default())
+        .is_err());
+}
+
+#[test]
+fn packing_tries_the_top_three_then_ranks_by_value_per_token() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    let long = |tag: &str| format!("lantern beacon beacon {tag} {}", "filler words ".repeat(60));
+    let mut facts: Vec<(String, String)> = (0..5)
+        .map(|i| (format!("long{i}"), long(&format!("entry{i}"))))
+        .collect();
+    facts.extend((0..20).map(|i| (format!("short{i:02}"), format!("lantern note {i}"))));
+    let facts: Vec<(&str, &str)> = facts
+        .iter()
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
+    remember_all(&memory, &facts);
+    let ranked = recall(
+        &memory,
+        "lantern beacon",
+        RecallOptions {
+            k: Some(25),
+            ..Default::default()
+        },
+    );
+    assert!(ids(&ranked[..3]).iter().all(|id| id.starts_with("long")));
+    let options = RecallOptions {
+        dedupe: Some(false),
+        explain: true,
+        ..budget(600)
+    };
+    let pack = packed(&memory, "lantern beacon", &options);
+    let reasons: Vec<PackReason> = pack
+        .results
+        .iter()
+        .map(|r| {
+            r.explanation
+                .as_ref()
+                .unwrap()
+                .packing
+                .as_ref()
+                .unwrap()
+                .reason
+        })
+        .collect();
+    // Relevance order is rank order; the top three survive twenty cheap low ranked items.
+    assert_eq!(ids(&pack.results[..3]), ids(&ranked[..3]));
+    assert_eq!(&reasons[..3], [PackReason::TopRank; 3]);
+    assert!(reasons[3..].iter().all(|r| *r == PackReason::Density));
+    assert!(pack.results.len() > 10, "k does not cap a budgeted recall");
+    // Every candidate is a result or a cut, once.
+    let mut seen: Vec<&str> = ids(&pack.results);
+    seen.extend(
+        pack.packing
+            .cut
+            .as_ref()
+            .unwrap()
+            .iter()
+            .map(|c| c.id.as_str()),
+    );
+    seen.sort_unstable();
+    let mut all = ids(&ranked);
+    all.sort_unstable();
+    assert_eq!(seen, all);
+    // explain reports the same decision for one fact.
+    for result in &pack.results[..4] {
+        let explanation = memory
+            .explain("lantern beacon", &result.id, &options)
+            .unwrap();
+        assert_eq!(
+            explanation.packing,
+            result.explanation.as_ref().unwrap().packing
+        );
+    }
+    let cut = &pack.packing.cut.as_ref().unwrap()[0];
+    let explanation = memory.explain("lantern beacon", &cut.id, &options).unwrap();
+    assert_eq!(explanation.packing.unwrap().reason, cut.reason);
+    remember_all(&memory, &[("unrelated", "a quiet afternoon")]);
+    let explanation = memory
+        .explain("lantern beacon", "unrelated", &options)
+        .unwrap();
+    assert_eq!(
+        explanation.packing.unwrap().reason,
+        PackReason::NotCandidate
+    );
+    assert!(memory
+        .explain("lantern beacon", "unrelated", &Default::default())
+        .unwrap()
+        .packing
+        .is_none());
+}
+
+#[test]
+fn packed_results_are_the_same_after_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let options = RecallOptions {
+        explain: true,
+        ..budget(120)
+    };
+    let run = |memory: &Memory| {
+        let pack = packed(memory, "orchard harvest", &options);
+        let results: Vec<_> = pack
+            .results
+            .iter()
+            .map(|r| (r.id.clone(), r.text.clone(), r.packed.clone()))
+            .collect();
+        (results, pack.packing)
+    };
+    let clock = Arc::new(ManualClock::new(100));
+    let first = {
+        let memory = memory_at(dir.path(), &clock);
+        for i in 0..30 {
+            memory
+                .remember(fact(
+                    &format!("f{i}"),
+                    &format!(
+                        "orchard harvest report number {i} {}",
+                        "apple ".repeat(i % 7)
+                    ),
+                ))
+                .unwrap();
+        }
+        run(&memory)
+    };
+    assert_eq!(run(&memory_at(dir.path(), &clock)), first);
+}
+
+#[test]
+fn a_long_fact_is_returned_as_its_matching_passage() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    let filler = "Café crème — the weather stayed mild 😀 all week. ".repeat(20);
+    let needle = "The spare key is under the blue flowerpot.";
+    // Stored text reads back without trailing whitespace.
+    let text = format!("{filler}{needle} 安裝後請重新啟動。\n{}", filler.trim_end());
+    remember_all(&memory, &[("long", &text)]);
+    let options = RecallOptions {
+        passage_tokens: Some(32),
+        ..budget(1000)
+    };
+    let pack = packed(&memory, "spare key flowerpot", &options);
+    let result = &pack.results[0];
+    let delivered = result.text.as_deref().unwrap();
+    assert!(delivered.contains(needle), "{delivered:?}");
+    assert!(result.packed.as_ref().unwrap().tokens <= 32);
+    let at = result.packed.as_ref().unwrap().passage.unwrap();
+    assert_eq!(
+        &text[at.start_byte as usize..at.end_byte as usize],
+        delivered
+    );
+    let utf16: Vec<u16> = text.encode_utf16().collect();
+    assert_eq!(
+        String::from_utf16(&utf16[at.start_utf16 as usize..at.end_utf16 as usize]).unwrap(),
+        delivered
+    );
+    let chars: String = text
+        .chars()
+        .skip(at.start_char as usize)
+        .take((at.end_char - at.start_char) as usize)
+        .collect();
+    assert_eq!(chars, delivered);
+    // Without a match the passage is the head; a whole fact has no passage.
+    let head = packed(&memory, "weather zebra", &budget(200));
+    assert!(text.starts_with(head.results[0].text.as_deref().unwrap()));
+    let whole = packed(&memory, "spare key", &budget(200_000));
+    let whole = &whole.results[0];
+    assert_eq!(whole.text.as_deref(), Some(text.as_str()));
+    assert!(whole.packed.as_ref().unwrap().passage.is_none());
+    // One unbroken run is split at a character boundary.
+    remember_all(&memory, &[("run", &format!("quartz {}", "é".repeat(500)))]);
+    let options = RecallOptions {
+        passage_tokens: Some(32),
+        ..budget(64)
+    };
+    let pack = packed(&memory, "quartz", &options);
+    assert!(pack.results.iter().any(|r| r.id == "run"));
+}
+
+#[test]
+fn near_duplicates_are_cut_unless_something_tells_them_apart() {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Arc::new(ManualClock::new(100));
+    let memory = memory_at(dir.path(), &clock);
+    let base = "The committee approved the garden plan for the eastern courtyard after a long \
+                discussion about drainage, paving, planting beds, benches and evening lighting \
+                along the two paths";
+    let mut facts = vec![
+        fact("original", base),
+        fact("copy", &format!("{base}!")),
+        fact("nearly", &format!("{base} too")),
+        fact("negated", &base.replace("approved", "never approved")),
+        fact("numbered", &format!("{base} 7")),
+    ];
+    let mut dated = fact("dated", base);
+    dated.event_time = Some(50);
+    facts.push(dated);
+    let mut expired = fact("expired", base);
+    expired.valid_to = Some(10);
+    facts.push(expired);
+    memory.remember_many(facts).unwrap();
+    memory
+        .remember_conversation(TurnBatch {
+            session_id: "s".into(),
+            start_position: None,
+            turns: vec![TurnItem {
+                id: Some("spoken".into()),
+                text: base.into(),
+                ..Default::default()
+            }],
+        })
+        .unwrap();
+    let options = RecallOptions {
+        history: Some(HistoryMode::All),
+        explain: true,
+        ..budget(4000)
+    };
+    let pack = packed(&memory, "garden plan courtyard", &options);
+    let mut kept = ids(&pack.results);
+    kept.sort_unstable();
+    let cut = pack.packing.cut.as_ref().unwrap();
+    assert_eq!(cut.len(), 2, "{cut:?}");
+    for entry in cut {
+        assert_eq!(entry.reason, PackReason::Duplicate);
+        assert!(kept.contains(&entry.duplicate_of.as_deref().unwrap()));
+    }
+    for id in ["negated", "numbered", "dated", "expired", "spoken"] {
+        assert!(kept.contains(&id), "{id}: {kept:?}");
+    }
+    let off = RecallOptions {
+        dedupe: Some(false),
+        ..options
+    };
+    assert_eq!(
+        packed(&memory, "garden plan courtyard", &off).results.len(),
+        8
+    );
+}
+
+#[test]
+fn neighbor_turns_fill_only_what_is_left_and_pass_the_same_filters() {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Arc::new(ManualClock::new(100));
+    let memory = memory_at(dir.path(), &clock);
+    let turn = |id: &str, role, text: &str| TurnItem {
+        id: Some(id.into()),
+        role,
+        text: text.into(),
+        ..Default::default()
+    };
+    use TurnRole::{Assistant, User};
+    memory
+        .remember_conversation(TurnBatch {
+            session_id: "s".into(),
+            start_position: None,
+            turns: vec![
+                turn("before", Assistant, "Shall we begin?"),
+                turn("hit", User, "My bicycle is painted turquoise."),
+                turn("after", Assistant, "Noted, a fine colour."),
+                turn("far", User, "Goodbye for now."),
+            ],
+        })
+        .unwrap();
+    let query = "bicycle turquoise";
+    let plain = packed(&memory, query, &budget(1000));
+    assert_eq!(ids(&plain.results), ["hit"]);
+    let with = RecallOptions {
+        neighbors: Some(true),
+        explain: true,
+        ..budget(1000)
+    };
+    let pack = packed(&memory, query, &with);
+    assert_eq!(ids(&pack.results), ["hit", "before", "after"]);
+    for neighbor in &pack.results[1..] {
+        assert_eq!(neighbor.score, 0.0);
+        let packed = neighbor.packed.as_ref().unwrap();
+        assert_eq!(packed.neighbor_of.as_deref(), Some("hit"));
+        let explanation = neighbor.explanation.as_ref().unwrap();
+        assert_eq!(
+            explanation.packing.as_ref().unwrap().reason,
+            PackReason::Neighbor
+        );
+        assert_eq!(
+            memory.explain(query, &neighbor.id, &with).unwrap().packing,
+            explanation.packing
+        );
+    }
+    // Neighbors count toward `k`, the budget, the roles and the filters.
+    let k = RecallOptions {
+        k: Some(2),
+        ..with.clone()
+    };
+    assert_eq!(ids(&packed(&memory, query, &k).results), ["hit", "before"]);
+    let tight = RecallOptions {
+        token_budget: Some(plain.packing.tokens_used),
+        ..with.clone()
+    };
+    assert_eq!(ids(&packed(&memory, query, &tight).results), ["hit"]);
+    let users = RecallOptions {
+        roles: Some(vec![User]),
+        ..with.clone()
+    };
+    assert_eq!(ids(&packed(&memory, query, &users).results), ["hit"]);
+    // A turn ingested after `knownAt` is no neighbor, and a forgotten one is never returned.
+    memory
+        .forget(
+            &ForgetScope::Ids {
+                ids: vec!["before".into()],
+            },
+            &ForgetOptions::default(),
+        )
+        .unwrap();
+    let pack = packed(&memory, query, &with);
+    assert_eq!(ids(&pack.results), ["hit", "after"]);
+    assert_eq!(cut_reason(&pack, "before"), None);
+}
+
+#[test]
+fn coverage_is_the_best_share_of_the_query_found_in_one_result() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    remember_all(
+        &memory,
+        &[("a", "violin lessons"), ("b", "tuesday mornings")],
+    );
+    let coverage = |query: &str| packed(&memory, query, &budget(100)).packing.coverage;
+    assert_eq!(coverage("violin lessons"), Some(1.0));
+    let partial = coverage("violin tuesday").unwrap();
+    assert!(partial > 0.0 && partial < 1.0, "{partial}");
+    assert_eq!(coverage("submarine"), Some(0.0));
+    assert_eq!(coverage("?!"), None);
+}
+
+#[test]
+fn chronological_order_sorts_without_changing_the_selection() {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Arc::new(ManualClock::new(10_000));
+    let memory = memory_at(dir.path(), &clock);
+    let at = |id: &str, text: &str, time| RememberInput {
+        event_time: time,
+        ..fact(id, text)
+    };
+    memory
+        .remember_many(vec![
+            at("late", "piano piano piano recital", Some(300)),
+            at("early", "piano recital notes", Some(100)),
+            at("ingested", "piano tuning", None),
+            at("middle", "piano", Some(200)),
+        ])
+        .unwrap();
+    for base in [RecallOptions::default(), budget(1000)] {
+        let relevance = recall(&memory, "piano recital", base.clone());
+        let options = RecallOptions {
+            order: Some(RecallOrder::Chronological),
+            ..base
+        };
+        let ordered = recall(&memory, "piano recital", options);
+        assert_eq!(ids(&ordered), ["early", "middle", "late", "ingested"]);
+        assert_eq!(ordered.len(), relevance.len());
+    }
+}
+
+#[test]
+fn forgotten_text_is_in_no_packed_reply() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    remember_all(
+        &memory,
+        &[("secret", "amber passphrase"), ("kept", "amber lamp")],
+    );
+    memory
+        .forget(
+            &ForgetScope::Ids {
+                ids: vec!["secret".into()],
+            },
+            &ForgetOptions::default(),
+        )
+        .unwrap();
+    let options = RecallOptions {
+        explain: true,
+        ..budget(100)
+    };
+    let reply = serde_json::to_string(&packed(&memory, "amber passphrase", &options)).unwrap();
+    assert!(!reply.contains("secret"), "{reply}");
+}
+
+#[test]
+fn experience_results_count_against_the_budget() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    let facts: Vec<RememberInput> = (0..15)
+        .map(|i| fact(&format!("f{i:02}"), &format!("station note {i}")))
+        .collect();
+    memory.remember_many(facts).unwrap();
+    memory
+        .call(
+            "remember",
+            json!({"episode": "trip", "step": 0, "tree": {"role": "main", "name": "station",
+                "children": [{"role": "button", "name": "station timetable"}]}}),
+        )
+        .unwrap();
+    let options = RecallOptions {
+        dedupe: Some(false),
+        ..budget(10_000)
+    };
+    // The pool is not cut to the default k of 10 when regions merge in.
+    let pack = packed(&memory, "station", &options);
+    assert!(pack.results.len() > 15, "{}", pack.results.len());
+    assert!(pack.results.iter().any(|r| r.id.starts_with("experience:")));
+    packed(&memory, "station", &budget(12));
 }

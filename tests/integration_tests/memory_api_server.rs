@@ -460,3 +460,31 @@ fn conversation_turns_over_http_are_bounded_idempotent_and_recalled_by_role() {
     let (status, _) = server.post("recall", "a", &json!({"query": "tulips", "roles": []}));
     assert_eq!(status, 422);
 }
+
+#[test]
+fn packed_recall_has_the_same_http_contract() {
+    let fixture: Value =
+        serde_json::from_str(include_str!("../fixtures/memory_packing_v1.json")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    // The server's limit is the cap of a budgeted recall that names no `k`.
+    let server = start(dir.path(), &["--max-top-k", "2"]);
+    for fact in fixture["facts"].as_array().unwrap() {
+        assert_eq!(server.post("remember", "p", fact).0, 200);
+    }
+    let (status, out) = server.post("recall", "p", &fixture["request"]);
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(ids(&out).len(), 2, "{out}");
+    let dir = tempfile::tempdir().unwrap();
+    let server = start(dir.path(), &[]);
+    for fact in fixture["facts"].as_array().unwrap() {
+        assert_eq!(server.post("remember", "p", fact).0, 200);
+    }
+    let (status, out) = server.post("recall", "p", &fixture["request"]);
+    assert_eq!(status, 200, "{out}");
+    for (pointer, expected) in fixture["expect"].as_object().unwrap() {
+        assert_eq!(out.pointer(pointer), Some(expected), "{pointer}: {out}");
+    }
+    let mut bad = fixture["request"].clone();
+    bad["tokenBudget"] = json!(0);
+    assert_eq!(server.post("recall", "p", &bad).0, 422);
+}

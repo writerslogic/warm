@@ -28,6 +28,7 @@ const explanation = shape({
   matchedTerms: strings, recencyFactor: numeric, historicalFactor: numeric, finalScore: maybe(numeric),
   status, asOf: millis, knownAt: maybe(millis), validFrom: maybe(millis), validTo: maybe(millis),
   withinValidity: bool, chain: list(chain), roleFactor: optional(numeric),
+  packing: optional(shape({ reason: text, tokens: count, duplicateOf: optional(text) })),
 })
 const turnRole: Check = value => { v.choice(value, 'turn role', ['user', 'assistant', 'system', 'tool']) }
 const turnView = shape({ sessionId: text, position: count, role: turnRole, previousId: optional(text), nextId: optional(text) })
@@ -37,7 +38,13 @@ const factFields = {
   supersedes: strings, supersededBy: strings, metadata: anything, turn: optional(turnView),
 }
 const fact = shape({ ...factFields, effectiveFrom: millis })
-const recalled = shape({ ...factFields, score: numeric, sourceUri: maybe(text), explanation: maybe(explanation) })
+const passage = shape({ startByte: count, endByte: count, startUtf16: count, endUtf16: count, startChar: count, endChar: count })
+const packedResult = shape({ tokens: count, passage: optional(passage), neighborOf: optional(text) })
+const recalled = shape({ ...factFields, score: numeric, sourceUri: maybe(text), explanation: maybe(explanation), packed: optional(packedResult) })
+const packing = shape({
+  tokenBudget: count, tokensUsed: count, estimator: text, candidates: count, coverage: optional(numeric), topSemanticScore: optional(numeric),
+  cut: optional(list(shape({ id: text, reason: text, tokens: count, duplicateOf: optional(text) }))),
+})
 const vectorIndex = shape({ rows: count, graph: bool, current: bool, staleMutations: count, rebuildRecommended: bool })
 const position = shape({ generation: text, offset: count })
 const historyReplies = {
@@ -65,6 +72,7 @@ export const schemas = {
   capabilities: shape({ capabilities: shape({ contractVersion: count, profile: text, operations: strings, temporalQueries: bool, exactMetadataFilters: bool, subjectEntityFilters: bool, documentPagination: bool, committedErrorCode: text }) }),
   remembered: shape({ remembered: list(remembered) }),
   recalled: shape({ results: list(recalled) }),
+  packed: shape({ results: list(recalled), packing }),
   explained: shape({ explanation }),
   get: shape({ fact: nullable(fact) }),
   history: shape({ history: list(fact) }),

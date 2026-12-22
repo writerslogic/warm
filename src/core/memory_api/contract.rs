@@ -7,8 +7,8 @@ pub use super::CapabilitiesRequest;
 use schemars::JsonSchema;
 
 use super::{
-    Explanation, FactRecord, ForgetOptions, ForgetScope, RecallOptions, Recalled, RememberInput,
-    Remembered, TurnBatch,
+    Explanation, FactRecord, ForgetOptions, ForgetScope, PackingSummary, RecallOptions, Recalled,
+    RememberInput, Remembered, TurnBatch,
 };
 
 #[derive(JsonSchema)]
@@ -103,6 +103,9 @@ pub struct RememberReply {
 #[derive(JsonSchema)]
 pub struct RecallReply {
     pub results: Vec<Recalled>,
+    /// Present when the request gave `tokenBudget`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub packing: Option<PackingSummary>,
 }
 
 #[derive(JsonSchema)]

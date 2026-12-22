@@ -66,6 +66,8 @@ pub mod memory_api;
 pub mod models;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod nsg;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod pack;
 pub mod phase_hvec;
 pub mod phase_resonator;
 pub(crate) mod posting;

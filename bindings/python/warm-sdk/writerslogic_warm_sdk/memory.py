@@ -33,6 +33,8 @@ __all__ = [
     "MemoryClient",
     "MemoryError",
     "Recalled",
+    "RecallPack",
+    "RecallOrder",
     "Remembered",
     "TimeLike",
     "TurnRole",
@@ -45,6 +47,7 @@ FactStatus = Literal["current", "superseded", "expired", "not-yet-valid"]
 HistoryMode = Literal["current", "all", "historical"]
 TimeLike = Union[int, _dt.datetime]
 TurnRole = Literal["user", "assistant", "system", "tool"]
+RecallOrder = Literal["relevance", "chronological"]
 _API = "/api/v1/memory"
 
 
@@ -148,6 +151,8 @@ class Explanation:
     provenance: Optional[List[Dict[str, Any]]] = None
     #: The role weight applied to the score; None unless ``role_weights`` was given.
     role_factor: Optional[float] = None
+    #: The packing decision (``reason``, ``tokens``, ``duplicateOf``); None without ``token_budget``.
+    packing: Optional[Dict[str, Any]] = None
 
     @classmethod
     def _from(cls, d: Mapping[str, Any]) -> "Explanation":
@@ -173,6 +178,7 @@ class Explanation:
             chain=[ChainLink._from(link) for link in d["chain"]],
             provenance=[dict(p) for p in d["provenance"]] if d.get("provenance") is not None else None,
             role_factor=d.get("roleFactor"),
+            packing=dict(d["packing"]) if d.get("packing") is not None else None,
         )
 
 
@@ -194,6 +200,9 @@ class Recalled:
     source_uri: Optional[str]
     explanation: Optional[Explanation] = None
     turn: Optional[TurnView] = None
+    #: Set in a budgeted recall: ``tokens``, and for a passage ``passage`` with ``startChar`` and
+    #: ``endChar``, the slice of the stored text.
+    packed: Optional[Dict[str, Any]] = None
 
     @classmethod
     def _from(cls, d: Mapping[str, Any]) -> "Recalled":
@@ -215,7 +224,22 @@ class Recalled:
             source_uri=d.get("sourceUri"),
             explanation=Explanation._from(explanation) if explanation else None,
             turn=TurnView._from(d.get("turn")),
+            packed=dict(d["packed"]) if d.get("packed") is not None else None,
         )
+
+
+@dataclass(frozen=True)
+class RecallPack:
+    """A budgeted recall: its results and the account of the budget."""
+
+    results: List[Recalled]
+    #: ``tokenBudget``, ``tokensUsed``, ``estimator``, ``candidates``, and when present
+    #: ``coverage`` (word coverage, not a confidence), ``topSemanticScore`` and ``cut``.
+    packing: Dict[str, Any]
+
+    @classmethod
+    def _from(cls, d: Mapping[str, Any]) -> "RecallPack":
+        return cls([Recalled._from(r) for r in d["results"]], dict(d["packing"]))
 
 
 @dataclass(frozen=True)
@@ -373,6 +397,11 @@ def _recall_payload(
     explain: bool,
     roles: Optional[Sequence[TurnRole]] = None,
     role_weights: Optional[Mapping[str, float]] = None,
+    token_budget: Optional[int] = None,
+    passage_tokens: Optional[int] = None,
+    dedupe: Optional[bool] = None,
+    neighbors: Optional[bool] = None,
+    order: Optional[RecallOrder] = None,
 ) -> Dict[str, Any]:
     return _drop_none(
         {
@@ -393,6 +422,11 @@ def _recall_payload(
             "explain": explain or None,
             "roles": list(roles) if roles is not None else None,
             "roleWeights": dict(role_weights) if role_weights is not None else None,
+            "tokenBudget": token_budget,
+            "passageTokens": passage_tokens,
+            "dedupe": dedupe,
+            "neighbors": neighbors,
+            "order": order,
         }
     )
 
@@ -566,6 +600,11 @@ class MemoryClient:
         explain: bool = False,
         roles: Optional[Sequence[TurnRole]] = None,
         role_weights: Optional[Mapping[str, float]] = None,
+        token_budget: Optional[int] = None,
+        passage_tokens: Optional[int] = None,
+        dedupe: Optional[bool] = None,
+        neighbors: Optional[bool] = None,
+        order: Optional[RecallOrder] = None,
     ) -> List[Recalled]:
         """Facts relevant to ``query``, best first. Only facts current now unless ``history`` says otherwise."""
         payload = _recall_payload(
@@ -586,8 +625,66 @@ class MemoryClient:
             explain=explain,
             roles=roles,
             role_weights=role_weights,
+            token_budget=token_budget,
+            passage_tokens=passage_tokens,
+            dedupe=dedupe,
+            neighbors=neighbors,
+            order=order,
         )
         return [Recalled._from(r) for r in self._post("recall", payload)["results"]]
+
+    def recall_packed(
+        self,
+        query: str,
+        *,
+        k: Optional[int] = None,
+        as_of: Optional[TimeLike] = None,
+        known_at: Optional[TimeLike] = None,
+        history: Optional[HistoryMode] = None,
+        subject: Optional[str] = None,
+        entities: Optional[Sequence[str]] = None,
+        filter: Optional[Mapping[str, Any]] = None,
+        embedding: Optional[Sequence[float]] = None,
+        lexical_weight: Optional[float] = None,
+        semantic_weight: Optional[float] = None,
+        min_semantic_score: Optional[float] = None,
+        fusion: Optional[Literal["blend", "rrf"]] = None,
+        candidate_limit: Optional[int] = None,
+        explain: bool = False,
+        roles: Optional[Sequence[TurnRole]] = None,
+        role_weights: Optional[Mapping[str, float]] = None,
+        token_budget: int,
+        passage_tokens: Optional[int] = None,
+        dedupe: Optional[bool] = None,
+        neighbors: Optional[bool] = None,
+        order: Optional[RecallOrder] = None,
+    ) -> RecallPack:
+        """The results that fill ``token_budget``, with the account of the packing."""
+        payload = _recall_payload(
+            query,
+            k=k,
+            as_of=as_of,
+            known_at=known_at,
+            history=history,
+            subject=subject,
+            entities=entities,
+            filter=filter,
+            embedding=self._client.encrypt_vector(list(embedding)) if embedding is not None else None,
+            lexical_weight=lexical_weight,
+            semantic_weight=semantic_weight,
+            min_semantic_score=min_semantic_score,
+            fusion=fusion,
+            candidate_limit=candidate_limit,
+            explain=explain,
+            roles=roles,
+            role_weights=role_weights,
+            token_budget=token_budget,
+            passage_tokens=passage_tokens,
+            dedupe=dedupe,
+            neighbors=neighbors,
+            order=order,
+        )
+        return RecallPack._from(self._post("recall", payload))
 
     def explain(
         self,
@@ -603,6 +700,11 @@ class MemoryClient:
         candidate_limit: Optional[int] = None,
         roles: Optional[Sequence[TurnRole]] = None,
         role_weights: Optional[Mapping[str, float]] = None,
+        token_budget: Optional[int] = None,
+        passage_tokens: Optional[int] = None,
+        dedupe: Optional[bool] = None,
+        neighbors: Optional[bool] = None,
+        order: Optional[RecallOrder] = None,
     ) -> Explanation:
         """Why ``fact_id`` does or does not come back for ``query``."""
         payload = _recall_payload(
@@ -623,6 +725,11 @@ class MemoryClient:
             explain=False,
             roles=roles,
             role_weights=role_weights,
+            token_budget=token_budget,
+            passage_tokens=passage_tokens,
+            dedupe=dedupe,
+            neighbors=neighbors,
+            order=order,
         )
         payload["id"] = fact_id
         return Explanation._from(self._post("explain", payload)["explanation"])
@@ -794,6 +901,11 @@ class AsyncMemoryClient:
         explain: bool = False,
         roles: Optional[Sequence[TurnRole]] = None,
         role_weights: Optional[Mapping[str, float]] = None,
+        token_budget: Optional[int] = None,
+        passage_tokens: Optional[int] = None,
+        dedupe: Optional[bool] = None,
+        neighbors: Optional[bool] = None,
+        order: Optional[RecallOrder] = None,
     ) -> List[Recalled]:
         payload = _recall_payload(
             query,
@@ -813,8 +925,65 @@ class AsyncMemoryClient:
             explain=explain,
             roles=roles,
             role_weights=role_weights,
+            token_budget=token_budget,
+            passage_tokens=passage_tokens,
+            dedupe=dedupe,
+            neighbors=neighbors,
+            order=order,
         )
         return [Recalled._from(r) for r in (await self._post("recall", payload))["results"]]
+
+    async def recall_packed(
+        self,
+        query: str,
+        *,
+        k: Optional[int] = None,
+        as_of: Optional[TimeLike] = None,
+        known_at: Optional[TimeLike] = None,
+        history: Optional[HistoryMode] = None,
+        subject: Optional[str] = None,
+        entities: Optional[Sequence[str]] = None,
+        filter: Optional[Mapping[str, Any]] = None,
+        embedding: Optional[Sequence[float]] = None,
+        lexical_weight: Optional[float] = None,
+        semantic_weight: Optional[float] = None,
+        min_semantic_score: Optional[float] = None,
+        fusion: Optional[Literal["blend", "rrf"]] = None,
+        candidate_limit: Optional[int] = None,
+        explain: bool = False,
+        roles: Optional[Sequence[TurnRole]] = None,
+        role_weights: Optional[Mapping[str, float]] = None,
+        token_budget: int,
+        passage_tokens: Optional[int] = None,
+        dedupe: Optional[bool] = None,
+        neighbors: Optional[bool] = None,
+        order: Optional[RecallOrder] = None,
+    ) -> RecallPack:
+        payload = _recall_payload(
+            query,
+            k=k,
+            as_of=as_of,
+            known_at=known_at,
+            history=history,
+            subject=subject,
+            entities=entities,
+            filter=filter,
+            embedding=self._mask(embedding),
+            lexical_weight=lexical_weight,
+            semantic_weight=semantic_weight,
+            min_semantic_score=min_semantic_score,
+            fusion=fusion,
+            candidate_limit=candidate_limit,
+            explain=explain,
+            roles=roles,
+            role_weights=role_weights,
+            token_budget=token_budget,
+            passage_tokens=passage_tokens,
+            dedupe=dedupe,
+            neighbors=neighbors,
+            order=order,
+        )
+        return RecallPack._from(await self._post("recall", payload))
 
     async def explain(
         self,
@@ -830,6 +999,11 @@ class AsyncMemoryClient:
         candidate_limit: Optional[int] = None,
         roles: Optional[Sequence[TurnRole]] = None,
         role_weights: Optional[Mapping[str, float]] = None,
+        token_budget: Optional[int] = None,
+        passage_tokens: Optional[int] = None,
+        dedupe: Optional[bool] = None,
+        neighbors: Optional[bool] = None,
+        order: Optional[RecallOrder] = None,
     ) -> Explanation:
         payload = _recall_payload(
             query,
@@ -849,6 +1023,11 @@ class AsyncMemoryClient:
             explain=False,
             roles=roles,
             role_weights=role_weights,
+            token_budget=token_budget,
+            passage_tokens=passage_tokens,
+            dedupe=dedupe,
+            neighbors=neighbors,
+            order=order,
         )
         payload["id"] = fact_id
         return Explanation._from((await self._post("explain", payload))["explanation"])
