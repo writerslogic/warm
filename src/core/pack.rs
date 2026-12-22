@@ -45,32 +45,38 @@ const NEGATORS: [&str; 8] = [
 /// Estimated tokens of `text`. It needs no tables: ordinary prose and code count somewhat high,
 /// random strings and some scripts can count low.
 pub fn estimate_tokens(text: &str) -> usize {
-    let mut chars = text.char_indices().peekable();
+    let bytes = text.as_bytes();
     let mut tokens = 0;
-    while let Some((start, first)) = chars.next() {
-        let kind = Kind::of(first);
-        if let Kind::Other(cost) = kind {
+    let mut at = 0;
+    while at < bytes.len() {
+        let kind = KINDS[usize::from(bytes[at])];
+        // A character outside ASCII counts by itself: three tokens beyond the basic plane.
+        if kind == Kind::Other {
+            let (length, cost) = match bytes[at] {
+                0xf0.. => (4, 3),
+                0xe0.. => (3, 1),
+                0x80.. => (2, 1),
+                _ => (1, 1),
+            };
             tokens += cost;
+            at += length;
             continue;
         }
-        let mut end = start + first.len_utf8();
-        while let Some(&(at, next)) = chars.peek() {
-            if Kind::of(next) != kind {
-                break;
-            }
-            end = at + next.len_utf8();
-            chars.next();
+        let mut end = at + 1;
+        while end < bytes.len() && KINDS[usize::from(bytes[end])] == kind {
+            end += 1;
         }
-        let run = &text[start..end];
+        let run = &bytes[at..end];
         tokens += match kind {
             Kind::Letter => letters(run),
             Kind::Digit => run.len().div_ceil(3),
             // A lone space joins the next word; a run costs one token per eight characters.
-            Kind::Space if run.len() == 1 && run != "\n" => 0,
+            Kind::Space if run.len() == 1 && run != b"\n" => 0,
             Kind::Space => run.len().div_ceil(8),
-            Kind::Mark => marks(run.as_bytes()),
-            Kind::Other(_) => 0,
+            Kind::Mark => marks(run),
+            Kind::Other => 0,
         };
+        at = end;
     }
     if text.is_empty() {
         0
@@ -79,6 +85,7 @@ pub fn estimate_tokens(text: &str) -> usize {
     }
 }
 
+/// What a byte of UTF-8 text is counted as.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Letter,
@@ -86,30 +93,31 @@ enum Kind {
     Space,
     Mark,
     /// Counted one character at a time.
-    Other(usize),
+    Other,
 }
 
-impl Kind {
-    fn of(c: char) -> Self {
-        if c.is_ascii_alphabetic() {
-            Self::Letter
-        } else if c.is_ascii_digit() {
-            Self::Digit
-        } else if c.is_ascii_whitespace() {
-            Self::Space
-        } else if c.is_ascii_punctuation() {
-            Self::Mark
-        } else if u32::from(c) < 0x1_0000 {
-            Self::Other(1)
+const KINDS: [Kind; 256] = {
+    let mut kinds = [Kind::Other; 256];
+    let mut byte = 0u8;
+    while byte < 0x80 {
+        kinds[byte as usize] = if byte.is_ascii_alphabetic() {
+            Kind::Letter
+        } else if byte.is_ascii_digit() {
+            Kind::Digit
+        } else if byte.is_ascii_whitespace() {
+            Kind::Space
+        } else if byte.is_ascii_punctuation() {
+            Kind::Mark
         } else {
-            Self::Other(3)
-        }
+            Kind::Other
+        };
+        byte += 1;
     }
-}
+    kinds
+};
 
 /// A run of ASCII letters, split where a capital starts a new word (`camelCase`, `HTTPServer`).
-fn letters(run: &str) -> usize {
-    let bytes = run.as_bytes();
+fn letters(bytes: &[u8]) -> usize {
     let mut tokens = 0;
     let mut start = 0;
     for i in 1..=bytes.len() {
@@ -226,7 +234,7 @@ struct Matcher {
     /// The query's terms, sorted and distinct.
     wanted: Vec<String>,
     /// A word to its index in `wanted`, or `None`.
-    words: HashMap<Box<str>, Option<u32>>,
+    words: HashMap<Box<str>, Option<u32>, foldhash::fast::RandomState>,
     lower: String,
     seen: Vec<bool>,
 }
@@ -238,8 +246,30 @@ impl Matcher {
             analyzer,
             seen: vec![false; wanted.len()],
             wanted: wanted.into_iter().collect(),
-            words: HashMap::new(),
+            words: HashMap::default(),
             lower: String::new(),
+        }
+    }
+
+    /// Adds the query term `word` stems to, if it is one not yet in `hits`.
+    fn see(&mut self, word: &str, hits: &mut Vec<u32>) {
+        let found = match self.words.get(word) {
+            Some(&found) => found,
+            None => {
+                let term = self.analyzer.term(word, true, &mut self.lower);
+                let found = self
+                    .wanted
+                    .binary_search_by(|wanted| wanted.as_str().cmp(&term))
+                    .ok()
+                    .map(|at| at as u32);
+                self.words.insert(word.into(), found);
+                found
+            }
+        };
+        if let Some(at) = found {
+            if !std::mem::replace(&mut self.seen[at as usize], true) {
+                hits.push(at);
+            }
         }
     }
 
@@ -251,24 +281,16 @@ impl Matcher {
         }
         let text = self.analyzer.prepare(text);
         self.seen.fill(false);
-        for word in self.analyzer.words(&text) {
-            let found = match self.words.get(word) {
-                Some(&found) => found,
-                None => {
-                    let term = self.analyzer.term(word, true, &mut self.lower);
-                    let found = self
-                        .wanted
-                        .binary_search_by(|wanted| wanted.as_str().cmp(&term))
-                        .ok()
-                        .map(|at| at as u32);
-                    self.words.insert(word.into(), found);
-                    found
+        if self.analyzer.splits_alphanumeric() {
+            // The words of these analyzers, without collecting them first.
+            for word in text.split(|c: char| !c.is_alphanumeric()) {
+                if !word.is_empty() {
+                    self.see(word, &mut hits);
                 }
-            };
-            if let Some(at) = found {
-                if !std::mem::replace(&mut self.seen[at as usize], true) {
-                    hits.push(at);
-                }
+            }
+        } else {
+            for word in self.analyzer.words(&text) {
+                self.see(word, &mut hits);
             }
         }
         hits.sort_unstable();
@@ -790,10 +812,10 @@ impl WarmCore {
         let mut added = 0;
         for n in 0..main {
             // A full budget or `k` admits nothing more, so nothing more needs reading.
-            let full = packer.used >= budget as usize
-                || request
-                    .limit
-                    .is_some_and(|limit| packer.kept.len() >= limit);
+            let limited = request
+                .limit
+                .is_some_and(|limit| packer.kept.len() >= limit);
+            let full = limited || packer.used >= budget as usize;
             if full && !request.explain {
                 break;
             }
@@ -812,6 +834,20 @@ impl WarmCore {
                     .map_or_else(Vec::new, |text| packer.matcher.hits(text));
                 let source = PackSource::Neighbor(item.id.clone());
                 let reason = PackReason::Neighbor;
+                // Nothing more is taken, even a text that counts no token: `explain` only lists.
+                if full {
+                    cut.push(PackingCut {
+                        id: item.id.clone(),
+                        reason: if limited {
+                            PackReason::Limit
+                        } else {
+                            PackReason::OverBudget
+                        },
+                        tokens: saturate(prepared.as_ref().map_or(0, |p| p.tokens)),
+                        duplicate_of: None,
+                    });
+                    continue;
+                }
                 match packer.admit(&item, prepared.as_ref(), &hits, source, reason) {
                     Ok(mut packed) => {
                         packed.packed.neighbor_of = Some(of.clone());
@@ -961,6 +997,47 @@ mod tests {
                     assert_eq!(matcher.hits(text), expected, "{name} {query:?} {text:?}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn explaining_does_not_change_what_is_included() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = WarmCore::new(256, Some(dir.path().display().to_string()), None).unwrap();
+        let item = |id: &str, text: &str| PackItem {
+            id: id.into(),
+            text: Some(text.into()),
+            role: None,
+            status: FactStatus::Current,
+            subject: None,
+            entities: Vec::new(),
+            event_time: None,
+            valid_from: None,
+            valid_to: None,
+            time: None,
+            session: None,
+            cuttable: true,
+            semantic_score: None,
+        };
+        for limit in [Some(1), None] {
+            let ids = [false, true].map(|explain| {
+                let request = PackRequest {
+                    token_budget: 1,
+                    passage_tokens: 32,
+                    dedupe: Dedupe::default(),
+                    explain,
+                    limit,
+                    order: RecallOrder::Relevance,
+                };
+                let outcome = core
+                    .pack_recall("harbour", &[item("a", "harbour")], &request, |_| {
+                        Ok(vec![item("empty", "")])
+                    })
+                    .unwrap();
+                let ids: Vec<PackSource> = outcome.included.into_iter().map(|p| p.source).collect();
+                ids
+            });
+            assert_eq!(ids[0], ids[1], "{limit:?}");
         }
     }
 }
