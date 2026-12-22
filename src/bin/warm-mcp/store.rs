@@ -837,7 +837,8 @@ impl WarmBackend {
         });
         let options = SearchOptions {
             k: Some(if weights.is_some() {
-                candidates
+                // The engine takes at most 1000; `req.k` is never above that.
+                candidates.min(1000)
             } else {
                 req.k as u32
             }),

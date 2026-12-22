@@ -1179,6 +1179,25 @@ mod tests {
             .iter()
             .all(|(_, score)| (0.0..=1.0).contains(score)));
         assert!(weighted.contains(&(ids[0].clone(), 0.0)));
+        // Five times this k passes the engine's limit of 1000.
+        let wide = WarmBackend::search(
+            &backend,
+            "default",
+            SearchReq {
+                query: "harbor ferry".into(),
+                k: 201,
+                tags: Vec::new(),
+                filter: serde_json::Map::new(),
+                min_score: None,
+                lexical_weight: None,
+                semantic_weight: None,
+                fusion: None,
+                roles: None,
+                role_weights: serde_json::from_value(json!({"user": 0})).unwrap(),
+            },
+        )
+        .unwrap();
+        assert_eq!(wide.len(), 3);
 
         for (arguments, code) in [
             (
