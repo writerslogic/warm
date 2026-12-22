@@ -367,6 +367,10 @@ test('conversation turns and role options are validated and sent as given', asyn
     () => client.memory.recall('q', { roles: [] }),
     () => client.memory.recall('q', { roles: ['user', 'user'] }),
     () => client.memory.recall('q', { roleWeights: { user: 5 } }),
+    () => client.memory.recall('q', { tokenBudget: 10, dedupe: 'exact' }),
+    () => client.memory.recall('q', { k: 10, candidateLimit: 5 }),
   ]) await assert.rejects(call, localError)
   assert.equal(fixture.requests.length, before)
+  await client.memory.recall('q', { k: 10, candidateLimit: 5, tokenBudget: 10, dedupe: 'similar' })
+  assert.equal(JSON.parse(fixture.requests.at(-1).body).dedupe, 'similar')
 })

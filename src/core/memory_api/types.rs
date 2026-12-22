@@ -253,9 +253,9 @@ pub struct RecallOptions {
     #[cfg_attr(feature = "server", schemars(range(min = 32, max = 8192)))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub passage_tokens: Option<u32>,
-    /// Leaves out near-duplicates of an included result; default true. Needs `tokenBudget`.
+    /// What to leave out as a repeat of an included result; default true. Needs `tokenBudget`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub dedupe: Option<bool>,
+    pub dedupe: Option<Dedupe>,
     /// Adds the turns before and after included turns while budget remains. Needs
     /// `tokenBudget`.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -264,6 +264,34 @@ pub struct RecallOptions {
     /// results are returned.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub order: Option<RecallOrder>,
+}
+
+/// Which candidates of a budgeted recall repeat an included one. Facts of different subject,
+/// entities, validity, event time, status or speaker role never do.
+///
+/// `true` leaves out a text equal to an included one once whitespace, case and trailing
+/// punctuation are normalized; `false` leaves out nothing.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Dedupe {
+    Flag(bool),
+    Mode(DedupeMode),
+}
+
+impl Default for Dedupe {
+    fn default() -> Self {
+        Self::Flag(true)
+    }
+}
+
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DedupeMode {
+    /// Also leaves out texts that have nearly the same words. This can drop a fact that differs
+    /// from an included one in a word, such as a name or a weekday.
+    Similar,
 }
 
 /// The order recall returns its results in.
@@ -291,7 +319,7 @@ pub enum PackReason {
     Neighbor,
     /// Cut: it did not fit the budget left.
     OverBudget,
-    /// Cut: nearly the same text as an included result.
+    /// Cut: it repeats an included result, as `dedupe` defines it.
     Duplicate,
     /// Cut: `k` results were already included.
     Limit,

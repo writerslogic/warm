@@ -129,8 +129,12 @@ export interface RecallOptions {
   tokenBudget?: number
   /** Longer facts are returned as their best matching passage (32..8192, default 1024). */
   passageTokens?: number
-  /** Leave out near-duplicates; default true. Needs `tokenBudget`. */
-  dedupe?: boolean
+  /**
+   * `true` (default) leaves out texts equal after whitespace, case and trailing punctuation are
+   * normalized; `'similar'` also leaves out nearly the same words and can drop a fact that
+   * differs in one. Needs `tokenBudget`.
+   */
+  dedupe?: boolean | 'similar'
   /** Add adjacent turns while budget remains. Needs `tokenBudget`. */
   neighbors?: boolean
   /** Default `relevance`. */

@@ -136,7 +136,8 @@ async fn run(op: &'static str, scope: Scope, state: Arc<AppState>, req: Request)
                 || request.get("tokenBudget").is_some_and(|v| !v.is_null()))
         {
             if let Some(map) = request.as_object_mut() {
-                map.insert("k".into(), state.cfg.max_top_k.into());
+                // The engine takes at most 1000, whatever the server's limit.
+                map.insert("k".into(), state.cfg.max_top_k.min(1000).into());
             }
         }
         let lease = (scope == Scope::Write).then(|| core.quota_lease());

@@ -550,7 +550,15 @@ fn pack_item(memory: &Memory, semantic_score: Option<f64>) -> PackItem {
         text: Some(memory.text.clone()),
         role: memory.turn.as_ref().map(|turn| turn.role),
         status: FactStatus::Current,
+        subject: memory.title.clone(),
+        entities: {
+            let mut tags = memory.tags.clone();
+            tags.sort_unstable();
+            tags
+        },
         event_time: None,
+        valid_from: None,
+        valid_to: None,
         time: (memory.created_at != 0).then_some(memory.created_at),
         session: memory
             .turn
@@ -600,6 +608,18 @@ fn packing_json(summary: &PackingSummary) -> Value {
     }
     if let Some(score) = summary.top_semantic_score {
         out["top_semantic_score"] = json!(score);
+    }
+    if let Some(cut) = &summary.cut {
+        out["cut"] = cut
+            .iter()
+            .map(|c| {
+                let mut entry = json!({"id": c.id, "reason": c.reason, "tokens": c.tokens});
+                if let Some(of) = &c.duplicate_of {
+                    entry["duplicate_of"] = json!(of);
+                }
+                entry
+            })
+            .collect();
     }
     out
 }
@@ -912,6 +932,7 @@ impl WarmBackend {
         };
         req.k = DEFAULT_CANDIDATES as usize;
         let (query, tags, roles) = (req.query.clone(), req.tags.clone(), req.roles.clone());
+        let min_score = req.min_score;
         let store = self.store(namespace)?;
         let ranked = self.search(namespace, req)?;
         let candidates: Vec<PackItem> = ranked
@@ -921,11 +942,13 @@ impl WarmBackend {
         let request = PackRequest {
             token_budget: budget,
             passage_tokens: args.passage_tokens.unwrap_or(DEFAULT_PASSAGE_TOKENS),
-            dedupe: args.dedupe.unwrap_or(true),
+            dedupe: args.dedupe.unwrap_or_default(),
+            explain: args.explain,
             limit: args.limit,
             order: args.order.unwrap_or_default(),
         };
-        let with_neighbors = args.neighbors.unwrap_or(false);
+        // A neighbor has no score, so it cannot pass a floor on one.
+        let with_neighbors = args.neighbors.unwrap_or(false) && min_score.is_none_or(|m| m <= 0.0);
         let mut adjacent: HashMap<String, Memory> = HashMap::new();
         let turns: HashMap<&str, &Turn> = ranked
             .iter()
@@ -978,11 +1001,19 @@ impl WarmBackend {
                 let mut hit =
                     hit.ok_or_else(|| Fail::internal("packing selected a memory twice"))?;
                 hit.memory.text = item.text;
-                hit.packed = Some(packed_json(&item.packed));
+                let mut packed = packed_json(&item.packed);
+                if args.explain {
+                    packed["reason"] = json!(item.reason);
+                }
+                hit.packed = Some(packed);
                 Ok(hit)
             })
             .collect::<Res<Vec<_>>>()?;
-        Ok((hits, Some(packing_json(&outcome.summary))))
+        let mut summary = outcome.summary;
+        if !args.explain {
+            summary.cut = None;
+        }
+        Ok((hits, Some(packing_json(&summary))))
     }
 
     pub fn search(&self, namespace: &str, req: SearchReq) -> Res<Vec<Hit>> {

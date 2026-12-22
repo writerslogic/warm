@@ -108,26 +108,29 @@ instead of `k` results. Without it, recall behaves and replies as before. The re
 `recall_packed` in Rust and the Python client. Over HTTP and in the native Python binding, `packing`
 is in the `recall` reply.
 
-Packing does not change ranking. It takes the first `candidateLimit` (default 200) results of the
-recall, with the same filters, roles and weights, and chooses among them. Two orders take turns,
-whichever has spent fewer tokens going next:
+Packing chooses among the first `candidateLimit` (default 200) results of a search with the same
+filters, roles and weights. That search is as wide as its pool, so its order can differ from that
+of a plain recall that asks for fewer results. Two orders take turns, whichever has spent fewer
+tokens going next:
 
 - rank order;
 - the three best ranked results, then the others by rank value per token, so that several short
   texts can go in the place of one long one.
 
 A text that does not fit what is left is skipped. `k`, when given, only caps the number of results.
+Without `k` the HTTP server returns at most `--max-top-k` results (and never more than 1,000), as
+does the MCP server; the Rust, Node and Python APIs that open a store themselves have no cap.
 
 | Option | Behavior |
 |---|---|
 | `passageTokens` | A text longer than this many tokens (32 to 8192, default 1024, and no more than a quarter of the budget or 32) is returned as the passage that matches the query best. `packed.passage` says where it lies in the stored text: `startByte`, `startUtf16` (JavaScript) and `startChar` (Python), with their ends. |
-| `dedupe` | On by default. Leaves out a text that repeats an included one: same role, status, event time, numbers and negations, and the same or nearly the same words. |
-| `neighbors` | Off by default. Adds the turns directly before and after included turns while budget remains; they pass the same filters and name the turn in `packed.neighborOf`. |
+| `dedupe` | `true` by default: leaves out a text equal to an included one once whitespace, case and trailing punctuation are normalized. `false` leaves out nothing. `"similar"` also leaves out a text with the same or nearly the same words, numbers and English negations; this can drop a fact that differs from an included one in a word, such as a name or a weekday. Facts of different subject, entities, validity, event time, status or speaker role are never repeats of one another. |
+| `neighbors` | Off by default. Adds the turns directly before and after included turns while budget remains; they pass the same filters and name the turn in `packed.neighborOf`. A neighbor has no semantic score, so `minSemanticScore` admits none. |
 | `order` | `relevance` (default) or `chronological`. Sorting does not change what is included. |
 
 Each result carries `packed.tokens`. `packing` has `tokenBudget`, `tokensUsed`, `estimator`,
 `candidates`, `coverage` and `topSemanticScore`. With `explain`, `packing.cut` lists what was left
-out and why, and `explain` on one fact reports the same decision.
+out and why, neighbors included, and `explain` on one fact reports the same decision.
 
 **Counting.** Tokens are counted by the built-in estimator, `warm-tokens-1`. `tokensUsed` never
 exceeds `tokenBudget` as that estimator counts. A model's tokenizer counts differently: ordinary
@@ -144,9 +147,12 @@ whether to abstain.
 To favour what the user said over assistant replies, set `roleWeights: {"assistant": 0.5}`; to
 return only user turns, set `roles: ["user"]`.
 
-The MCP `recall` tool takes `token_budget`, `passage_tokens`, `dedupe`, `neighbors` and `order`, and
-reports `packing` in the same way with snake_case names. Its neighbours are the turns at the
-adjacent positions of the session, and `chronological` there means by creation time.
+The MCP `recall` tool takes `token_budget`, `passage_tokens`, `dedupe`, `neighbors`, `order` and
+`explain`, and reports `packing` with snake_case names. With `explain` each result has the reason it
+was included in `packed.reason` and `packing.cut` lists the rest. It searches its 200 candidates
+among 1,000, a plain recall among at least 100. Its neighbours are the turns at the adjacent
+positions of the session, none are added under a positive `min_score`, memories of different title
+or tags are never repeats, and `chronological` there means by creation time.
 
 ## Experience core
 

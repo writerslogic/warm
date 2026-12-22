@@ -18,8 +18,8 @@ use anyhow::Result;
 
 use super::documents::Analyzer;
 use super::memory_api::{
-    FactStatus, Millis, PackReason, PackedResult, PackingCut, PackingSummary, Passage, RecallOrder,
-    TurnRole,
+    Dedupe, DedupeMode, FactStatus, Millis, PackReason, PackedResult, PackingCut, PackingSummary,
+    Passage, RecallOrder, TurnRole,
 };
 use super::WarmCore;
 
@@ -32,6 +32,11 @@ pub const DEFAULT_CANDIDATES: u32 = 200;
 
 const TOP_RANKS: usize = 3;
 const DENSITY_FLOOR: usize = 64;
+/// Marks that may end one copy of a text and not another. Symbols such as `+`, `#`, `%` or a
+/// currency sign carry meaning and stay.
+const TRAILING: [char; 13] = [
+    '.', ',', ';', ':', '!', '?', '…', '。', '，', '；', '：', '！', '？',
+];
 const NEGATORS: [&str; 8] = [
     "no", "not", "never", "none", "nor", "without", "cannot", "neither",
 ];
@@ -59,7 +64,9 @@ pub fn estimate_tokens(text: &str) -> usize {
         tokens += match kind {
             Kind::Letter => letters(run),
             Kind::Digit => run.len().div_ceil(3),
-            Kind::Space => usize::from(run.len() > 1 || run.contains('\n')),
+            // A lone space joins the next word; a run costs one token per eight characters.
+            Kind::Space if run.len() == 1 && run != "\n" => 0,
+            Kind::Space => run.len().div_ceil(8),
             Kind::Mark => marks(run.as_bytes()),
             Kind::Other(_) => 0,
         };
@@ -150,9 +157,15 @@ pub struct PackItem {
     /// The full stored text; a passage is cut from it.
     pub text: Option<String>,
     pub role: Option<TurnRole>,
-    /// Facts differing in status or event time are never duplicates of one another.
+    /// Facts differing in status, subject, entities, event time, validity or role are never
+    /// duplicates of one another.
     pub status: FactStatus,
+    pub subject: Option<String>,
+    /// Sorted.
+    pub entities: Vec<String>,
     pub event_time: Option<Millis>,
+    pub valid_from: Option<Millis>,
+    pub valid_to: Option<Millis>,
     /// Event time, else ingest time: the chronological key.
     pub time: Option<Millis>,
     pub session: Option<(String, u32)>,
@@ -165,7 +178,9 @@ pub struct PackItem {
 pub struct PackRequest {
     pub token_budget: u32,
     pub passage_tokens: u32,
-    pub dedupe: bool,
+    pub dedupe: Dedupe,
+    /// Every neighbor left out is listed, so all are read even once nothing more can be added.
+    pub explain: bool,
     /// At most this many results.
     pub limit: Option<usize>,
     pub order: RecallOrder,
@@ -204,10 +219,11 @@ struct Prepared {
 }
 
 struct Kept {
-    id: String,
-    role: Option<TurnRole>,
-    status: FactStatus,
-    event_time: Option<Millis>,
+    /// The included item, without its text.
+    item: PackItem,
+    /// The normalized full text.
+    exact: String,
+    /// The delivered text; the fields from here on serve only similarity.
     text: String,
     terms: Vec<String>,
     shingles: Vec<u64>,
@@ -260,13 +276,18 @@ impl Packer<'_> {
             .iter()
             .map(|&(a, b)| self.query_hits(&text[a..b]))
             .collect();
+        let blank: Vec<bool> = segments
+            .iter()
+            .map(|&(a, b)| text[a..b].trim().is_empty())
+            .collect();
         let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-        let (mut end, mut cost) = (0, 0);
+        let (mut end, mut cost, mut filled) = (0, 0, 0usize);
         // (weight, first segment, one past the last).
         let mut best: Option<(f64, usize, usize)> = None;
         for start in 0..segments.len() {
             while end < segments.len() && (end <= start || cost + costs[end] <= self.cap) {
                 cost += costs[end];
+                filled += usize::from(!blank[end]);
                 for term in &hits[end] {
                     *counts.entry(term).or_default() += 1;
                 }
@@ -274,10 +295,11 @@ impl Packer<'_> {
             }
             // Summed in term order, so equal windows weigh exactly the same.
             let weight: f64 = counts.keys().map(|term| self.weights[*term]).sum();
-            if best.is_none_or(|(most, ..)| weight > most) {
+            if filled > 0 && best.is_none_or(|(most, ..)| weight > most) {
                 best = Some((weight, start, end));
             }
             cost -= costs[start];
+            filled -= usize::from(!blank[start]);
             for term in &hits[start] {
                 if let Some(count) = counts.get_mut(term) {
                     *count -= 1;
@@ -308,19 +330,20 @@ impl Packer<'_> {
         None
     }
 
-    fn duplicate_of(&self, item: &PackItem, candidate: &Kept) -> Option<String> {
+    fn duplicate_of(&self, candidate: &Kept) -> Option<String> {
+        let similar = self.request.dedupe == Dedupe::Mode(DedupeMode::Similar);
         self.kept
             .iter()
             .find(|kept| {
-                kept.role == item.role
-                    && kept.status == item.status
-                    && kept.event_time == item.event_time
-                    && kept.guard == candidate.guard
-                    && (kept.text == candidate.text
-                        || (!kept.terms.is_empty() && kept.terms == candidate.terms)
-                        || near(&kept.shingles, &candidate.shingles))
+                same_fact(&kept.item, &candidate.item)
+                    && (kept.exact == candidate.exact
+                        || similar
+                            && kept.guard == candidate.guard
+                            && (kept.text == candidate.text
+                                || (!kept.terms.is_empty() && kept.terms == candidate.terms)
+                                || near(&kept.shingles, &candidate.shingles)))
             })
-            .map(|kept| kept.id.clone())
+            .map(|kept| kept.item.id.clone())
     }
 
     /// Takes `item` if it is no duplicate and fits; otherwise says why not.
@@ -344,27 +367,30 @@ impl Packer<'_> {
             return Err(cut(PackReason::OverBudget, estimate_tokens(full), None));
         };
         let text = &full[prepared.start..prepared.end];
-        let terms = if self.request.dedupe {
+        let dedupe = self.request.dedupe != Dedupe::Flag(false);
+        let similar = self.request.dedupe == Dedupe::Mode(DedupeMode::Similar);
+        let terms = if similar {
             self.terms(text)
         } else {
             Vec::new()
         };
         let candidate = Kept {
-            id: item.id.clone(),
-            role: item.role,
-            status: item.status,
-            event_time: item.event_time,
-            shingles: shingles(&terms),
-            guard: if self.request.dedupe {
-                guard(text)
-            } else {
-                Vec::new()
+            item: PackItem {
+                text: None,
+                ..item.clone()
             },
+            exact: if dedupe {
+                normalized(full)
+            } else {
+                String::new()
+            },
+            shingles: shingles(&terms),
+            guard: if similar { guard(text) } else { Vec::new() },
             text: text.to_owned(),
             terms,
         };
-        if self.request.dedupe {
-            if let Some(other) = self.duplicate_of(item, &candidate) {
+        if dedupe {
+            if let Some(other) = self.duplicate_of(&candidate) {
                 return Err(cut(PackReason::Duplicate, prepared.tokens, Some(other)));
             }
         }
@@ -450,7 +476,7 @@ fn segments(text: &str, cap: usize) -> Vec<(usize, usize)> {
         }
         let mut piece = (start, start);
         let mut cost = 0;
-        for word in text[start..end].split_inclusive(char::is_whitespace) {
+        for word in spaced_words(&text[start..end]) {
             let tokens = estimate_tokens(word);
             if cost + tokens > cap && piece.1 > piece.0 {
                 segments.push(piece);
@@ -470,6 +496,20 @@ fn segments(text: &str, cap: usize) -> Vec<(usize, usize)> {
         }
     }
     segments
+}
+
+/// The words of `text`, each with all the whitespace after it, so that their token counts add up.
+fn spaced_words(mut text: &str) -> impl Iterator<Item = &str> {
+    std::iter::from_fn(move || {
+        if text.is_empty() {
+            return None;
+        }
+        let space = text.find(char::is_whitespace).unwrap_or(text.len());
+        let next = text.len() - text[space..].trim_start().len();
+        let (word, rest) = text.split_at(next);
+        text = rest;
+        Some(word)
+    })
 }
 
 /// Splits an unbroken run at character boundaries into pieces of at most `cap` tokens.
@@ -535,6 +575,36 @@ fn guard(text: &str) -> Vec<String> {
         .collect();
     words.sort_unstable();
     words
+}
+
+/// Whether the two can be copies of one fact, their texts aside.
+fn same_fact(a: &PackItem, b: &PackItem) -> bool {
+    a.role == b.role
+        && a.status == b.status
+        && a.event_time == b.event_time
+        && a.valid_from == b.valid_from
+        && a.valid_to == b.valid_to
+        && a.subject == b.subject
+        && a.entities == b.entities
+}
+
+/// `text` in lower case with single spaces and without trailing punctuation.
+fn normalized(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for word in text.split_whitespace() {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.extend(word.chars().flat_map(char::to_lowercase));
+    }
+    let kept = out
+        .trim_end_matches(|c| c == ' ' || TRAILING.contains(&c))
+        .len();
+    // A text of punctuation only is compared as it stands.
+    if kept > 0 {
+        out.truncate(kept);
+    }
+    out
 }
 
 /// The chronological key of an item: undated last, then time, session, position and id.
@@ -656,11 +726,11 @@ impl WarmCore {
         let mut added = 0;
         for n in 0..main {
             // A full budget or `k` admits nothing more, so nothing more needs reading.
-            if packer.used >= budget as usize
+            let full = packer.used >= budget as usize
                 || request
                     .limit
-                    .is_some_and(|limit| packer.kept.len() >= limit)
-            {
+                    .is_some_and(|limit| packer.kept.len() >= limit);
+            if full && !request.explain {
                 break;
             }
             let of = included[n].1.id.clone();
@@ -673,12 +743,13 @@ impl WarmCore {
                     .as_deref()
                     .and_then(|text| packer.prepare(text, item.cuttable));
                 let source = PackSource::Neighbor(item.id.clone());
-                if let Ok(mut packed) =
-                    packer.admit(&item, prepared.as_ref(), source, PackReason::Neighbor)
-                {
-                    packed.packed.neighbor_of = Some(of.clone());
-                    included.push((candidates.len() + added, item, packed));
-                    added += 1;
+                match packer.admit(&item, prepared.as_ref(), source, PackReason::Neighbor) {
+                    Ok(mut packed) => {
+                        packed.packed.neighbor_of = Some(of.clone());
+                        included.push((candidates.len() + added, item, packed));
+                        added += 1;
+                    }
+                    Err(left) => cut.push(left),
                 }
             }
         }
@@ -756,6 +827,45 @@ mod tests {
                     assert!(estimate_tokens(&text[a..b]) <= cap, "{:?}", &text[a..b]);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_passage_is_never_only_whitespace() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = WarmCore::new(256, Some(dir.path().display().to_string()), None).unwrap();
+        for text in [
+            format!("\n{}", "quartz ".repeat(200)),
+            format!("{}{}", " \n".repeat(400), "quartz ".repeat(200)),
+        ] {
+            let item = PackItem {
+                id: "a".into(),
+                text: Some(text),
+                role: None,
+                status: FactStatus::Current,
+                subject: None,
+                entities: Vec::new(),
+                event_time: None,
+                valid_from: None,
+                valid_to: None,
+                time: None,
+                session: None,
+                cuttable: true,
+                semantic_score: None,
+            };
+            let request = PackRequest {
+                token_budget: 7000,
+                passage_tokens: 32,
+                dedupe: Dedupe::default(),
+                explain: false,
+                limit: None,
+                order: RecallOrder::Relevance,
+            };
+            let outcome = core
+                .pack_recall("harbour", &[item], &request, |_| Ok(Vec::new()))
+                .unwrap();
+            assert_eq!(outcome.included.len(), 1);
+            assert!(outcome.included[0].text.starts_with("quartz"));
         }
     }
 }

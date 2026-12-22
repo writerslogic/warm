@@ -188,6 +188,26 @@
         ],
         "type": "object"
       },
+      "Dedupe": {
+        "anyOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "$ref": "#/components/schemas/DedupeMode"
+          }
+        ],
+        "description": "Which candidates of a budgeted recall repeat an included one. Facts of different subject,\nentities, validity, event time, status or speaker role never do.\n\n`true` leaves out a text equal to an included one once whitespace, case and trailing\npunctuation are normalized; `false` leaves out nothing."
+      },
+      "DedupeMode": {
+        "oneOf": [
+          {
+            "const": "similar",
+            "description": "Also leaves out texts that have nearly the same words. This can drop a fact that differs\nfrom an included one in a word, such as a name or a weekday.",
+            "type": "string"
+          }
+        ]
+      },
       "Deleted": {
         "properties": {
           "deleted": {
@@ -481,11 +501,15 @@
             ]
           },
           "dedupe": {
-            "description": "Leaves out near-duplicates of an included result; default true. Needs `tokenBudget`.",
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dedupe"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to leave out as a repeat of an included result; default true. Needs `tokenBudget`."
           },
           "embedding": {
             "default": null,
@@ -1914,7 +1938,7 @@
           },
           {
             "const": "duplicate",
-            "description": "Cut: nearly the same text as an included result.",
+            "description": "Cut: it repeats an included result, as `dedupe` defines it.",
             "type": "string"
           },
           {
@@ -2311,11 +2335,15 @@
             ]
           },
           "dedupe": {
-            "description": "Leaves out near-duplicates of an included result; default true. Needs `tokenBudget`.",
-            "type": [
-              "boolean",
-              "null"
-            ]
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dedupe"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to leave out as a repeat of an included result; default true. Needs `tokenBudget`."
           },
           "embedding": {
             "default": null,

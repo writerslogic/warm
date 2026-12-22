@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use writerslogic_warm::core::memory_api::{RecallOrder, RoleWeights, TurnRole};
+use writerslogic_warm::core::memory_api::{Dedupe, RecallOrder, RoleWeights, TurnRole};
 
 use crate::memory::{
     preview, Fail, ForgetReq, Limits, ListReq, Memory, PackArgs, RememberReq, Res, SearchReq,
@@ -160,7 +160,8 @@ fn hit_schema() -> Value {
                     "start_utf16": {"type": "integer"}, "end_utf16": {"type": "integer"},
                     "start_char": {"type": "integer"}, "end_char": {"type": "integer"}
                 }), &["start_byte", "end_byte", "start_utf16", "end_utf16", "start_char", "end_char"]),
-                "neighbor_of": {"type": "string"}
+                "neighbor_of": {"type": "string"},
+                "reason": {"type": "string", "description": "Why it was included, with `explain`."}
             }), &["tokens"])
         }),
         &["memory", "score", "lexical_score"],
@@ -237,8 +238,9 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
                 "role_weights": role_weights,
                 "token_budget": {"type": "integer", "minimum": 1, "maximum": 200000, "description": "Fill up to this many estimated tokens of text instead of returning `k` results; `k` then only caps them."},
                 "passage_tokens": {"type": "integer", "minimum": 32, "maximum": 8192, "default": 1024, "description": "With `token_budget`: longer memories are returned as their best matching passage."},
-                "dedupe": {"type": "boolean", "default": true, "description": "With `token_budget`: leave out near-duplicates."},
-                "neighbors": {"type": "boolean", "default": false, "description": "With `token_budget`: add the turns directly before and after included turns while budget remains."},
+                "dedupe": {"anyOf": [{"type": "boolean"}, {"type": "string", "enum": ["similar"]}], "default": true, "description": "With `token_budget`: `true` leaves out texts equal after whitespace, case and trailing punctuation are normalized; `similar` also leaves out nearly the same words and can drop a memory that differs in one, such as a name or a weekday."},
+                "neighbors": {"type": "boolean", "default": false, "description": "With `token_budget`: add the turns directly before and after included turns while budget remains. None are added under a positive `min_score`."},
+                "explain": {"type": "boolean", "default": false, "description": "With `token_budget`: give each result the reason it was included and list what was cut."},
                 "order": {"type": "string", "enum": ["relevance", "chronological"], "default": "relevance", "description": "Order of the results; chronological is by creation time."}
             }), &["query"]),
             "outputSchema": output_schema(json!({
@@ -250,7 +252,13 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
                     "estimator": {"type": "string"},
                     "candidates": {"type": "integer"},
                     "coverage": {"type": "number", "description": "Share of the query words' weight found in the best single result; not a confidence."},
-                    "top_semantic_score": {"type": "number"}
+                    "top_semantic_score": {"type": "number"},
+                    "cut": {"type": "array", "description": "What was left out, with `explain`.", "items": output_schema(json!({
+                        "id": {"type": "string"},
+                        "reason": {"type": "string"},
+                        "tokens": {"type": "integer"},
+                        "duplicate_of": {"type": "string"}
+                    }), &["id", "reason", "tokens"])}
                 }), &["token_budget", "tokens_used", "estimator", "candidates"])
             }), &["count", "results"]),
             "annotations": {"title": "Recall matching memories", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
@@ -408,8 +416,10 @@ struct RecallArgs {
     role_weights: Option<RoleWeights>,
     token_budget: Option<u32>,
     passage_tokens: Option<u32>,
-    dedupe: Option<bool>,
+    dedupe: Option<Dedupe>,
     neighbors: Option<bool>,
+    #[serde(default)]
+    explain: bool,
     order: Option<RecallOrder>,
     namespace: Option<String>,
 }
@@ -591,7 +601,8 @@ pub fn call(
                     dedupe: a.dedupe,
                     neighbors: a.neighbors,
                     order: a.order,
-                    limit: a.k,
+                    explain: a.explain,
+                    limit: Some(a.k.unwrap_or(limits.max_top_k)),
                 };
                 // A budgeted recall has no default `k`; `req.k` is replaced by the pool.
                 let default_k = if pack.token_budget.is_some() { 1 } else { 5 };
@@ -1223,6 +1234,55 @@ mod tests {
             );
         }
         assert!(run("search", json!({"query": "q", "token_budget": 10})).is_err());
+    }
+
+    #[test]
+    fn a_budgeted_recall_honours_the_server_limit_floor_and_explain() {
+        let dir = tempfile::tempdir().unwrap();
+        let (backend, mut limits) = export_fixture(dir.path(), 0);
+        limits.max_top_k = 3;
+        let exposure = exposure(&[], false, false).unwrap();
+        let run = |name: &str, arguments: Value| {
+            call(
+                &backend,
+                &exposure,
+                &limits,
+                name,
+                arguments.as_object().cloned(),
+            )
+            .map(|out| out.structured)
+        };
+        let turns: Vec<Value> = ["harbour", "weather", "lunch"]
+            .iter()
+            .map(|text| json!({"role": "user", "text": text}))
+            .collect();
+        run("remember", json!({"session_id": "s", "turns": turns})).unwrap();
+        let floor = run(
+            "recall",
+            json!({"query": "harbour", "token_budget": 100, "neighbors": true, "min_score": 0.5}),
+        )
+        .unwrap();
+        assert_eq!(floor["count"], 1, "{floor}");
+        for i in 0..8 {
+            run("remember", json!({"text": format!("harbour note {i}")})).unwrap();
+        }
+        let capped = run("recall", json!({"query": "harbour", "token_budget": 1000})).unwrap();
+        assert_eq!(capped["count"], 3, "{capped}");
+        assert!(capped["packing"].get("cut").is_none());
+        assert!(capped["results"][0]["packed"].get("reason").is_none());
+        let explained = run(
+            "recall",
+            json!({"query": "harbour", "token_budget": 1000, "explain": true}),
+        )
+        .unwrap();
+        assert_eq!(explained["results"][0]["packed"]["reason"], "rank");
+        assert_eq!(explained["packing"]["cut"][0]["reason"], "limit");
+        assert_eq!(
+            run("recall", json!({"query": "q", "explain": true}))
+                .unwrap_err()
+                .code,
+            "invalid_argument"
+        );
     }
 
     #[test]

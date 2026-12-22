@@ -18,11 +18,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Rust code that builds `RememberInput`, `RecallOptions`, `Recalled`, `FactRecord`, `Explanation` or
   `FactSummary` with a struct literal needs the new fields.
 - `tokenBudget` on `recall` and `explain`: fills the result up to a number of estimated tokens, with
-  passages of long facts, near-duplicate removal, optional neighbouring turns, chronological order,
+  passages of long facts, repeat removal, optional neighbouring turns, chronological order,
   an account of what was left out and a query term coverage value. Rank order gets half of the
   budget and relevance per token the other half. Off by default; recall without it is unchanged.
   `recallPacked` in Node, `recall_packed` in Rust and the Python client, `packing` in the native
-  Python `recall` reply, and `token_budget` on the MCP `recall` tool. `PackedResult`, `PackingExplanation` and `PackingSummary` are new, and struct literals of
+  Python `recall` reply, and `token_budget` on the MCP `recall` tool. By default only texts equal
+  after whitespace, case and trailing punctuation are normalized count as repeats;
+  `dedupe: "similar"` also drops nearly equal ones. `Dedupe`, `PackedResult`, `PackingExplanation` and `PackingSummary` are new, and struct literals of
   `RecallOptions`, `Recalled` and `Explanation` need the new fields.
 
 ### Fixed

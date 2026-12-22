@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use writerslogic_warm::core::memory_api::{RecallOrder, RoleWeights, TurnRole};
+use writerslogic_warm::core::memory_api::{Dedupe, RecallOrder, RoleWeights, TurnRole};
 
 /// Structured failure with a stable machine-readable code.
 #[derive(Debug, Clone, Serialize)]
@@ -188,19 +188,25 @@ pub struct SearchReq {
 pub struct PackArgs {
     pub token_budget: Option<u32>,
     pub passage_tokens: Option<u32>,
-    pub dedupe: Option<bool>,
+    pub dedupe: Option<Dedupe>,
     pub neighbors: Option<bool>,
     pub order: Option<RecallOrder>,
-    /// The caller's `k`, which caps a budgeted result and has no default.
+    /// List what was cut, and why each result was included.
+    pub explain: bool,
+    /// The most results of a budgeted recall: the caller's `k`, else the server's limit.
     pub limit: Option<usize>,
 }
 
 impl PackArgs {
     pub fn validate(&self, limits: &Limits) -> Res<()> {
         let Some(budget) = self.token_budget else {
-            if self.passage_tokens.is_some() || self.dedupe.is_some() || self.neighbors.is_some() {
+            if self.passage_tokens.is_some()
+                || self.dedupe.is_some()
+                || self.neighbors.is_some()
+                || self.explain
+            {
                 return Err(Fail::invalid(
-                    "passage_tokens, dedupe and neighbors need token_budget",
+                    "passage_tokens, dedupe, neighbors and explain need token_budget",
                 ));
             }
             return Ok(());

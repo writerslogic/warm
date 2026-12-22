@@ -176,13 +176,7 @@ impl Memory {
     }
 
     fn pack_once(&self, query: &str, options: &RecallOptions) -> Result<RecallPack> {
-        let mut ranking = options.clone();
-        ranking.k = Some(
-            options
-                .candidate_limit
-                .unwrap_or(DEFAULT_CANDIDATES)
-                .clamp(1, 1000),
-        );
+        let ranking = pooled(options);
         let mut semantic = HashMap::new();
         let documents = self.recall_documents(query, &ranking, Some(&mut semantic))?;
         let ranked = self.merge_regions(query, &ranking, documents)?;
@@ -194,7 +188,8 @@ impl Memory {
         let request = PackRequest {
             token_budget: budget,
             passage_tokens: options.passage_tokens.unwrap_or(DEFAULT_PASSAGE_TOKENS),
-            dedupe: options.dedupe.unwrap_or(true),
+            dedupe: options.dedupe.unwrap_or_default(),
+            explain: options.explain,
             limit: options.k.map(|k| k as usize),
             order: options.order.unwrap_or_default(),
         };
@@ -205,7 +200,9 @@ impl Memory {
             .flatten()
             .filter_map(|result| Some((result.id.clone(), result.turn.clone()?)))
             .collect();
-        let with_neighbors = options.neighbors.unwrap_or(false);
+        // A neighbor has no semantic score, so it cannot pass a floor on one.
+        let with_neighbors =
+            options.neighbors.unwrap_or(false) && options.min_semantic_score.is_none();
         let outcome = self.core.pack_recall(query, &candidates, &request, |id| {
             let mut items = Vec::new();
             let Some(turn) = by_id.get(id).filter(|_| with_neighbors) else {
@@ -471,7 +468,10 @@ impl Memory {
     pub fn explain(&self, query: &str, id: &str, options: &RecallOptions) -> Result<Explanation> {
         self.check_recall_options(options)?;
         self.with_revision(|| {
-            let mut explanation = self.explain_once(query, id, options)?;
+            // A budgeted recall ranks its whole candidate pool, whatever `k` caps.
+            let ranking = options.token_budget.map(|_| pooled(options));
+            let mut explanation =
+                self.explain_once(query, id, ranking.as_ref().unwrap_or(options))?;
             if options.token_budget.is_some() {
                 explanation.packing = Some(self.packing_of(query, id, options)?);
             }
@@ -1075,13 +1075,33 @@ impl Memory {
     }
 }
 
+/// The options a budgeted recall ranks its candidates with: `k` asks for the whole pool.
+fn pooled(options: &RecallOptions) -> RecallOptions {
+    let pool = options
+        .candidate_limit
+        .unwrap_or(DEFAULT_CANDIDATES)
+        .clamp(1, 1000);
+    RecallOptions {
+        k: Some(pool),
+        ..options.clone()
+    }
+}
+
 fn pack_item(result: &Recalled, semantic_score: Option<f64>) -> PackItem {
     PackItem {
         id: result.id.clone(),
         text: result.text.clone(),
         role: result.turn.as_ref().map(|turn| turn.role),
         status: result.status,
+        subject: result.subject.clone(),
+        entities: {
+            let mut entities = result.entities.clone();
+            entities.sort_unstable();
+            entities
+        },
         event_time: result.event_time,
+        valid_from: result.valid_from,
+        valid_to: result.valid_to,
         time: result.event_time.or(result.ingest_time),
         session: result
             .turn

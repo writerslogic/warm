@@ -95,11 +95,11 @@ function recall(source: Input, query: unknown): Input {
   copy(source, out, 'roleWeights', roleWeights)
   copy(source, out, 'tokenBudget', value => v.integer(value, 'tokenBudget', 1, 200_000))
   copy(source, out, 'passageTokens', value => v.integer(value, 'passageTokens', 32, 8192))
-  copy(source, out, 'dedupe', bool)
+  copy(source, out, 'dedupe', value => value === 'similar' ? value : v.boolean(value, 'dedupe'))
   copy(source, out, 'neighbors', bool)
   copy(source, out, 'order', value => v.choice(value, 'order', ['relevance', 'chronological']))
   if (out.tokenBudget == null && (out.passageTokens != null || out.dedupe != null || out.neighbors != null)) throw new RangeError('passageTokens, dedupe and neighbors need tokenBudget')
-  if (typeof out.k === 'number' && typeof out.candidateLimit === 'number' && out.candidateLimit < out.k) throw new RangeError('candidateLimit must be at least k')
+  if (out.tokenBudget == null && typeof out.k === 'number' && typeof out.candidateLimit === 'number' && out.candidateLimit < out.k) throw new RangeError('candidateLimit must be at least k')
   const weight = ((out.lexicalWeight as number | null | undefined) ?? 1) + ((out.semanticWeight as number | null | undefined) ?? 1)
   if (!Number.isFinite(weight) || weight <= 0) throw new RangeError('Search weights must have a finite positive sum')
   return out

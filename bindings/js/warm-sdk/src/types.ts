@@ -193,8 +193,12 @@ export interface RecallOptions extends RequestOptions {
   tokenBudget?: number | null
   /** Longer facts are returned as their best matching passage. Needs `tokenBudget`. */
   passageTokens?: number | null
-  /** Leave out near-duplicates; default true. Needs `tokenBudget`. */
-  dedupe?: boolean | null
+  /**
+   * `true` (default) leaves out texts equal after whitespace, case and trailing punctuation are
+   * normalized; `'similar'` also leaves out nearly the same words and can drop a fact that
+   * differs in one. Needs `tokenBudget`.
+   */
+  dedupe?: boolean | 'similar' | null
   /** Add adjacent turns while budget remains. Needs `tokenBudget`. */
   neighbors?: boolean | null
   order?: 'relevance' | 'chronological' | null

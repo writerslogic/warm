@@ -399,7 +399,7 @@ def _recall_payload(
     role_weights: Optional[Mapping[str, float]] = None,
     token_budget: Optional[int] = None,
     passage_tokens: Optional[int] = None,
-    dedupe: Optional[bool] = None,
+    dedupe: Union[bool, str, None] = None,
     neighbors: Optional[bool] = None,
     order: Optional[RecallOrder] = None,
 ) -> Dict[str, Any]:
@@ -602,7 +602,7 @@ class MemoryClient:
         role_weights: Optional[Mapping[str, float]] = None,
         token_budget: Optional[int] = None,
         passage_tokens: Optional[int] = None,
-        dedupe: Optional[bool] = None,
+        dedupe: Union[bool, str, None] = None,
         neighbors: Optional[bool] = None,
         order: Optional[RecallOrder] = None,
     ) -> List[Recalled]:
@@ -655,7 +655,7 @@ class MemoryClient:
         role_weights: Optional[Mapping[str, float]] = None,
         token_budget: int,
         passage_tokens: Optional[int] = None,
-        dedupe: Optional[bool] = None,
+        dedupe: Union[bool, str, None] = None,
         neighbors: Optional[bool] = None,
         order: Optional[RecallOrder] = None,
     ) -> RecallPack:
@@ -702,7 +702,7 @@ class MemoryClient:
         role_weights: Optional[Mapping[str, float]] = None,
         token_budget: Optional[int] = None,
         passage_tokens: Optional[int] = None,
-        dedupe: Optional[bool] = None,
+        dedupe: Union[bool, str, None] = None,
         neighbors: Optional[bool] = None,
         order: Optional[RecallOrder] = None,
     ) -> Explanation:
@@ -903,7 +903,7 @@ class AsyncMemoryClient:
         role_weights: Optional[Mapping[str, float]] = None,
         token_budget: Optional[int] = None,
         passage_tokens: Optional[int] = None,
-        dedupe: Optional[bool] = None,
+        dedupe: Union[bool, str, None] = None,
         neighbors: Optional[bool] = None,
         order: Optional[RecallOrder] = None,
     ) -> List[Recalled]:
@@ -955,7 +955,7 @@ class AsyncMemoryClient:
         role_weights: Optional[Mapping[str, float]] = None,
         token_budget: int,
         passage_tokens: Optional[int] = None,
-        dedupe: Optional[bool] = None,
+        dedupe: Union[bool, str, None] = None,
         neighbors: Optional[bool] = None,
         order: Optional[RecallOrder] = None,
     ) -> RecallPack:
@@ -1001,7 +1001,7 @@ class AsyncMemoryClient:
         role_weights: Optional[Mapping[str, float]] = None,
         token_budget: Optional[int] = None,
         passage_tokens: Optional[int] = None,
-        dedupe: Optional[bool] = None,
+        dedupe: Union[bool, str, None] = None,
         neighbors: Optional[bool] = None,
         order: Optional[RecallOrder] = None,
     ) -> Explanation:

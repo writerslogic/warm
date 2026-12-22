@@ -2481,7 +2481,7 @@ fn packing_options_are_bounded_and_need_a_budget() {
             ..Default::default()
         },
         RecallOptions {
-            dedupe: Some(false),
+            dedupe: Some(Dedupe::Flag(false)),
             ..Default::default()
         },
         RecallOptions {
@@ -2528,7 +2528,7 @@ fn packing_keeps_the_top_three_and_fills_by_value_per_token() {
     );
     assert!(ids(&ranked[..3]).iter().all(|id| id.starts_with("long")));
     let options = RecallOptions {
-        dedupe: Some(false),
+        dedupe: Some(Dedupe::Flag(false)),
         explain: true,
         ..budget(600)
     };
@@ -2625,7 +2625,7 @@ fn half_the_budget_follows_rank_order_whatever_the_lengths() {
     );
     assert_eq!(ranked[3].id, "long");
     let options = RecallOptions {
-        dedupe: Some(false),
+        dedupe: Some(Dedupe::Flag(false)),
         explain: true,
         ..budget(600)
     };
@@ -2772,6 +2772,7 @@ fn near_duplicates_are_cut_unless_something_tells_them_apart() {
         .unwrap();
     let options = RecallOptions {
         history: Some(HistoryMode::All),
+        dedupe: Some(Dedupe::Mode(DedupeMode::Similar)),
         explain: true,
         ..budget(4000)
     };
@@ -2788,7 +2789,7 @@ fn near_duplicates_are_cut_unless_something_tells_them_apart() {
         assert!(kept.contains(&id), "{id}: {kept:?}");
     }
     let off = RecallOptions {
-        dedupe: Some(false),
+        dedupe: Some(Dedupe::Flag(false)),
         ..options
     };
     assert_eq!(
@@ -2960,7 +2961,7 @@ fn experience_results_count_against_the_budget() {
         )
         .unwrap();
     let options = RecallOptions {
-        dedupe: Some(false),
+        dedupe: Some(Dedupe::Flag(false)),
         ..budget(10_000)
     };
     // The pool is not cut to the default k of 10 when regions merge in.
@@ -2968,4 +2969,210 @@ fn experience_results_count_against_the_budget() {
     assert!(pack.results.len() > 15, "{}", pack.results.len());
     assert!(pack.results.iter().any(|r| r.id.starts_with("experience:")));
     packed(&memory, "station", &budget(12));
+}
+
+fn both_kept(first: RememberInput, second: RememberInput) -> bool {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Arc::new(ManualClock::new(100));
+    let memory = memory_at(dir.path(), &clock);
+    memory.remember_many(vec![first, second]).unwrap();
+    let options = RecallOptions {
+        history: Some(HistoryMode::All),
+        ..budget(100_000)
+    };
+    packed(&memory, "harbour", &options).results.len() == 2
+}
+
+#[test]
+fn default_deduplication_keeps_every_distinct_fact() {
+    let long = |city: &str, day: &str| {
+        format!(
+            "The harbour committee met and agreed that the annual regatta will be held in {city} \
+             on the first {day} of June, with the usual mooring fees, safety briefings, volunteer \
+             rota, prize table, catering tent, first aid post and evening concert on the quay"
+        )
+    };
+    for (a, b) in [
+        ("harbour is -5 degrees", "harbour is 5 degrees"),
+        ("harbour moved -500", "harbour moved 500"),
+        ("harbour depth > 3", "harbour depth < 3"),
+        ("harbour == open", "harbour != open"),
+        ("harbour code is C++", "harbour code is C#"),
+        ("harbour code is C#", "harbour code is C"),
+        ("harbour toll 5%", "harbour toll 5"),
+        ("harbour toll $300", "harbour toll €300"),
+        (&long("Lisbon", "Sunday"), &long("Porto", "Sunday")),
+        (&long("Lisbon", "Sunday"), &long("Lisbon", "Monday")),
+    ] {
+        assert!(both_kept(fact("a", a), fact("b", b)), "{a:?} {b:?}");
+    }
+    let text = "The harbour ferry is late.";
+    let with = |id: &str, change: fn(&mut RememberInput)| {
+        let mut input = fact(id, text);
+        change(&mut input);
+        input
+    };
+    let changes: [fn(&mut RememberInput); 5] = [
+        |f| f.subject = Some("bob".into()),
+        |f| f.entities = Some(vec!["bob".into()]),
+        |f| f.event_time = Some(50),
+        |f| f.valid_from = Some(1),
+        |f| f.valid_to = Some(1_000),
+    ];
+    for (n, change) in changes.into_iter().enumerate() {
+        assert!(both_kept(fact("a", text), with("b", change)), "{n}");
+    }
+    for other in [
+        text,
+        "  the   HARBOUR ferry\nis late ",
+        "The harbour ferry is late!?…",
+    ] {
+        assert!(!both_kept(fact("a", text), fact("b", other)), "{other:?}");
+    }
+}
+
+#[test]
+fn similarity_deduplication_is_opt_in() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    let long = |city: &str| {
+        format!(
+            "The harbour committee met and agreed that the annual regatta will be held in {city} \
+             with the usual mooring fees, safety briefings, volunteer rota, prize table, catering \
+             tent, first aid post, evening concert, lantern parade, rowing heats, sailing final, \
+             swimming race, fish market, craft stalls, brass band, pottery demonstration, poetry \
+             reading, knot tying contest, model boat pond, weather station tour, lifeboat open \
+             day, chandlery discount, photography exhibition and fireworks on the quay"
+        )
+    };
+    remember_all(&memory, &[("a", &long("Lisbon")), ("b", &long("Porto"))]);
+    let count = |dedupe: serde_json::Value| {
+        let request = json!({"query": "harbour", "tokenBudget": 1000, "dedupe": dedupe});
+        let reply = memory.call("recall", request).unwrap();
+        reply["results"].as_array().unwrap().len()
+    };
+    assert_eq!(count(json!(true)), 2);
+    assert_eq!(count(json!("similar")), 1);
+    assert_eq!(count(json!(false)), 2);
+}
+
+#[test]
+fn budgeted_explain_succeeds_where_recall_does() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    remember_all(&memory, &[("a", "harbour one"), ("b", "harbour two")]);
+    for (k, candidate_limit) in [(None, 5), (Some(10), 5), (Some(100), 50), (None, 1)] {
+        let options = RecallOptions {
+            k,
+            candidate_limit: Some(candidate_limit),
+            ..budget(100)
+        };
+        let results = memory.recall("harbour", &options).unwrap();
+        let explanation = memory.explain("harbour", &results[0].id, &options).unwrap();
+        assert_eq!(explanation.packing.unwrap().reason, PackReason::Rank);
+    }
+}
+
+fn vector_memory(path: &std::path::Path) -> Memory {
+    let config = WarmConfig {
+        embedding_space: Some(EmbeddingSpace {
+            model: "test".into(),
+            revision: "1".into(),
+            dimensions: 4,
+            normalization: "l2".into(),
+            metric: "cosine".into(),
+        }),
+        ..WarmConfig::unencrypted()
+    };
+    let core = WarmCore::new(DIM, Some(path.display().to_string()), Some(config)).unwrap();
+    Memory::new(Arc::new(core))
+}
+
+#[test]
+fn a_semantic_floor_admits_no_unscored_neighbor() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = vector_memory(dir.path());
+    memory
+        .remember_conversation(TurnBatch {
+            session_id: "s".into(),
+            start_position: None,
+            turns: [("hit", "harbour"), ("next", "weather")]
+                .into_iter()
+                .map(|(id, text)| TurnItem {
+                    id: Some(id.into()),
+                    text: text.into(),
+                    embedding: Some(vec![1.0, 0.0, 0.0, 0.0]),
+                    ..Default::default()
+                })
+                .collect(),
+        })
+        .unwrap();
+    let options = RecallOptions {
+        neighbors: Some(true),
+        candidate_limit: Some(1),
+        embedding: Some(vec![1.0, 0.0, 0.0, 0.0]),
+        ..budget(100)
+    };
+    assert_eq!(packed(&memory, "harbour", &options).results.len(), 2);
+    let floor = RecallOptions {
+        min_semantic_score: Some(0.5),
+        ..options
+    };
+    assert_eq!(ids(&packed(&memory, "harbour", &floor).results), ["hit"]);
+}
+
+#[test]
+fn rejected_neighbors_are_listed_as_cut() {
+    use TurnRole::User;
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    memory
+        .remember_conversation(TurnBatch {
+            session_id: "s".into(),
+            start_position: None,
+            turns: [
+                ("before", "weather talk ".repeat(20)),
+                ("hit", "the spare key".into()),
+                ("after", "the spare key".into()),
+            ]
+            .into_iter()
+            .map(|(id, text)| TurnItem {
+                id: Some(id.into()),
+                text,
+                role: User,
+                ..Default::default()
+            })
+            .collect(),
+        })
+        .unwrap();
+    let options = RecallOptions {
+        k: Some(3),
+        candidate_limit: Some(1),
+        neighbors: Some(true),
+        explain: true,
+        ..budget(8)
+    };
+    let pack = packed(&memory, "spare key", &options);
+    assert_eq!(pack.results.len(), 1);
+    let first = pack.results[0].id.clone();
+    let cut = pack.packing.cut.as_ref().unwrap();
+    assert!(!cut.is_empty());
+    for entry in cut {
+        assert_ne!(entry.id, first);
+        let explanation = memory.explain("spare key", &entry.id, &options).unwrap();
+        assert_eq!(explanation.packing.unwrap().reason, entry.reason);
+    }
+}
+
+#[test]
+fn a_long_run_of_whitespace_costs_tokens() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    let text = format!("harbour{}ferry", " ".repeat(60_000));
+    remember_all(&memory, &[("a", &text)]);
+    let pack = packed(&memory, "harbour", &budget(8));
+    assert!(pack
+        .results
+        .iter()
+        .all(|r| r.text.as_ref().unwrap().len() < 200));
 }

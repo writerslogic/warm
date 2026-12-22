@@ -754,3 +754,37 @@ async fn explicit_graph_query_has_a_documented_unavailability_problem_and_exact_
         }
     }
 }
+
+async fn memory_call(state: Arc<AppState>, op: &str, body: Value) -> (u16, Value) {
+    use tower_service::Service;
+
+    let mut app = routes::router(state);
+    let request = axum::http::Request::builder()
+        .method("POST")
+        .uri(format!("/api/v1/memory/{op}"))
+        .header("Authorization", "Bearer test-key")
+        .header("Content-Type", "application/json")
+        .body(axum::body::Body::from(body.to_string()))
+        .unwrap();
+    let response = app.call(request).await.unwrap();
+    let status = response.status().as_u16();
+    let bytes = axum::body::to_bytes(response.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    (status, serde_json::from_slice(&bytes).unwrap())
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_result_limit_above_the_engine_maximum_keeps_requests_valid() {
+    let directory = tempfile::tempdir().unwrap();
+    let state = state_with(directory.path(), 2, &["--max-top-k", "2000"]);
+    let fact = serde_json::json!({"id": "a", "text": "harbour ferry"});
+    let (status, body) = memory_call(state.clone(), "remember", fact).await;
+    assert_eq!(status, 200, "{body}");
+    let recall = serde_json::json!({"query": "harbour", "tokenBudget": 100});
+    let (status, body) = memory_call(state.clone(), "recall", recall).await;
+    assert_eq!(status, 200, "{body}");
+    let explain = serde_json::json!({"query": "harbour", "id": "a", "tokenBudget": 100});
+    let (status, body) = memory_call(state, "explain", explain).await;
+    assert_eq!(status, 200, "{body}");
+}
