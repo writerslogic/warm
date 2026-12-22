@@ -88,7 +88,8 @@ A 0.8.2 binary writing to a newer store can drop `turn` from the facts it rewrit
 
 The MCP server takes `session_id`, `start_position` and `turns` (`role`, `text`, `metadata`) on
 `remember`, at most 1024 turns and 8 MiB a call, and `roles` and `role_weights` on `recall` and
-`search`. It keeps its own representation: turns written over MCP are not memory-API facts.
+`search`, where scores are divided by the largest weight and `min_score` applies to the result.
+It keeps its own representation: turns written over MCP are not memory-API facts.
 
 ## Experience core
 
