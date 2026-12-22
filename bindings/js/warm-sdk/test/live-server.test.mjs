@@ -72,6 +72,25 @@ test('portable client against the actual warm-server HTTP API', { timeout: 60000
     await assert.rejects(() => warm.readDocumentChunk(id), serviceError(404, 'not_found'))
   })
 
+  await t.test('conversation turns are stored once, linked and recalled by role', async () => {
+    const memory = client('turns').memory
+    const batch = { sessionId: 's', turns: [
+      { role: 'user', text: 'The harbor ferry leaves at noon' },
+      { role: 'assistant', text: 'Noted that the harbor ferry leaves at noon' },
+    ] }
+    const first = await memory.rememberConversation(batch)
+    assert.deepEqual((await memory.rememberConversation(batch)).map(item => item.created), [false, false])
+    const [user, assistant] = first.map(item => item.id)
+    assert.deepEqual((await memory.get(user)).turn, { sessionId: 's', position: 0, role: 'user', nextId: assistant })
+    const hits = await memory.recall('harbor ferry', { roles: ['assistant'] })
+    assert.deepEqual(ids(hits), [assistant])
+    assert.equal(hits[0].turn.previousId, user)
+    const weighted = await memory.recall('harbor ferry', { roleWeights: { user: 0 }, explain: true })
+    assert.ok(weighted.every(hit => typeof hit.explanation.roleFactor === 'number'))
+    await assert.rejects(() => memory.rememberConversation({ sessionId: 's', turns: [{ role: 'user', text: 'Other' }] }),
+      serviceError(409, 'conflict'))
+  })
+
   await t.test('retained history returns precise old passages and invalidates them after purge', async () => {
     const warm = client('journal_history')
     const id = 'source'

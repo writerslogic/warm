@@ -131,6 +131,7 @@ Retained journal history requires warm-server 0.8.0. Start with `queryHistory({ 
 | `capabilities(contractVersion = 1, requestOptions?)` | Negotiated memory capabilities |
 | `remember(text, options?)` | One `Remembered` record |
 | `rememberMany(facts, requestOptions?)` | Atomic batch of `Remembered` records |
+| `rememberConversation({ sessionId, startPosition?, turns }, requestOptions?)` | Consecutive conversation turns, one `Remembered` record each |
 | `recall(query, options?)` | Ranked `Recalled[]` |
 | `explain(query, id, options?)` | Retrieval and temporal `Explanation` |
 | `get(id, requestOptions?)` | `FactRecord` or `null` |

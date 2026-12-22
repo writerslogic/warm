@@ -265,3 +265,40 @@ def test_observations_and_episode_forget_use_the_memory_wire_format():
     memory.forget(episode="e1", dry_run=True)
     sent = body(requests[1])
     assert sent["scope"] == {"kind": "episode", "episode": "e1"} and sent["dryRun"] is True
+
+
+def test_conversation_batches_and_role_options_use_the_wire_names():
+    requests = []
+    turn = {"sessionId": "s", "position": 1, "role": "assistant", "previousId": "a"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path.endswith("/remember"):
+            return httpx.Response(200, json={"remembered": [REMEMBERED]})
+        explanation = {**RECALLED["explanation"], "roleFactor": 2.0}
+        return httpx.Response(200, json={"results": [{**RECALLED, "turn": turn, "explanation": explanation}]})
+
+    with MemoryClient(WarmClient(transport=httpx.MockTransport(handler))) as memory:
+        memory.remember_conversation("s", [{"role": "user", "text": "hi", "event_time": 3}], start_position=4)
+        memory.remember("one", turn={"session_id": "s", "position": 9, "role": "tool"})
+        with pytest.raises(TypeError):
+            memory.remember_conversation("s", [{"role": "user", "text": "hi", "subject": "x"}])
+        hit = memory.recall("hi", roles=("assistant",), role_weights={"assistant": 2})[0]
+    assert body(requests[0]) == {
+        "sessionId": "s", "startPosition": 4, "turns": [{"role": "user", "text": "hi", "eventTime": 3}],
+    }
+    assert body(requests[1])["turn"] == {"sessionId": "s", "position": 9, "role": "tool"}
+    assert body(requests[2]) == {"query": "hi", "roles": ["assistant"], "roleWeights": {"assistant": 2}}
+    assert (hit.turn.position, hit.turn.previous_id, hit.turn.next_id) == (1, "a", None)
+    assert hit.explanation.role_factor == 2.0
+
+
+def test_async_conversation_batch():
+    requests = []
+
+    async def run():
+        async with AsyncMemoryClient(AsyncWarmClient(transport=transport(requests))) as memory:
+            return await memory.remember_conversation("s", [{"role": "user", "text": "hi"}])
+
+    assert asyncio.run(run())[0].id == "f1"
+    assert body(requests[0]) == {"sessionId": "s", "turns": [{"role": "user", "text": "hi"}]}

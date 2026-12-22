@@ -187,3 +187,41 @@ test('documented temporal workflow replaces after restart and purges the chain a
     rmSync(directory, { recursive: true, force: true })
   }
 })
+
+test('conversation turns are stored once, linked and recalled by role', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'warm-turns-'))
+  try {
+    const run = spawnSync(process.execPath, ['-e', `
+      const assert = require('node:assert/strict');
+      const { WarmMemorySystem } = require('./index.js');
+      const { Memory, MemoryError } = require('./memory.js');
+      (async () => {
+        const memory = new Memory(new WarmMemorySystem(4096, ${JSON.stringify(dir)}));
+        const batch = { sessionId: 's', startPosition: 2, turns: [
+          { role: 'user', text: 'tulips in April', eventTime: new Date(5000) },
+          { role: 'assistant', text: 'tulips like drainage', eventTime: undefined },
+        ] };
+        const [first, second] = await memory.rememberConversation(batch);
+        assert.equal((await memory.rememberConversation(batch))[0].created, false);
+        assert.deepEqual((await memory.get(first.id)).turn,
+          { sessionId: 's', position: 2, role: 'user', nextId: second.id });
+        assert.equal((await memory.get(first.id)).eventTime, 5000);
+        const hits = await memory.recall('tulips', { roles: ['assistant'], roleWeights: { assistant: 2 }, explain: true });
+        assert.deepEqual(hits.map(h => h.id), [second.id]);
+        assert.equal(hits[0].turn.previousId, first.id);
+        assert.equal(hits[0].explanation.roleFactor, 2);
+        await assert.rejects(memory.rememberConversation({ sessionId: 's', turns: [] }),
+          e => e instanceof MemoryError && e.code === 'invalid_request');
+        await assert.rejects(memory.rememberConversation({ sessionId: 's', startPosition: 2,
+          turns: [{ role: 'user', text: 'changed' }] }), e => e.code === 'conflict');
+        const plain = await memory.remember('plain tulips');
+        assert.ok(!('turn' in await memory.get(plain.id)));
+        const one = await memory.remember('noted', { turn: { sessionId: 's', position: 9, role: 'tool' } });
+        assert.equal((await memory.get(one.id)).turn.previousId, second.id);
+      })().catch(e => { console.error(e); process.exit(1) });
+    `], { cwd: join(__dirname, '../..'), encoding: 'utf8' })
+    assert.equal(run.status, 0, run.stderr)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

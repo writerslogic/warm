@@ -86,6 +86,13 @@ class Memory {
     return remembered
   }
 
+  /** Consecutive turns of one conversation, stored in one transaction. */
+  async rememberConversation(batch) {
+    const turns = [...batch.turns].map(turn => wire(turn))
+    const { remembered } = await this.#call('remember', wire(batch, { turns }))
+    return remembered
+  }
+
   async recall(query, options = {}) {
     const { results } = await this.#call('recall', wire(options, { query }))
     return results

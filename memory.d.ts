@@ -7,6 +7,46 @@ export type Time = Date | number
 export type FactStatus = 'current' | 'superseded' | 'expired' | 'not-yet-valid'
 export type HistoryMode = 'current' | 'all' | 'historical'
 
+export type TurnRole = 'user' | 'assistant' | 'system' | 'tool'
+
+/** Where a fact sits in a conversation. A fact carrying it is a turn. */
+export interface Turn {
+  /** 1 to 256 bytes without control characters. */
+  sessionId: string
+  /** Order within the session; one turn per position. */
+  position: number
+  role: TurnRole
+}
+
+/** A stored turn with its nearest surviving neighbours. */
+export interface TurnView extends Turn {
+  previousId?: string
+  nextId?: string
+}
+
+export interface TurnItem {
+  role: TurnRole
+  text: string
+  eventTime?: Time
+  /** Without an id, one derived from the session and position is used. */
+  id?: string
+  metadata?: Record<string, unknown>
+  entities?: string[]
+  embedding?: number[]
+  sourceUri?: string
+}
+
+export interface TurnBatch {
+  sessionId: string
+  /** Position of the first turn. Default 0; turn `i` gets `startPosition + i`. */
+  startPosition?: number
+  /** 1 to 4096 turns. */
+  turns: Iterable<TurnItem>
+}
+
+/** Score multipliers of 0 to 4. A role not named, and a fact that is not a turn, weigh 1. */
+export type RoleWeights = Partial<Record<TurnRole, number>>
+
 export interface MemoryConfig {
   /** Results per recall when `k` is absent. Default 10. */
   defaultK?: number
@@ -49,6 +89,8 @@ export interface RememberInput {
   metadata?: Record<string, unknown>
   embedding?: number[]
   sourceUri?: string
+  /** Stores the fact as a conversation turn. */
+  turn?: Turn
 }
 
 export interface Remembered {
@@ -79,6 +121,10 @@ export interface RecallOptions {
   candidateLimit?: number
   /** Attach an `explanation` to every result. */
   explain?: boolean
+  /** Only turns spoken by one of these roles; other facts are excluded. */
+  roles?: TurnRole[]
+  /** Multiplies each turn's score within the ranked candidates. */
+  roleWeights?: RoleWeights
 }
 
 export interface ChainLink {
@@ -108,6 +154,8 @@ export interface Explanation {
   validTo: number | null
   withinValidity: boolean
   chain: ChainLink[]
+  /** Present only when `roleWeights` was given. */
+  roleFactor?: number
 }
 
 export interface Recalled {
@@ -126,6 +174,7 @@ export interface Recalled {
   metadata: Record<string, unknown>
   sourceUri: string | null
   explanation: Explanation | null
+  turn?: TurnView
 }
 
 export interface FactRecord {
@@ -142,6 +191,7 @@ export interface FactRecord {
   supersedes: string[]
   supersededBy: string[]
   metadata: Record<string, unknown>
+  turn?: TurnView
 }
 
 /** Exactly one scope. */
@@ -194,6 +244,8 @@ export class Memory {
   remember(text: string, options?: Omit<RememberInput, 'text'>): Promise<Remembered>
   /** One atomic transaction: every fact is stored or none is. */
   rememberMany(inputs: Iterable<RememberInput>): Promise<Remembered[]>
+  /** One atomic transaction: every turn is stored or none is. A retry stores each turn once. */
+  rememberConversation(batch: TurnBatch): Promise<Remembered[]>
   recall(query: string, options?: RecallOptions): Promise<Recalled[]>
   capabilities(contractVersion?: number): Promise<{
     contractVersion: number

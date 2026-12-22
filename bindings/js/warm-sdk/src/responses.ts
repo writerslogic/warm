@@ -27,12 +27,14 @@ const explanation = shape({
   retrievalScore: maybe(numeric), lexicalWeight: numeric, semanticWeight: numeric, fusion: text,
   matchedTerms: strings, recencyFactor: numeric, historicalFactor: numeric, finalScore: maybe(numeric),
   status, asOf: millis, knownAt: maybe(millis), validFrom: maybe(millis), validTo: maybe(millis),
-  withinValidity: bool, chain: list(chain),
+  withinValidity: bool, chain: list(chain), roleFactor: optional(numeric),
 })
+const turnRole: Check = value => { v.choice(value, 'turn role', ['user', 'assistant', 'system', 'tool']) }
+const turnView = shape({ sessionId: text, position: count, role: turnRole, previousId: optional(text), nextId: optional(text) })
 const factFields = {
   id: text, text: maybe(text), status, ingestTime: maybe(millis), eventTime: maybe(millis),
   validFrom: maybe(millis), validTo: maybe(millis), subject: maybe(text), entities: strings,
-  supersedes: strings, supersededBy: strings, metadata: anything,
+  supersedes: strings, supersededBy: strings, metadata: anything, turn: optional(turnView),
 }
 const fact = shape({ ...factFields, effectiveFrom: millis })
 const recalled = shape({ ...factFields, score: numeric, sourceUri: maybe(text), explanation: maybe(explanation) })

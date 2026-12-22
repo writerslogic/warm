@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import datetime as _dt
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Literal, Mapping, Optional, Sequence, Union
+from typing import Any, Callable, Dict, Iterable, List, Literal, Mapping, Optional, Sequence, Union
 
 import httpx
 
@@ -35,6 +35,8 @@ __all__ = [
     "Recalled",
     "Remembered",
     "TimeLike",
+    "TurnRole",
+    "TurnView",
     "to_datetime",
     "to_millis",
 ]
@@ -42,6 +44,7 @@ __all__ = [
 FactStatus = Literal["current", "superseded", "expired", "not-yet-valid"]
 HistoryMode = Literal["current", "all", "historical"]
 TimeLike = Union[int, _dt.datetime]
+TurnRole = Literal["user", "assistant", "system", "tool"]
 _API = "/api/v1/memory"
 
 
@@ -102,6 +105,23 @@ class ChainLink:
 
 
 @dataclass(frozen=True)
+class TurnView:
+    """Where a conversation turn sits, with its nearest surviving neighbours."""
+
+    session_id: str
+    position: int
+    role: TurnRole
+    previous_id: Optional[str] = None
+    next_id: Optional[str] = None
+
+    @classmethod
+    def _from(cls, d: Optional[Mapping[str, Any]]) -> Optional["TurnView"]:
+        if d is None:
+            return None
+        return cls(d["sessionId"], d["position"], d["role"], d.get("previousId"), d.get("nextId"))
+
+
+@dataclass(frozen=True)
 class Explanation:
     """Why a fact matched and how it was adjusted."""
 
@@ -126,6 +146,8 @@ class Explanation:
     chain: List[ChainLink]
     #: For a result of the experience core: ``[{"episode", "step", "count"}]`` where the region occurred.
     provenance: Optional[List[Dict[str, Any]]] = None
+    #: The role weight applied to the score; None unless ``role_weights`` was given.
+    role_factor: Optional[float] = None
 
     @classmethod
     def _from(cls, d: Mapping[str, Any]) -> "Explanation":
@@ -150,6 +172,7 @@ class Explanation:
             within_validity=d["withinValidity"],
             chain=[ChainLink._from(link) for link in d["chain"]],
             provenance=[dict(p) for p in d["provenance"]] if d.get("provenance") is not None else None,
+            role_factor=d.get("roleFactor"),
         )
 
 
@@ -170,6 +193,7 @@ class Recalled:
     metadata: Dict[str, Any]
     source_uri: Optional[str]
     explanation: Optional[Explanation] = None
+    turn: Optional[TurnView] = None
 
     @classmethod
     def _from(cls, d: Mapping[str, Any]) -> "Recalled":
@@ -190,6 +214,7 @@ class Recalled:
             metadata=dict(d["metadata"]),
             source_uri=d.get("sourceUri"),
             explanation=Explanation._from(explanation) if explanation else None,
+            turn=TurnView._from(d.get("turn")),
         )
 
 
@@ -210,6 +235,7 @@ class FactRecord:
     supersedes: List[str]
     superseded_by: List[str]
     metadata: Dict[str, Any]
+    turn: Optional[TurnView] = None
 
     @classmethod
     def _from(cls, d: Mapping[str, Any]) -> "FactRecord":
@@ -227,6 +253,7 @@ class FactRecord:
             supersedes=list(d["supersedes"]),
             superseded_by=list(d["supersededBy"]),
             metadata=dict(d["metadata"]),
+            turn=TurnView._from(d.get("turn")),
         )
 
 
@@ -256,6 +283,44 @@ def _drop_none(values: Mapping[str, Any]) -> Dict[str, Any]:
     return {key: value for key, value in values.items() if value is not None}
 
 
+_TURN_KEYS = frozenset(("role", "text", "event_time", "id", "metadata", "entities", "embedding", "source_uri"))
+
+
+def _turn_position(turn: Optional[Mapping[str, Any]]) -> Optional[Dict[str, Any]]:
+    if turn is None:
+        return None
+    return {"sessionId": turn["session_id"], "position": turn["position"], "role": turn["role"]}
+
+
+def _batch_payload(
+    session_id: str,
+    turns: Iterable[Mapping[str, Any]],
+    start_position: int,
+    mask: Callable[[Optional[Sequence[float]]], Optional[List[float]]],
+) -> Dict[str, Any]:
+    wire = []
+    for turn in turns:
+        unknown = set(turn) - _TURN_KEYS
+        if unknown:
+            raise TypeError(f"unknown turn fields: {', '.join(sorted(unknown))}")
+        metadata, entities = turn.get("metadata"), turn.get("entities")
+        wire.append(
+            _drop_none(
+                {
+                    "role": turn["role"],
+                    "text": turn["text"],
+                    "eventTime": to_millis(turn.get("event_time")),
+                    "id": turn.get("id"),
+                    "metadata": dict(metadata) if metadata is not None else None,
+                    "entities": list(entities) if entities is not None else None,
+                    "embedding": mask(turn.get("embedding")),
+                    "sourceUri": turn.get("source_uri"),
+                }
+            )
+        )
+    return _drop_none({"sessionId": session_id, "startPosition": start_position or None, "turns": wire})
+
+
 def _fact_payload(
     text: str,
     *,
@@ -269,6 +334,7 @@ def _fact_payload(
     metadata: Optional[Mapping[str, Any]],
     embedding: Optional[Sequence[float]],
     source_uri: Optional[str],
+    turn: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     return _drop_none(
         {
@@ -283,6 +349,7 @@ def _fact_payload(
             "metadata": dict(metadata) if metadata is not None else None,
             "embedding": list(embedding) if embedding is not None else None,
             "sourceUri": source_uri,
+            "turn": _turn_position(turn),
         }
     )
 
@@ -304,6 +371,8 @@ def _recall_payload(
     fusion: Optional[Literal["blend", "rrf"]],
     candidate_limit: Optional[int],
     explain: bool,
+    roles: Optional[Sequence[TurnRole]] = None,
+    role_weights: Optional[Mapping[str, float]] = None,
 ) -> Dict[str, Any]:
     return _drop_none(
         {
@@ -322,6 +391,8 @@ def _recall_payload(
             "fusion": fusion,
             "candidateLimit": candidate_limit,
             "explain": explain or None,
+            "roles": list(roles) if roles is not None else None,
+            "roleWeights": dict(role_weights) if role_weights is not None else None,
         }
     )
 
@@ -414,6 +485,7 @@ class MemoryClient:
         metadata: Optional[Mapping[str, Any]] = None,
         embedding: Optional[Sequence[float]] = None,
         source_uri: Optional[str] = None,
+        turn: Optional[Mapping[str, Any]] = None,
     ) -> Remembered:
         """Store one fact. Retrying the same call is safe: it reports ``created=False``."""
         payload = _fact_payload(
@@ -428,6 +500,7 @@ class MemoryClient:
             metadata=metadata,
             embedding=self._client.encrypt_vector(list(embedding)) if embedding is not None else None,
             source_uri=source_uri,
+            turn=turn,
         )
         return Remembered._from(self._post("remember", payload)["remembered"][0])
 
@@ -457,7 +530,21 @@ class MemoryClient:
             metadata=fact.get("metadata"),
             embedding=self._client.encrypt_vector(list(embedding)) if embedding is not None else None,
             source_uri=fact.get("source_uri"),
+            turn=fact.get("turn"),
         )
+
+    def remember_conversation(
+        self, session_id: str, turns: Iterable[Mapping[str, Any]], *, start_position: int = 0
+    ) -> List[Remembered]:
+        """Store consecutive turns of one conversation atomically. Each mapping takes ``role`` and ``text``,
+        and optionally ``event_time``, ``id``, ``metadata``, ``entities``, ``embedding`` and ``source_uri``.
+        Turn ``i`` gets position ``start_position + i``; a retried call stores each turn once."""
+
+        def mask(embedding: Optional[Sequence[float]]) -> Optional[List[float]]:
+            return self._client.encrypt_vector(list(embedding)) if embedding is not None else None
+
+        payload = _batch_payload(session_id, turns, start_position, mask)
+        return [Remembered._from(r) for r in self._post("remember", payload)["remembered"]]
 
     def recall(
         self,
@@ -477,6 +564,8 @@ class MemoryClient:
         fusion: Optional[Literal["blend", "rrf"]] = None,
         candidate_limit: Optional[int] = None,
         explain: bool = False,
+        roles: Optional[Sequence[TurnRole]] = None,
+        role_weights: Optional[Mapping[str, float]] = None,
     ) -> List[Recalled]:
         """Facts relevant to ``query``, best first. Only facts current now unless ``history`` says otherwise."""
         payload = _recall_payload(
@@ -495,6 +584,8 @@ class MemoryClient:
             fusion=fusion,
             candidate_limit=candidate_limit,
             explain=explain,
+            roles=roles,
+            role_weights=role_weights,
         )
         return [Recalled._from(r) for r in self._post("recall", payload)["results"]]
 
@@ -510,6 +601,8 @@ class MemoryClient:
         semantic_weight: Optional[float] = None,
         fusion: Optional[Literal["blend", "rrf"]] = None,
         candidate_limit: Optional[int] = None,
+        roles: Optional[Sequence[TurnRole]] = None,
+        role_weights: Optional[Mapping[str, float]] = None,
     ) -> Explanation:
         """Why ``fact_id`` does or does not come back for ``query``."""
         payload = _recall_payload(
@@ -528,6 +621,8 @@ class MemoryClient:
             fusion=fusion,
             candidate_limit=candidate_limit,
             explain=False,
+            roles=roles,
+            role_weights=role_weights,
         )
         payload["id"] = fact_id
         return Explanation._from(self._post("explain", payload)["explanation"])
@@ -627,6 +722,7 @@ class AsyncMemoryClient:
         metadata: Optional[Mapping[str, Any]] = None,
         embedding: Optional[Sequence[float]] = None,
         source_uri: Optional[str] = None,
+        turn: Optional[Mapping[str, Any]] = None,
     ) -> Remembered:
         payload = _fact_payload(
             text,
@@ -640,6 +736,7 @@ class AsyncMemoryClient:
             metadata=metadata,
             embedding=self._mask(embedding),
             source_uri=source_uri,
+            turn=turn,
         )
         return Remembered._from((await self._post("remember", payload))["remembered"][0])
 
@@ -662,10 +759,19 @@ class AsyncMemoryClient:
                 metadata=fact.get("metadata"),
                 embedding=self._mask(fact.get("embedding")),
                 source_uri=fact.get("source_uri"),
+                turn=fact.get("turn"),
             )
             for fact in facts
         ]
         body = await self._post("remember", {"facts": wire})
+        return [Remembered._from(r) for r in body["remembered"]]
+
+    async def remember_conversation(
+        self, session_id: str, turns: Iterable[Mapping[str, Any]], *, start_position: int = 0
+    ) -> List[Remembered]:
+        """Async form of the sync client's ``remember_conversation``."""
+        payload = _batch_payload(session_id, turns, start_position, self._mask)
+        body = await self._post("remember", payload)
         return [Remembered._from(r) for r in body["remembered"]]
 
     async def recall(
@@ -686,6 +792,8 @@ class AsyncMemoryClient:
         fusion: Optional[Literal["blend", "rrf"]] = None,
         candidate_limit: Optional[int] = None,
         explain: bool = False,
+        roles: Optional[Sequence[TurnRole]] = None,
+        role_weights: Optional[Mapping[str, float]] = None,
     ) -> List[Recalled]:
         payload = _recall_payload(
             query,
@@ -703,6 +811,8 @@ class AsyncMemoryClient:
             fusion=fusion,
             candidate_limit=candidate_limit,
             explain=explain,
+            roles=roles,
+            role_weights=role_weights,
         )
         return [Recalled._from(r) for r in (await self._post("recall", payload))["results"]]
 
@@ -718,6 +828,8 @@ class AsyncMemoryClient:
         semantic_weight: Optional[float] = None,
         fusion: Optional[Literal["blend", "rrf"]] = None,
         candidate_limit: Optional[int] = None,
+        roles: Optional[Sequence[TurnRole]] = None,
+        role_weights: Optional[Mapping[str, float]] = None,
     ) -> Explanation:
         payload = _recall_payload(
             query,
@@ -735,6 +847,8 @@ class AsyncMemoryClient:
             fusion=fusion,
             candidate_limit=candidate_limit,
             explain=False,
+            roles=roles,
+            role_weights=role_weights,
         )
         payload["id"] = fact_id
         return Explanation._from((await self._post("explain", payload))["explanation"])

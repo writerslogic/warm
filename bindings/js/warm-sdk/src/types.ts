@@ -134,6 +134,29 @@ export interface MemoryCapabilities {
   documentPagination: boolean
   committedErrorCode: string
 }
+export type TurnRole = 'user' | 'assistant' | 'system' | 'tool'
+/** Where a fact sits in a conversation; one turn per session and position. */
+export interface Turn { sessionId: string; position: number; role: TurnRole }
+/** A stored turn with its nearest surviving neighbours. */
+export interface TurnView extends Turn { previousId?: string; nextId?: string }
+export interface TurnItem {
+  role: TurnRole
+  text: string
+  eventTime?: number | null
+  id?: string | null
+  metadata?: JsonObject | null
+  entities?: readonly string[] | null
+  embedding?: readonly number[] | null
+  sourceUri?: string | null
+}
+export interface TurnBatch {
+  sessionId: string
+  /** Position of the first turn, 0 by default. */
+  startPosition?: number
+  turns: readonly TurnItem[]
+}
+/** Score multipliers of 0 to 4; a role not named weighs 1. */
+export type RoleWeights = Partial<Record<TurnRole, number>>
 export interface RememberOptions extends RequestOptions {
   id?: string | null
   eventTime?: number | null
@@ -145,6 +168,7 @@ export interface RememberOptions extends RequestOptions {
   metadata?: JsonObject | null
   embedding?: readonly number[] | null
   sourceUri?: string | null
+  turn?: Turn | null
 }
 export type RememberInput = Omit<RememberOptions, 'signal'> & { text: string }
 export interface RecallOptions extends RequestOptions {
@@ -162,6 +186,9 @@ export interface RecallOptions extends RequestOptions {
   fusion?: 'blend' | 'rrf' | null
   candidateLimit?: number | null
   explain?: boolean
+  /** Only turns spoken by one of these roles. */
+  roles?: readonly TurnRole[] | null
+  roleWeights?: RoleWeights | null
 }
 export type ExplainOptions = RecallOptions
 export interface Remembered {
@@ -199,6 +226,8 @@ export interface Explanation {
   chain: ChainLink[]
   /** Experience-core results: where the region occurred. */
   provenance?: { episode: string; step: number; count: number }[]
+  /** Present only when `roleWeights` was given. */
+  roleFactor?: number
 }
 export interface FactRecord {
   id: string
@@ -214,6 +243,7 @@ export interface FactRecord {
   supersedes: string[]
   supersededBy: string[]
   metadata: JsonValue
+  turn?: TurnView
 }
 export interface Recalled extends Omit<FactRecord, 'effectiveFrom'> {
   score: number

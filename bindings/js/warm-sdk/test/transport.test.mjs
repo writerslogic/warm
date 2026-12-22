@@ -339,3 +339,34 @@ test('a network error names the target URL and the underlying cause without the 
   } })
   await assert.rejects(() => leaky.stats(), error => error.message.includes('ECONNREFUSED') && !error.message.includes(API_KEY))
 })
+
+test('conversation turns and role options are validated and sent as given', async t => {
+  const remembered = id => ({ id, created: true, supersedes: [], supersededBy: [], ingestTime: 1000 })
+  const fact = { id: 'fact', status: 'current', effectiveFrom: 1000, entities: [], supersedes: [], supersededBy: [], metadata: {},
+    turn: { sessionId: 's', position: 1, role: 'user', previousId: 'a' } }
+  const fixture = await httpFixture(t, (_req, res, seen) => {
+    if (seen.url.endsWith('/remember')) json(res, { remembered: [remembered('a'), remembered('b')] })
+    else if (seen.url.endsWith('/recall')) json(res, { results: [] })
+    else json(res, { fact })
+  })
+  const client = new WarmClient({ url: fixture.url })
+  await client.memory.rememberConversation({ sessionId: 's', startPosition: 2,
+    turns: [{ role: 'user', text: 'Hello', eventTime: 5 }, { role: 'assistant', text: 'Hi' }] })
+  assert.deepEqual(JSON.parse(fixture.requests.at(-1).body), { sessionId: 's', startPosition: 2,
+    turns: [{ role: 'user', text: 'Hello', eventTime: 5 }, { role: 'assistant', text: 'Hi' }] })
+  await client.memory.recall('q', { roles: ['user'], roleWeights: { assistant: 0.5 } })
+  const sent = JSON.parse(fixture.requests.at(-1).body)
+  assert.deepEqual([sent.roles, sent.roleWeights], [['user'], { assistant: 0.5 }])
+  assert.deepEqual((await client.memory.get('fact')).turn, fact.turn)
+  const before = fixture.requests.length
+  for (const call of [
+    () => client.memory.rememberConversation({ sessionId: 's', turns: [] }),
+    () => client.memory.rememberConversation({ sessionId: '', turns: [{ role: 'user', text: 'x' }] }),
+    () => client.memory.rememberConversation({ sessionId: 's', turns: [{ role: 'bot', text: 'x' }] }),
+    () => client.memory.rememberConversation({ sessionId: 's', turns: [{ role: 'user', text: 'x', turn: {} }] }),
+    () => client.memory.recall('q', { roles: [] }),
+    () => client.memory.recall('q', { roles: ['user', 'user'] }),
+    () => client.memory.recall('q', { roleWeights: { user: 5 } }),
+  ]) await assert.rejects(call, localError)
+  assert.equal(fixture.requests.length, before)
+})

@@ -701,8 +701,19 @@ impl PyWarm {
         self.call(py, "remember", fact)
     }
 
+    /// Stores consecutive turns of one conversation in one transaction:
+    /// `{"sessionId", "startPosition"?, "turns": [{"role", "text", ...}]}`. Returns one record
+    /// per turn. Repeating the call stores nothing twice.
+    fn remember_conversation<'py>(
+        &self,
+        py: Python<'py>,
+        batch: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        self.call(py, "remember", batch)
+    }
+
     /// The facts relevant to `query`, best first. `options` takes `k`, `asOf`, `knownAt`,
-    /// `subject`, `entities` and the other recall fields.
+    /// `subject`, `entities`, `roles`, `roleWeights` and the other recall fields.
     #[pyo3(signature = (query, options=None))]
     fn recall<'py>(
         &self,

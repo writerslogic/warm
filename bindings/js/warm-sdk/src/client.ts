@@ -13,8 +13,10 @@ const text: Validator = value => v.string(value, 'text', 64 * 1024)
 const optionalString: Validator = value => v.string(value, 'string')
 const filter: Validator = value => v.json(v.record(value, 'filter'))
 const bool: Validator = value => v.boolean(value, 'option')
-const rememberKeys = ['id', 'eventTime', 'validFrom', 'validTo', 'subject', 'supersedes', 'entities', 'metadata', 'embedding', 'sourceUri']
-const recallKeys = ['k', 'asOf', 'knownAt', 'history', 'subject', 'entities', 'filter', 'embedding', 'lexicalWeight', 'semanticWeight', 'minSemanticScore', 'fusion', 'candidateLimit', 'explain']
+const rememberKeys = ['id', 'eventTime', 'validFrom', 'validTo', 'subject', 'supersedes', 'entities', 'metadata', 'embedding', 'sourceUri', 'turn']
+const turnKeys = ['role', 'text', 'eventTime', 'id', 'metadata', 'entities', 'embedding', 'sourceUri']
+const turnRoles = ['user', 'assistant', 'system', 'tool']
+const recallKeys = ['k', 'asOf', 'knownAt', 'history', 'subject', 'entities', 'filter', 'embedding', 'lexicalWeight', 'semanticWeight', 'minSemanticScore', 'fusion', 'candidateLimit', 'explain', 'roles', 'roleWeights']
 
 function copy(source: Input, target: Input, key: string, validate: Validator, wire = key, nullable = true): void {
   if (source[key] !== undefined) target[wire] = source[key] === null && nullable ? null : validate(source[key])
@@ -39,6 +41,27 @@ function links(value: unknown): string[] {
   return items
 }
 
+const role: Validator = value => v.choice(value, 'role', turnRoles)
+const sessionId: Validator = value => v.string(value, 'sessionId', 256, true)
+const position: Validator = value => v.integer(value, 'position', 0, 0xffffffff)
+
+const turn: Validator = value => {
+  const source = v.record(value, 'turn', ['sessionId', 'position', 'role'])
+  return { sessionId: sessionId(source.sessionId), position: position(source.position), role: role(source.role) }
+}
+
+function roles(value: unknown): unknown[] {
+  const items = v.array(value, 'roles', 4).map(role)
+  if (!items.length || new Set(items).size !== items.length) throw new RangeError('roles must name 1 to 4 distinct roles')
+  return items
+}
+
+const roleWeights: Validator = value => {
+  const source = v.record(value, 'roleWeights', turnRoles)
+  return Object.fromEntries(Object.entries(source).filter(([, weight]) => weight !== undefined)
+    .map(([name, weight]) => [name, v.number(weight, name, 0, 4)]))
+}
+
 function fact(source: Input, content: unknown): Input {
   const out: Input = { text: v.string(content, 'text', 64 * 1024, true) }
   copy(source, out, 'id', v.id)
@@ -49,6 +72,7 @@ function fact(source: Input, content: unknown): Input {
   copy(source, out, 'metadata', value => v.metadata(value, true))
   copy(source, out, 'embedding', v.vector)
   copy(source, out, 'sourceUri', optionalString)
+  copy(source, out, 'turn', turn)
   if (typeof out.validFrom === 'number' && typeof out.validTo === 'number' && out.validFrom >= out.validTo) throw new RangeError('validFrom must be before validTo')
   return out
 }
@@ -67,6 +91,8 @@ function recall(source: Input, query: unknown): Input {
   copy(source, out, 'minSemanticScore', value => v.number(value, 'minSemanticScore', -1, 1))
   copy(source, out, 'fusion', value => v.choice(value, 'fusion', ['blend', 'rrf']))
   copy(source, out, 'explain', bool, 'explain', false)
+  copy(source, out, 'roles', roles)
+  copy(source, out, 'roleWeights', roleWeights)
   if (typeof out.k === 'number' && typeof out.candidateLimit === 'number' && out.candidateLimit < out.k) throw new RangeError('candidateLimit must be at least k')
   const weight = ((out.lexicalWeight as number | null | undefined) ?? 1) + ((out.semanticWeight as number | null | undefined) ?? 1)
   if (!Number.isFinite(weight) || weight <= 0) throw new RangeError('Search weights must have a finite positive sum')
@@ -210,6 +236,24 @@ export class MemoryClient {
     return this.#transport.request('POST', '/api/v1/memory/remember', { facts: values }, v.requestSignal(options), value => {
       const items = envelope<T.Remembered[]>(schemas.remembered, 'remembered')(value)
       if (items.length !== values.length) throw new TypeError('Remembered count does not match submitted facts')
+      return items
+    })
+  }
+
+  /** Consecutive turns of one conversation, stored in one transaction. */
+  async rememberConversation(batch: T.TurnBatch, options: T.RequestOptions = {}): Promise<T.Remembered[]> {
+    const source = v.record(batch, 'batch', ['sessionId', 'startPosition', 'turns'])
+    const turns = boundedBatch(source.turns, value => {
+      const item = v.record(value, 'turn', turnKeys)
+      const { turn: _, ...rest } = fact(item, item.text)
+      return { role: role(item.role), ...rest }
+    }, 1024)
+    if (!turns.length) throw new RangeError('rememberConversation requires at least one turn')
+    const payload: Input = { sessionId: sessionId(source.sessionId), turns }
+    copy(source, payload, 'startPosition', position, 'startPosition', false)
+    return this.#transport.request('POST', '/api/v1/memory/remember', payload, v.requestSignal(options), value => {
+      const items = envelope<T.Remembered[]>(schemas.remembered, 'remembered')(value)
+      if (items.length !== turns.length) throw new TypeError('Remembered count does not match submitted turns')
       return items
     })
   }

@@ -31,6 +31,11 @@ async function consume(): Promise<JsonValue> {
   const forgotten: ForgetReport = await client.memory.forget({ kind: 'ids', ids: [remembered.id] as const }, { dryRun: true, signal })
   const consolidated: ConsolidationReport = await client.memory.consolidate({ dryRun: true, signal })
   const stats: Stats = await client.stats({ signal })
+  const turns: Remembered[] = await client.memory.rememberConversation({ sessionId: 's', turns: [{ role: 'user', text: 'Hi' }] })
+  const spoken: Recalled[] = await client.memory.recall('Hi', { roles: ['user'], roleWeights: { assistant: 0.5 } })
+  const position: number | undefined = spoken[0]?.turn?.position
+  // @ts-expect-error Turn roles are a closed set.
+  await client.memory.recall('Hi', { roles: ['bot'] })
   return { metadata, matches: query.matches.map(match => match.metadata), text: text ?? null,
     source: fact?.metadata ?? null, scores: recalled.map(result => result.score),
     retrieved: explanation.retrieved, forgotten: forgotten.forgotten,

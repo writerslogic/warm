@@ -343,3 +343,21 @@ def test_semantic_score_embedding_model_and_stemmer(tmp_path):
     assert model["model"] == "fixture" and model["dimensions"] == 4
     assert hm.Warm(1024, str(tmp_path / "plain")).embedding_model() is None
     assert hm.analyze("harbors harbor") == [hm.stem("harbors"), hm.stem("harbor")]
+
+
+def test_conversation_turns_are_stored_once_and_recalled_by_role(tmp_path):
+    store = hm.Warm(1024, str(tmp_path / "store"))
+    batch = {"sessionId": "s", "turns": [
+        {"role": "user", "text": "The harbor ferry leaves at noon"},
+        {"role": "assistant", "text": "Noted that the harbor ferry leaves at noon"},
+    ]}
+    first = store.remember_conversation(batch)["remembered"]
+    assert [item["created"] for item in first] == [True, True]
+    assert [item["created"] for item in store.remember_conversation(batch)["remembered"]] == [False, False]
+    user, assistant = (item["id"] for item in first)
+    assert store.memory_call("get", {"id": user})["fact"]["turn"] == {"sessionId": "s", "position": 0, "role": "user", "nextId": assistant}
+    hits = store.recall("harbor ferry", {"roles": ["assistant"]})["results"]
+    assert [hit["id"] for hit in hits] == [assistant]
+    assert hits[0]["turn"]["previousId"] == user
+    with pytest.raises(ValueError, match="turn 0:"):
+        store.remember_conversation({"sessionId": "s", "turns": [{"role": "user", "text": "Other"}]})

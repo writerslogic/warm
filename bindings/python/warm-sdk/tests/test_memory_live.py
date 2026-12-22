@@ -125,3 +125,18 @@ def test_async_memory_chain_forgetting_and_error_parsing(server):
                 await memory.capabilities(contract_version=2)
             assert error.value.status == 422
     asyncio.run(run())
+
+
+def test_conversation_turns_are_idempotent_linked_and_filtered_by_role(server):
+    with WarmClient(url=server, api_key=API_KEY, tenant_id=uuid.uuid4().hex) as client:
+        memory = client.memory
+        turns = [{"role": "user", "text": "tulips in April"}, {"role": "assistant", "text": "tulips like drainage"}]
+        first, second = memory.remember_conversation("s", turns, start_position=1)
+        assert not memory.remember_conversation("s", turns, start_position=1)[0].created
+        record = memory.get(first.id)
+        assert (record.turn.position, record.turn.previous_id, record.turn.next_id) == (1, None, second.id)
+        hit, = memory.recall("tulips", roles=["assistant"], role_weights={"assistant": 2}, explain=True)
+        assert (hit.id, hit.turn.previous_id, hit.explanation.role_factor) == (second.id, first.id, 2.0)
+        with pytest.raises(MemoryError) as conflict:
+            memory.remember_conversation("s", [{"role": "user", "text": "changed"}], start_position=1)
+        assert conflict.value.status == 409
