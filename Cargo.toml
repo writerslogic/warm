@@ -162,6 +162,13 @@ name = "emit_w3c_credential"
 required-features = ["provenance"]
 
 [[example]]
+name = "deletion_semantics"
+
+[[example]]
+name = "deletion_semantics_encrypted"
+required-features = ["security"]
+
+[[example]]
 name = "zero_trust_demo"
 required-features = ["security"]
 
