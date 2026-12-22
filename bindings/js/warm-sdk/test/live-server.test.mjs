@@ -85,7 +85,7 @@ test('portable client against the actual warm-server HTTP API', { timeout: 60000
     const packed = await memory.recallPacked('harbor ferry', { tokenBudget: 200, explain: true, neighbors: true, order: 'chronological' })
     assert.equal(packed.packing.estimator, 'warm-tokens-1')
     assert.equal(packed.packing.tokensUsed, packed.results.reduce((sum, item) => sum + item.packed.tokens, 0))
-    assert.equal(packed.results[0].explanation.packing.reason, 'top-rank')
+    assert.equal(packed.results[0].explanation.packing.reason, 'rank')
     assert.equal((await memory.explain('harbor ferry', user, { tokenBudget: 200, roles: ['assistant'] })).packing.reason, 'not-candidate')
     await assert.rejects(() => memory.recall('harbor ferry', { dedupe: false }), RangeError)
     const hits = await memory.recall('harbor ferry', { roles: ['assistant'] })

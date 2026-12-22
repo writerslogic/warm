@@ -140,7 +140,7 @@ export interface RecallOptions {
 export type RecallOrder = 'relevance' | 'chronological'
 
 export type PackReason =
-  | 'top-rank' | 'density' | 'neighbor'
+  | 'rank' | 'density' | 'neighbor'
   | 'over-budget' | 'duplicate' | 'limit' | 'no-text' | 'not-candidate'
 
 export interface PackingExplanation {

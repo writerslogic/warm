@@ -283,9 +283,9 @@ pub enum RecallOrder {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PackReason {
-    /// Included: one of the three best ranked candidates.
-    TopRank,
-    /// Included: by rank value per token.
+    /// Included: taken in rank order.
+    Rank,
+    /// Included: taken by rank value per token.
     Density,
     /// Included: the turn before or after an included turn.
     Neighbor,

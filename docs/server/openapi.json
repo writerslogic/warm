@@ -1893,13 +1893,13 @@
         "description": "Why a candidate is or is not in a budgeted result.",
         "oneOf": [
           {
-            "const": "top-rank",
-            "description": "Included: one of the three best ranked candidates.",
+            "const": "rank",
+            "description": "Included: taken in rank order.",
             "type": "string"
           },
           {
             "const": "density",
-            "description": "Included: by rank value per token.",
+            "description": "Included: taken by rank value per token.",
             "type": "string"
           },
           {

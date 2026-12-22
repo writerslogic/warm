@@ -40,7 +40,7 @@
   "/results/0/packed/passage/endUtf16": 322,
   "/results/0/packed/passage/startChar": 204,
   "/results/0/packed/passage/endChar": 314,
-  "/results/0/explanation/packing/reason": "top-rank",
+  "/results/0/explanation/packing/reason": "rank",
   "/results/1/id": "copy",
   "/results/2/id": "other",
   "/results/2/explanation/packing/reason": "density"

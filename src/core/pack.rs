@@ -4,7 +4,8 @@
 //! Fills a token budget from an already ranked, eligibility-filtered list. Ranking is the
 //! caller's; packing decides only what of that list is delivered.
 //!
-//! The three best ranked candidates are tried first, then the rest by
+//! Two orders take turns, whichever has spent fewer tokens going next. One is rank order. The
+//! other is the three best ranked candidates, then the rest by
 //! `1 / (60 + rank) / sqrt(max(tokens, 64))`, so a longer text needs a better rank but shortness
 //! below 64 tokens earns nothing. An item that does not fit is skipped. The result is a pure
 //! function of the list, the query and the request.
@@ -602,8 +603,8 @@ impl WarmCore {
             let tokens = prepared[i].as_ref().map_or(0, |p| p.tokens);
             1.0 / (60 + i + 1) as f64 / (tokens.max(DENSITY_FLOOR) as f64).sqrt()
         };
-        let mut order: Vec<usize> = (0..candidates.len()).collect();
-        order.sort_by(|&a, &b| {
+        let mut by_density: Vec<usize> = (0..candidates.len()).collect();
+        by_density.sort_by(|&a, &b| {
             (a >= TOP_RANKS)
                 .cmp(&(b >= TOP_RANKS))
                 .then_with(|| {
@@ -618,19 +619,35 @@ impl WarmCore {
         // Candidate index, or `candidates.len() + n` for the n-th neighbor, and the item.
         let mut included: Vec<(usize, PackItem, PackedItem)> = Vec::new();
         let mut cut = Vec::new();
-        for i in order {
-            let reason = if i < TOP_RANKS {
-                PackReason::TopRank
-            } else {
-                PackReason::Density
+        // Rank order and density order take turns, whichever has spent less going next, so
+        // neither can leave the other less than half the budget. Each candidate is tried once.
+        let mut queues = [
+            (0..candidates.len()).collect::<Vec<_>>().into_iter(),
+            by_density.into_iter(),
+        ];
+        let mut spent = [0usize; 2];
+        let mut open = [true; 2];
+        let mut tried = vec![false; candidates.len()];
+        while let Some(side) = (0..2)
+            .filter(|&side| open[side])
+            .min_by_key(|&side| spent[side])
+        {
+            let Some(i) = queues[side].find(|&i| !tried[i]) else {
+                open[side] = false;
+                continue;
             };
+            tried[i] = true;
+            let reason = [PackReason::Rank, PackReason::Density][side];
             match packer.admit(
                 &candidates[i],
                 prepared[i].as_ref(),
                 PackSource::Candidate(i),
                 reason,
             ) {
-                Ok(packed) => included.push((i, candidates[i].clone(), packed)),
+                Ok(packed) => {
+                    spent[side] += packed.packed.tokens as usize;
+                    included.push((i, candidates[i].clone(), packed));
+                }
                 Err(left) => cut.push(left),
             }
         }

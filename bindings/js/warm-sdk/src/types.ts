@@ -200,7 +200,7 @@ export interface RecallOptions extends RequestOptions {
   order?: 'relevance' | 'chronological' | null
 }
 export type ExplainOptions = RecallOptions
-export type PackReason = 'top-rank' | 'density' | 'neighbor' | 'over-budget' | 'duplicate' | 'limit' | 'no-text' | 'not-candidate'
+export type PackReason = 'rank' | 'density' | 'neighbor' | 'over-budget' | 'duplicate' | 'limit' | 'no-text' | 'not-candidate'
 export interface PackingExplanation { reason: PackReason; tokens: number; duplicateOf?: string }
 /** Offsets of a passage in the stored text, end exclusive. Slice with `startUtf16`/`endUtf16`. */
 export interface Passage { startByte: number; endByte: number; startUtf16: number; endUtf16: number; startChar: number; endChar: number }

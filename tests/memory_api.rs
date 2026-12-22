@@ -2505,7 +2505,7 @@ fn packing_options_are_bounded_and_need_a_budget() {
 }
 
 #[test]
-fn packing_tries_the_top_three_then_ranks_by_value_per_token() {
+fn packing_keeps_the_top_three_and_fills_by_value_per_token() {
     let dir = tempfile::tempdir().unwrap();
     let memory = Memory::new(open(dir.path()));
     let long = |tag: &str| format!("lantern beacon beacon {tag} {}", "filler words ".repeat(60));
@@ -2548,8 +2548,10 @@ fn packing_tries_the_top_three_then_ranks_by_value_per_token() {
         .collect();
     // Relevance order is rank order; the top three survive twenty cheap low ranked items.
     assert_eq!(ids(&pack.results[..3]), ids(&ranked[..3]));
-    assert_eq!(&reasons[..3], [PackReason::TopRank; 3]);
-    assert!(reasons[3..].iter().all(|r| *r == PackReason::Density));
+    // The two orders take turns, so each takes some of the three.
+    assert_eq!(reasons[0], PackReason::Rank);
+    assert!(reasons[1..3].contains(&PackReason::Density));
+    assert!(reasons[3..].contains(&PackReason::Density));
     assert!(pack.results.len() > 10, "k does not cap a budgeted recall");
     // Every candidate is a result or a cut, once.
     let mut seen: Vec<&str> = ids(&pack.results);
@@ -2591,6 +2593,62 @@ fn packing_tries_the_top_three_then_ranks_by_value_per_token() {
         .unwrap()
         .packing
         .is_none());
+}
+
+#[test]
+fn half_the_budget_follows_rank_order_whatever_the_lengths() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    let long = format!("lantern beacon {}", "filler words ".repeat(60));
+    let mut facts: Vec<(String, String)> = (0..3)
+        .map(|i| (format!("top{i}"), format!("lantern beacon beacon {i}")))
+        .collect();
+    facts.push(("long".into(), long));
+    facts.extend((0..30).map(|i| {
+        (
+            format!("short{i:02}"),
+            format!("lantern note {i} {}", "quiet words ".repeat(14)),
+        )
+    }));
+    let facts: Vec<(&str, &str)> = facts
+        .iter()
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
+    remember_all(&memory, &facts);
+    let ranked = recall(
+        &memory,
+        "lantern beacon",
+        RecallOptions {
+            k: Some(40),
+            ..Default::default()
+        },
+    );
+    assert_eq!(ranked[3].id, "long");
+    let options = RecallOptions {
+        dedupe: Some(false),
+        explain: true,
+        ..budget(600)
+    };
+    let pack = packed(&memory, "lantern beacon", &options);
+    let reason = |id: &str| {
+        let result = pack.results.iter().find(|r| r.id == id).unwrap();
+        let explanation = result.explanation.as_ref().unwrap();
+        explanation.packing.as_ref().unwrap().reason
+    };
+    // Shortness alone would spend everything on the short notes first.
+    assert_eq!(reason("long"), PackReason::Rank);
+    assert!(pack
+        .results
+        .iter()
+        .any(|r| reason(&r.id) == PackReason::Density));
+    // A candidate that both orders reach is reported once.
+    let mut seen: Vec<&str> = ids(&pack.results);
+    let cut = pack.packing.cut.as_ref().unwrap();
+    seen.extend(cut.iter().map(|c| c.id.as_str()));
+    seen.sort_unstable();
+    let mut all = ids(&ranked);
+    all.sort_unstable();
+    assert_eq!(seen, all);
 }
 
 #[test]
