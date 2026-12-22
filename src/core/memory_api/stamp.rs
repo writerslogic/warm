@@ -8,12 +8,12 @@
 //!
 //! Layout of `_mem` (version 1, all fields but `v` and `ingest` optional):
 //! `{"v":1,"ingest":ms,"event":ms,"from":ms,"to":ms,"subject":s,"supersedes":[id],
-//! "supersededBy":[id],"entities":[s],"hash":hex}`. Readers ignore unknown fields, so later
-//! versions may add fields without breaking this one.
+//! "supersededBy":[id],"entities":[s],"hash":hex,"turn":{"s":sessionId,"p":position,"r":role}}`.
+//! Readers ignore unknown fields, so later versions may add fields without breaking this one.
 
 use serde_json::{json, Map, Value};
 
-use super::types::Millis;
+use super::types::{Millis, Turn, TurnRole};
 
 /// The reserved metadata key.
 pub(crate) const KEY: &str = "_mem";
@@ -44,6 +44,8 @@ pub(crate) struct Stamp {
     pub entities: Vec<String>,
     /// Hash of the caller's payload, for recognizing an idempotent retry.
     pub hash: Option<String>,
+    /// Where a conversation turn sits; absent on any other fact.
+    pub turn: Option<Turn>,
 }
 
 impl Stamp {
@@ -83,6 +85,12 @@ impl Stamp {
         }
         if let Some(hash) = &self.hash {
             map.insert("hash".into(), json!(hash));
+        }
+        if let Some(turn) = &self.turn {
+            map.insert(
+                "turn".into(),
+                json!({"s": turn.session_id, "p": turn.position, "r": turn.role.name()}),
+            );
         }
         Value::Object(map)
     }
@@ -141,6 +149,13 @@ impl Stamp {
             superseded_by: strings("supersededBy"),
             entities: strings("entities"),
             hash: map.get("hash").and_then(Value::as_str).map(str::to_owned),
+            turn: map.get("turn").and_then(|turn| {
+                Some(Turn {
+                    session_id: turn.get("s")?.as_str()?.to_owned(),
+                    position: u32::try_from(turn.get("p")?.as_u64()?).ok()?,
+                    role: TurnRole::from_name(turn.get("r")?.as_str()?)?,
+                })
+            }),
         })
     }
 }
@@ -190,6 +205,11 @@ mod tests {
             superseded_by: vec!["b".into()],
             entities: vec!["e".into()],
             hash: Some("h".into()),
+            turn: Some(Turn {
+                session_id: "talk".into(),
+                position: 3,
+                role: TurnRole::Tool,
+            }),
         };
         let mut value = stamp.to_value();
         value["future"] = json!({"x": 1});

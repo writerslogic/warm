@@ -32,6 +32,100 @@ pub struct MemoryCapabilities {
     pub committed_error_code: String,
 }
 
+/// Who spoke a conversation turn.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TurnRole {
+    #[default]
+    User,
+    Assistant,
+    System,
+    Tool,
+}
+
+impl TurnRole {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::User => "user",
+            Self::Assistant => "assistant",
+            Self::System => "system",
+            Self::Tool => "tool",
+        }
+    }
+
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        [Self::User, Self::Assistant, Self::System, Self::Tool]
+            .into_iter()
+            .find(|role| role.name() == name)
+    }
+}
+
+/// Where a fact sits in a conversation. A fact carrying it is a turn.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Turn {
+    /// The conversation this turn belongs to; 1..=256 bytes without control characters.
+    #[cfg_attr(feature = "server", schemars(length(min = 1, max = 256)))]
+    pub session_id: String,
+    /// Order within the session. One turn per (session, position).
+    pub position: u32,
+    pub role: TurnRole,
+}
+
+/// A stored turn with its neighbours, as recall, get and history return it.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TurnView {
+    pub session_id: String,
+    pub position: u32,
+    pub role: TurnRole,
+    /// The turn at the nearest lower surviving position of the session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_id: Option<String>,
+    /// The turn at the nearest higher surviving position of the session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_id: Option<String>,
+}
+
+/// One turn of a [`TurnBatch`]. Every field but `role` and `text` is as on [`RememberInput`].
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TurnItem {
+    pub role: TurnRole,
+    #[cfg_attr(feature = "server", schemars(length(min = 1)))]
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_time: Option<Millis>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entities: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub embedding: Option<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_uri: Option<String>,
+}
+
+/// Consecutive turns of one conversation, stored together or not at all.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TurnBatch {
+    #[cfg_attr(feature = "server", schemars(length(min = 1, max = 256)))]
+    pub session_id: String,
+    /// The position of the first turn; 0 when absent. Turn `i` gets `startPosition + i`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_position: Option<u32>,
+    #[cfg_attr(feature = "server", schemars(length(min = 1, max = 4096)))]
+    pub turns: Vec<TurnItem>,
+}
+
 /// One fact to remember.
 #[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "server", schemars(extend("required" = ["text"])))]
@@ -62,6 +156,9 @@ pub struct RememberInput {
     /// A dense embedding of the text, when the store has an embedding space.
     pub embedding: Option<Vec<f64>>,
     pub source_uri: Option<String>,
+    /// Stores the fact as a conversation turn.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn: Option<Turn>,
 }
 
 /// What `remember` did with one fact.
@@ -137,6 +234,47 @@ pub struct RecallOptions {
     pub candidate_limit: Option<u32>,
     /// Attach an [`Explanation`] to every result. Costs nothing when false.
     pub explain: bool,
+    /// Only conversation turns spoken by one of these roles (1..=4, no duplicates). Facts that
+    /// are not turns are excluded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roles: Option<Vec<TurnRole>>,
+    /// Multiplies a turn's score by its role's weight, within the ranked candidates
+    /// (`candidateLimit`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role_weights: Option<RoleWeights>,
+}
+
+/// Score multipliers by speaker role, each 0..=4. A role not named, and a fact that is not a
+/// turn, weigh 1.
+#[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct RoleWeights {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub user: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub assistant: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub system: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool: Option<f64>,
+}
+
+impl RoleWeights {
+    pub(crate) fn values(&self) -> [Option<f64>; 4] {
+        [self.user, self.assistant, self.system, self.tool]
+    }
+
+    pub(crate) fn factor(&self, role: Option<TurnRole>) -> f64 {
+        match role {
+            Some(TurnRole::User) => self.user,
+            Some(TurnRole::Assistant) => self.assistant,
+            Some(TurnRole::System) => self.system,
+            Some(TurnRole::Tool) => self.tool,
+            None => None,
+        }
+        .unwrap_or(1.0)
+    }
 }
 
 /// One fact returned by recall.
@@ -161,6 +299,9 @@ pub struct Recalled {
     pub metadata: Value,
     pub source_uri: Option<String>,
     pub explanation: Option<Explanation>,
+    /// Present when the fact is a conversation turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn: Option<TurnView>,
 }
 
 #[cfg_attr(feature = "server", derive(schemars::JsonSchema))]
@@ -219,6 +360,9 @@ pub struct Explanation {
     /// occurred (at most eight, in episode order).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provenance: Option<Vec<ObservationProvenance>>,
+    /// The role weight applied to the score; present only when `roleWeights` was given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role_factor: Option<f64>,
 }
 
 /// Where a region of an observation occurred.
@@ -251,6 +395,9 @@ pub struct FactRecord {
     pub supersedes: Vec<String>,
     pub superseded_by: Vec<String>,
     pub metadata: Value,
+    /// Present when the fact is a conversation turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn: Option<TurnView>,
 }
 
 /// What `forget` removes.

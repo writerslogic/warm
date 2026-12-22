@@ -68,19 +68,23 @@ fn validate_memory_request(op: &str, request: &Value, state: &AppState) -> Resul
         map.get("embedding")
             .map_or(Ok(()), |v| vector(v, "embedding"))
     };
+    let batch = |key: &str, items: &Value| -> Result<(), ApiError> {
+        let Value::Array(items) = items else {
+            return Err(ApiError::bad(format!("{key} must be an array")));
+        };
+        if items.is_empty() || items.len() > cfg.max_batch {
+            return Err(ApiError::bad(format!(
+                "{key} must contain 1..={} entries",
+                cfg.max_batch
+            )));
+        }
+        items.iter().try_for_each(fact)
+    };
     match op {
-        "remember" => match request.get("facts") {
-            Some(Value::Array(facts)) => {
-                if facts.is_empty() || facts.len() > cfg.max_batch {
-                    return Err(ApiError::bad(format!(
-                        "facts must contain 1..={} entries",
-                        cfg.max_batch
-                    )));
-                }
-                facts.iter().try_for_each(fact)
-            }
-            Some(_) => Err(ApiError::bad("facts must be an array")),
-            None => fact(request),
+        "remember" => match (request.get("turns"), request.get("facts")) {
+            (Some(turns), _) => batch("turns", turns),
+            (None, Some(facts)) => batch("facts", facts),
+            (None, None) => fact(request),
         },
         "recall" | "explain" => {
             if let Some(Value::String(query)) = request.get("query") {

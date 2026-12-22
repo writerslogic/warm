@@ -366,3 +366,85 @@ mod crash {
         assert!(cut > 0);
     }
 }
+
+/// Files holding all of `needle`; default turn ids share their first ten bytes, which is all
+/// `leaks` matches.
+fn holding(dir: &Path, needle: &str) -> Vec<std::path::PathBuf> {
+    files(dir)
+        .into_iter()
+        .filter(|path| {
+            std::fs::read(path)
+                .is_ok_and(|bytes| bytes.windows(needle.len()).any(|w| w == needle.as_bytes()))
+        })
+        .collect()
+}
+
+#[test]
+fn forgotten_turns_leave_no_text_id_or_session() {
+    // (checkpointed before the forget, synchronous purge)
+    for (checkpointed, synchronous) in [(false, true), (true, true), (false, false)] {
+        let dir = tempfile::tempdir().unwrap();
+        let memory = open(dir.path()).unwrap();
+        seed(&memory, 2);
+        let session = token(200);
+        let explicit = token(201);
+        let out = memory
+            .remember_conversation(TurnBatch {
+                session_id: session.clone(),
+                start_position: None,
+                turns: [(100, None), (101, Some(explicit.clone())), (102, None)]
+                    .map(|(i, id)| TurnItem {
+                        text: text(i),
+                        id,
+                        ..TurnItem::default()
+                    })
+                    .into(),
+            })
+            .unwrap();
+        if checkpointed {
+            memory.core().compact().unwrap();
+        }
+        for needle in [&session, &explicit, &token(100), &token(101), &out[0].id] {
+            assert!(
+                !holding(dir.path(), needle).is_empty(),
+                "{needle} not written"
+            );
+        }
+        let options = ForgetOptions {
+            synchronous,
+            ..ForgetOptions::default()
+        };
+        let gone = |memory: &Memory, wanted: &[&str], when: &str| {
+            if !synchronous {
+                memory.core().compact().unwrap();
+            }
+            for needle in wanted {
+                let found = holding(dir.path(), needle);
+                assert!(found.is_empty(), "{needle} present {when}: {found:?}");
+            }
+        };
+        let forget = |ids: Vec<String>| {
+            memory.forget(&ForgetScope::Ids { ids }, &options).unwrap();
+        };
+        forget(vec![out[1].id.clone()]);
+        gone(&memory, &[&token(101), &explicit], "after the middle turn");
+        forget(vec![out[0].id.clone()]);
+        gone(&memory, &[&token(100), &out[0].id], "after the first turn");
+        forget(vec![out[2].id.clone()]);
+        let all = [
+            session.clone(),
+            explicit.clone(),
+            token(100),
+            token(101),
+            token(102),
+            out[0].id.clone(),
+            out[2].id.clone(),
+        ];
+        let all: Vec<&str> = all.iter().map(String::as_str).collect();
+        gone(&memory, &all, "after the last turn");
+        drop(memory);
+        let memory = open(dir.path()).unwrap();
+        gone(&memory, &all, "after reopen");
+        assert!(memory.get(&id(1)).unwrap().is_some());
+    }
+}

@@ -6,7 +6,7 @@
 //! the store opens, reports the purge as pending (never as complete), keeps every acknowledged
 //! document, and a later open with space finishes the purge.
 //!
-//! The failpoint state is process global, so this file holds a single test.
+//! The failpoint state is process global, so the tests here take turns.
 #![cfg(feature = "failpoints")]
 
 mod erase_common;
@@ -36,8 +36,11 @@ fn build(dir: &Path, pending: bool) {
     drop(ticket);
 }
 
+static FAILPOINTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn a_full_disk_does_not_block_open_and_a_later_open_finishes_the_purge() {
+    let _turn = FAILPOINTS.lock().unwrap_or_else(|e| e.into_inner());
     let work = tempfile::tempdir().unwrap();
     // The durability points an open passes before it reaches the purge.
     let reference = work.path().join("reference");
@@ -84,4 +87,45 @@ fn a_full_disk_does_not_block_open_and_a_later_open_finishes_the_purge() {
         "the later open erased it"
     );
     assert!(memory.get(&id(3)).unwrap().is_some());
+}
+
+#[test]
+fn a_pending_purge_of_turns_finishes_on_a_later_open() {
+    let _turn = FAILPOINTS.lock().unwrap_or_else(|e| e.into_inner());
+    let work = tempfile::tempdir().unwrap();
+    let build = |dir: &Path, pending: bool| {
+        let memory = open(dir).unwrap();
+        apply_turn_step(&memory, 0).unwrap();
+        let ticket = pending.then(|| memory.core().mark_purge_pending().unwrap());
+        memory
+            .forget(
+                &ForgetScope::Ids { ids: vec![id(11)] },
+                &ForgetOptions {
+                    purge: false,
+                    ..ForgetOptions::default()
+                },
+            )
+            .unwrap();
+        drop(ticket);
+    };
+    let reference = work.path().join("reference");
+    build(&reference, false);
+    arm(Fault::Io, u64::MAX, false);
+    drop(open(&reference).unwrap());
+    let before_purge = hits();
+    disarm();
+    let dir = work.path().join("store");
+    build(&dir, true);
+    arm(Fault::NoSpace, before_purge + 1, true);
+    let memory = open(&dir).expect("a pending purge must not block open on a full disk");
+    let status = memory.core().purge_status();
+    disarm();
+    assert_eq!(status.pending, 1);
+    let first = memory.get(&id(10)).unwrap().unwrap().turn.unwrap();
+    assert_eq!(first.next_id, Some(id(12)));
+    drop(memory);
+    let memory = open(&dir).unwrap();
+    assert_eq!(memory.core().purge_status().pending, 0);
+    assert!(leaks(&dir, &token(11)).is_empty());
+    assert!(memory.get(&id(10)).unwrap().is_some());
 }

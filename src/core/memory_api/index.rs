@@ -4,14 +4,16 @@
 //! The in-memory index over fact stamps. It is derived state: rebuilt from the documents when
 //! the store's revision moves in a way the memory API did not itself account for, and never
 //! persisted. It holds only what recall and policies cannot read from a result's own
-//! metadata: the reverse supersession links, the subject groups and the entity postings.
+//! metadata: the reverse supersession links, the subject groups, the entity postings and the
+//! order of conversation turns.
 //! A store that uses none of these has an index with no entries.
 
 use anyhow::Result;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::ops::Bound;
 
 use super::stamp::Stamp;
-use super::types::Millis;
+use super::types::{Millis, Turn, TurnRole, TurnView};
 use crate::core::engine::memory_access::DocumentView;
 use crate::core::WarmCore;
 
@@ -32,6 +34,14 @@ pub(crate) struct Member {
     pub ingest: Millis,
 }
 
+/// The turn held at one position of a session.
+#[derive(Debug)]
+struct Slot {
+    id: String,
+    role: TurnRole,
+    ingest: Millis,
+}
+
 #[derive(Default)]
 pub(crate) struct Index {
     /// The store revision this index reflects; none when it must be rebuilt.
@@ -41,6 +51,7 @@ pub(crate) struct Index {
     predecessors: HashMap<String, Vec<String>>,
     by_subject: HashMap<String, Vec<Member>>,
     by_entity: HashMap<String, Vec<String>>,
+    sessions: HashMap<String, BTreeMap<u32, Slot>>,
 }
 
 impl Index {
@@ -59,6 +70,13 @@ impl Index {
         }
         for (entity, ids) in &self.by_entity {
             out.extend(ids.iter().map(|id| format!("entity {entity} {id}")));
+        }
+        for (session, slots) in &self.sessions {
+            out.extend(
+                slots
+                    .iter()
+                    .map(|(at, s)| format!("turn {session} {at} {s:?}")),
+            );
         }
         out.sort_unstable();
         out
@@ -139,6 +157,48 @@ impl Index {
             .map(|member| member.id.as_str())
     }
 
+    /// The id of the turn at `position` of `session`.
+    pub(crate) fn occupant(&self, session: &str, position: u32) -> Option<&str> {
+        self.sessions
+            .get(session)?
+            .get(&position)
+            .map(|slot| slot.id.as_str())
+    }
+
+    /// `turn` with the nearest surviving turns before and after it, among those ingested at
+    /// or before `known_at`.
+    pub(crate) fn turn_view(&self, turn: Turn, known_at: Option<Millis>) -> TurnView {
+        let slots = self.sessions.get(&turn.session_id);
+        let known = |slot: &&Slot| known_at.is_none_or(|known| slot.ingest <= known);
+        let previous_id = slots.and_then(|slots| {
+            let mut before = slots.range(..turn.position).rev().map(|(_, slot)| slot);
+            before.find(known).map(|slot| slot.id.clone())
+        });
+        let next_id = slots.and_then(|slots| {
+            let after = (Bound::Excluded(turn.position), Bound::Unbounded);
+            let mut after = slots.range(after).map(|(_, slot)| slot);
+            after.find(known).map(|slot| slot.id.clone())
+        });
+        TurnView {
+            session_id: turn.session_id,
+            position: turn.position,
+            role: turn.role,
+            previous_id,
+            next_id,
+        }
+    }
+
+    /// Ids of the turns spoken by one of `roles`, in no particular order.
+    pub(crate) fn role_ids<'a>(
+        &'a self,
+        roles: &'a [TurnRole],
+    ) -> impl Iterator<Item = (bool, &'a str)> {
+        self.sessions
+            .values()
+            .flat_map(BTreeMap::values)
+            .map(|slot| (roles.contains(&slot.role), slot.id.as_str()))
+    }
+
     fn add_edge(&mut self, old: &str, by: &str, effective: Millis, ingest: Millis) {
         let edges = self.superseded_by.entry(old.to_owned()).or_default();
         if edges.iter().any(|edge| edge.by == by) {
@@ -190,6 +250,19 @@ impl Index {
                 ids.push(id.to_owned());
             }
         }
+        if let Some(turn) = &stamp.turn {
+            self.sessions
+                .entry(turn.session_id.clone())
+                .or_default()
+                .insert(
+                    turn.position,
+                    Slot {
+                        id: id.to_owned(),
+                        role: turn.role,
+                        ingest: stamp.ingest,
+                    },
+                );
+        }
     }
 
     /// Removes a fact with every link to and from it.
@@ -230,6 +303,16 @@ impl Index {
                 ids.retain(|existing| existing != id);
                 if ids.is_empty() {
                     self.by_entity.remove(entity);
+                }
+            }
+        }
+        if let Some(turn) = &stamp.turn {
+            if let Some(slots) = self.sessions.get_mut(&turn.session_id) {
+                if slots.get(&turn.position).is_some_and(|slot| slot.id == id) {
+                    slots.remove(&turn.position);
+                }
+                if slots.is_empty() {
+                    self.sessions.remove(&turn.session_id);
                 }
             }
         }
@@ -322,6 +405,7 @@ impl Index {
                     || !stamp.supersedes.is_empty()
                     || !stamp.superseded_by.is_empty()
                     || !stamp.entities.is_empty()
+                    || stamp.turn.is_some()
                 {
                     stamps.push((document.id.to_owned(), stamp));
                 }

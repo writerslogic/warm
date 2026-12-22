@@ -1691,3 +1691,602 @@ fn encrypted_stores_hold_facts_and_hide_text_on_disk() {
     );
     assert_eq!(memory.history("e1").unwrap().len(), 2);
 }
+
+/// Conversation turns: batch ingest, derived neighbour links, role filter and weights.
+mod turns {
+    use super::*;
+    use TurnRole::{Assistant, System, Tool, User};
+
+    fn item(role: TurnRole, text: &str) -> TurnItem {
+        TurnItem {
+            role,
+            text: text.into(),
+            ..TurnItem::default()
+        }
+    }
+
+    fn batch(session: &str, start: u32, turns: Vec<TurnItem>) -> TurnBatch {
+        TurnBatch {
+            session_id: session.into(),
+            start_position: (start != 0).then_some(start),
+            turns,
+        }
+    }
+
+    fn chat() -> Vec<TurnItem> {
+        vec![
+            item(User, "I planted basalt tulips"),
+            item(Assistant, "basalt tulips need drainage"),
+            item(User, "the tulips bloomed in April"),
+        ]
+    }
+
+    fn view(memory: &Memory, id: &str) -> TurnView {
+        memory.get(id).unwrap().unwrap().turn.unwrap()
+    }
+
+    fn stored(memory: &Memory) -> usize {
+        memory.core().document_count()
+    }
+
+    fn invalid(result: anyhow::Result<Vec<Remembered>>) -> String {
+        let error = result.unwrap_err();
+        match error.downcast_ref::<MemoryError>() {
+            Some(MemoryError::Invalid(message)) => message.clone(),
+            _ => panic!("expected an invalid request, got {error:#}"),
+        }
+    }
+
+    fn conflicts(result: anyhow::Result<Vec<Remembered>>) -> bool {
+        matches!(
+            result.unwrap_err().downcast_ref::<MemoryError>(),
+            Some(MemoryError::Conflict(_))
+        )
+    }
+
+    fn scratch() -> (tempfile::TempDir, Arc<ManualClock>, Memory) {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = Arc::new(ManualClock::new(1000));
+        let memory = memory_at(dir.path(), &clock);
+        (dir, clock, memory)
+    }
+
+    #[test]
+    fn conversation_batch_stores_positions_roles_and_links() {
+        let (_dir, _clock, memory) = scratch();
+        let mut turns = chat();
+        turns[1].event_time = Some(77);
+        let out = memory.remember_conversation(batch("s1", 5, turns)).unwrap();
+        let ids: Vec<&str> = out.iter().map(|r| r.id.as_str()).collect();
+        assert!(ids.iter().all(|id| id.starts_with("mem:turn:")));
+        for (i, (role, prev, next)) in [
+            (User, None, Some(ids[1])),
+            (Assistant, Some(ids[0]), Some(ids[2])),
+            (User, Some(ids[1]), None),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let got = view(&memory, ids[i]);
+            assert_eq!(got.session_id, "s1");
+            assert_eq!(got.position, 5 + i as u32);
+            assert_eq!(got.role, role);
+            assert_eq!(got.previous_id.as_deref(), prev);
+            assert_eq!(got.next_id.as_deref(), next);
+        }
+        assert_eq!(memory.get(ids[1]).unwrap().unwrap().event_time, Some(77));
+        let hits = recall(&memory, "drainage", RecallOptions::default());
+        assert_eq!(hits[0].turn, Some(view(&memory, ids[1])));
+        assert_eq!(
+            memory.history(ids[0]).unwrap()[0].turn,
+            Some(view(&memory, ids[0]))
+        );
+    }
+
+    #[test]
+    fn conversation_batch_retry_creates_nothing_and_changed_turn_conflicts() {
+        let (dir, clock, memory) = scratch();
+        let first = memory.remember_conversation(batch("s", 0, chat())).unwrap();
+        let again = memory.remember_conversation(batch("s", 0, chat())).unwrap();
+        assert!(again.iter().all(|r| !r.created));
+        assert_eq!(
+            first.iter().map(|r| &r.id).collect::<Vec<_>>(),
+            again.iter().map(|r| &r.id).collect::<Vec<_>>()
+        );
+        // A single remember of the same turn resolves to the same id.
+        let single = memory
+            .remember(RememberInput {
+                text: chat()[0].text.clone(),
+                turn: Some(Turn {
+                    session_id: "s".into(),
+                    position: 0,
+                    role: User,
+                }),
+                ..RememberInput::default()
+            })
+            .unwrap();
+        assert!(!single.created && single.id == first[0].id);
+        let mut changed = chat();
+        changed[2].text = "the tulips wilted".into();
+        changed.push(item(User, "new tail"));
+        assert!(conflicts(memory.remember_conversation(batch(
+            "s",
+            0,
+            changed.clone()
+        ))));
+        assert_eq!(stored(&memory), 3, "a conflicting batch stores nothing");
+        drop(memory);
+        let config = MemoryConfig {
+            on_id_conflict: IdConflict::Replace,
+            ..MemoryConfig::default()
+        };
+        let memory = Memory::with_config(open(dir.path()), config)
+            .unwrap()
+            .with_clock(clock);
+        let out = memory
+            .remember_conversation(batch("s", 0, changed))
+            .unwrap();
+        assert_eq!(out.iter().filter(|r| r.created).count(), 2);
+        assert_eq!(
+            memory.get(&first[2].id).unwrap().unwrap().text.as_deref(),
+            Some("the tulips wilted")
+        );
+        assert_eq!(
+            view(&memory, &first[2].id).next_id.as_deref(),
+            Some(out[3].id.as_str())
+        );
+    }
+
+    #[test]
+    fn conversation_batch_bounds() {
+        let (_dir, _clock, memory) = scratch();
+        let many = |n: usize| (0..n).map(|_| item(User, "word")).collect::<Vec<_>>();
+        invalid(memory.remember_conversation(batch("s", 0, Vec::new())));
+        invalid(memory.remember_conversation(batch("s", 0, many(4097))));
+        invalid(memory.remember_conversation(batch("", 0, many(1))));
+        invalid(memory.remember_conversation(batch(&"x".repeat(257), 0, many(1))));
+        invalid(memory.remember_conversation(batch("a\nb", 0, many(1))));
+        invalid(memory.remember_conversation(batch("s", u32::MAX, many(2))));
+        let mut oversized = many(4);
+        oversized[2].text = "w ".repeat(4097);
+        let message = invalid(memory.remember_conversation(batch("s", 0, oversized)));
+        assert!(message.contains("turn 2"), "{message}");
+        assert_eq!(stored(&memory), 0);
+        memory
+            .remember_conversation(batch(&"x".repeat(256), u32::MAX - 1, many(2)))
+            .unwrap();
+        memory
+            .remember_conversation(batch("s", 0, many(1)))
+            .unwrap();
+        assert_eq!(
+            memory
+                .remember_conversation(batch("full", 0, many(4096)))
+                .unwrap()
+                .len(),
+            4096
+        );
+    }
+
+    #[test]
+    fn conversation_batch_embedding_cap() {
+        const DIMS: usize = 4096;
+        const FIT: usize = 1_048_576 / DIMS;
+        let config = WarmConfig {
+            embedding_space: Some(EmbeddingSpace {
+                model: "test".into(),
+                revision: "1".into(),
+                dimensions: DIMS,
+                normalization: "l2".into(),
+                metric: "cosine".into(),
+            }),
+            ..WarmConfig::unencrypted()
+        };
+        for (n, fits) in [(FIT - 1, true), (FIT, true), (FIT + 1, false)] {
+            let dir = tempfile::tempdir().unwrap();
+            let core = Arc::new(
+                WarmCore::new(
+                    DIM,
+                    Some(dir.path().display().to_string()),
+                    Some(config.clone()),
+                )
+                .unwrap(),
+            );
+            let memory = Memory::new(core);
+            let turns = (0..n)
+                .map(|_| TurnItem {
+                    embedding: Some(vec![1.0; DIMS]),
+                    ..item(User, "word")
+                })
+                .collect();
+            let result = memory.remember_conversation(batch("s", 0, turns));
+            assert_eq!(result.is_ok(), fits, "{n}");
+            assert_eq!(stored(&memory), if fits { n } else { 0 });
+        }
+    }
+
+    #[test]
+    fn occupied_position_with_another_id_conflicts() {
+        let (_dir, _clock, memory) = scratch();
+        memory.remember_conversation(batch("s", 0, chat())).unwrap();
+        let other = TurnItem {
+            id: Some("mine".into()),
+            ..item(User, "something else")
+        };
+        assert!(conflicts(memory.remember_conversation(batch(
+            "s",
+            1,
+            vec![other.clone()]
+        ))));
+        let at = |id: &str, position| RememberInput {
+            turn: Some(Turn {
+                session_id: "s".into(),
+                position,
+                role: User,
+            }),
+            ..fact(id, "one of two")
+        };
+        assert!(conflicts(
+            memory.remember_many(vec![at("a", 9), at("b", 9)])
+        ));
+        assert_eq!(stored(&memory), 3);
+        memory
+            .remember_conversation(batch("other", 1, vec![other]))
+            .unwrap();
+    }
+
+    #[test]
+    fn forgetting_a_middle_turn_relinks_neighbours_and_keeps_positions() {
+        let (dir, clock, memory) = scratch();
+        let out = memory.remember_conversation(batch("s", 0, chat())).unwrap();
+        memory
+            .forget(
+                &ForgetScope::Ids {
+                    ids: vec![out[1].id.clone()],
+                },
+                &ForgetOptions::default(),
+            )
+            .unwrap();
+        let check = |memory: &Memory| {
+            let (first, last) = (view(memory, &out[0].id), view(memory, &out[2].id));
+            assert_eq!(first.next_id.as_ref(), Some(&out[2].id));
+            assert_eq!(last.previous_id.as_ref(), Some(&out[0].id));
+            assert_eq!(last.position, 2);
+        };
+        check(&memory);
+        // A second instance rebuilds its index from the store and agrees.
+        check(&Memory::new(memory.core().clone()));
+        drop(memory);
+        let memory = memory_at(dir.path(), &clock);
+        check(&memory);
+        // The freed position takes a new turn; a retry after a forget recreates the old one.
+        let again = memory.remember_conversation(batch("s", 0, chat())).unwrap();
+        assert_eq!(again.iter().filter(|r| r.created).count(), 1);
+        assert_eq!(again[1].id, out[1].id);
+    }
+
+    #[test]
+    fn include_chain_does_not_follow_turn_links() {
+        let (_dir, _clock, memory) = scratch();
+        let out = memory.remember_conversation(batch("s", 0, chat())).unwrap();
+        let report = memory
+            .forget(
+                &ForgetScope::Ids {
+                    ids: vec![out[1].id.clone()],
+                },
+                &ForgetOptions {
+                    include_chain: true,
+                    ..ForgetOptions::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(report.forgotten, vec![out[1].id.clone()]);
+        assert_eq!(memory.history(&out[0].id).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn forgetting_a_superseded_turn_keeps_the_successor_a_turn() {
+        let (_dir, _clock, memory) = scratch();
+        let old = memory
+            .remember_conversation(batch("s", 0, vec![item(User, "I live in Oslo")]))
+            .unwrap();
+        memory
+            .remember(RememberInput {
+                supersedes: Some(vec![old[0].id.clone()]),
+                turn: Some(Turn {
+                    session_id: "s".into(),
+                    position: 1,
+                    role: User,
+                }),
+                ..fact("new", "I live in Bergen")
+            })
+            .unwrap();
+        memory
+            .forget(
+                &ForgetScope::Ids {
+                    ids: vec![old[0].id.clone()],
+                },
+                &ForgetOptions::default(),
+            )
+            .unwrap();
+        assert_eq!(view(&memory, "new").position, 1);
+    }
+
+    #[test]
+    fn known_at_links_skip_later_turns() {
+        let (_dir, clock, memory) = scratch();
+        let first = memory
+            .remember_conversation(batch("s", 0, vec![item(User, "tulips one")]))
+            .unwrap();
+        clock.set(5000);
+        memory
+            .remember_conversation(batch("s", 1, vec![item(User, "tulips two")]))
+            .unwrap();
+        let hits = recall(
+            &memory,
+            "tulips",
+            RecallOptions {
+                known_at: Some(2000),
+                ..RecallOptions::default()
+            },
+        );
+        assert_eq!(ids(&hits), [first[0].id.as_str()]);
+        assert_eq!(hits[0].turn.as_ref().unwrap().next_id, None);
+    }
+
+    #[test]
+    fn role_filter_applies_before_k() {
+        let (_dir, _clock, memory) = scratch();
+        let mut turns: Vec<TurnItem> = (0..8)
+            .map(|i| item(Assistant, &format!("tulips tulips tulips {i}")))
+            .collect();
+        turns.push(item(
+            User,
+            "one mention of tulips among many other words here",
+        ));
+        turns.push(item(System, "tulips policy"));
+        let out = memory.remember_conversation(batch("s", 0, turns)).unwrap();
+        memory.remember(fact("plain", "tulips tulips")).unwrap();
+        let only = |roles: Vec<TurnRole>, k| {
+            memory.recall(
+                "tulips",
+                &RecallOptions {
+                    roles: Some(roles),
+                    k: Some(k),
+                    ..RecallOptions::default()
+                },
+            )
+        };
+        assert_eq!(ids(&only(vec![User], 1).unwrap()), [out[8].id.as_str()]);
+        assert_eq!(only(vec![User, System], 5).unwrap().len(), 2);
+        assert_eq!(only(vec![Assistant], 100).unwrap().len(), 8);
+        assert!(only(vec![Tool], 5).unwrap().is_empty());
+        for bad in [vec![], vec![User, User]] {
+            assert!(only(bad, 5).unwrap_err().is::<MemoryError>());
+        }
+        memory
+            .forget(
+                &ForgetScope::Ids {
+                    ids: vec![out[8].id.clone()],
+                },
+                &ForgetOptions::default(),
+            )
+            .unwrap();
+        assert!(only(vec![User], 5).unwrap().is_empty());
+    }
+
+    #[test]
+    fn role_filter_combines_with_filters_validity_and_entities() {
+        let (_dir, _clock, memory) = scratch();
+        let turns = [User, Assistant, User]
+            .into_iter()
+            .enumerate()
+            .map(|(i, role)| TurnItem {
+                metadata: Some(json!({"topic": if i < 2 { "a" } else { "b" }})),
+                entities: Some(vec![format!("e{i}")]),
+                ..item(role, &format!("tulips {i}"))
+            })
+            .collect();
+        let out = memory.remember_conversation(batch("s", 0, turns)).unwrap();
+        // A validity window anywhere in the store takes recall down its temporal path.
+        memory
+            .remember(RememberInput {
+                valid_to: Some(1),
+                ..fact("old", "tulips expired")
+            })
+            .unwrap();
+        let user = RecallOptions {
+            roles: Some(vec![User]),
+            ..RecallOptions::default()
+        };
+        let got = |options: RecallOptions| -> BTreeSet<String> {
+            recall(&memory, "tulips", options)
+                .into_iter()
+                .map(|r| r.id)
+                .collect()
+        };
+        let set =
+            |i: &[usize]| -> BTreeSet<String> { i.iter().map(|&i| out[i].id.clone()).collect() };
+        assert_eq!(got(user.clone()), set(&[0, 2]));
+        assert_eq!(
+            got(RecallOptions {
+                filter: Some(json!({"topic": "a"})),
+                ..user.clone()
+            }),
+            set(&[0])
+        );
+        assert_eq!(
+            got(RecallOptions {
+                entities: Some(vec!["e1".into(), "e2".into()]),
+                ..user
+            }),
+            set(&[2])
+        );
+    }
+
+    #[test]
+    fn role_weight_reorders_and_neutral_weight_is_identical() {
+        let (_dir, _clock, memory) = scratch();
+        let out = memory
+            .remember_conversation(batch(
+                "s",
+                0,
+                vec![
+                    item(Assistant, "tulips tulips tulips"),
+                    item(User, "tulips grow slowly in the cold garden"),
+                    // The weakest candidate: blend normalizes it to zero, which no weight lifts.
+                    item(
+                        System,
+                        "a long note that names tulips once among very many other words so that \
+                         it ranks below both of the others in every case",
+                    ),
+                ],
+            ))
+            .unwrap();
+        let weighted = |weights: Option<RoleWeights>| {
+            recall(
+                &memory,
+                "tulips",
+                RecallOptions {
+                    role_weights: weights,
+                    explain: true,
+                    ..RecallOptions::default()
+                },
+            )
+        };
+        let plain = weighted(None);
+        assert_eq!(plain[0].id, out[0].id);
+        assert_eq!(plain[0].explanation.as_ref().unwrap().role_factor, None);
+        let neutral = weighted(Some(RoleWeights {
+            user: Some(1.0),
+            ..RoleWeights::default()
+        }));
+        for (a, b) in plain.iter().zip(&neutral) {
+            assert_eq!((&a.id, a.score), (&b.id, b.score));
+            assert_eq!(b.explanation.as_ref().unwrap().role_factor, Some(1.0));
+        }
+        let preferred = weighted(Some(RoleWeights {
+            user: Some(4.0),
+            ..RoleWeights::default()
+        }));
+        assert_eq!(preferred[0].id, out[1].id);
+        assert_eq!(preferred[0].score, plain[1].score * 4.0);
+        let explanation = preferred[0].explanation.as_ref().unwrap();
+        assert_eq!(explanation.role_factor, Some(4.0));
+        assert_eq!(explanation.final_score, Some(preferred[0].score));
+        assert_eq!(explanation.retrieval_score, Some(plain[1].score));
+        for bad in [-0.1, 4.1, f64::NAN, f64::INFINITY] {
+            let options = RecallOptions {
+                role_weights: Some(RoleWeights {
+                    tool: Some(bad),
+                    ..RoleWeights::default()
+                }),
+                ..RecallOptions::default()
+            };
+            let error = memory.recall("tulips", &options).unwrap_err();
+            assert!(error.is::<MemoryError>(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn unused_turn_options_serialize_as_before() {
+        let (_dir, _clock, memory) = scratch();
+        let id = memory
+            .remember(RememberInput {
+                text: "plain tulips".into(),
+                ..RememberInput::default()
+            })
+            .unwrap()
+            .id;
+        // The default id of a plain fact is unchanged by the turn field.
+        assert_eq!(id, "mem:0efefa71c691880634e749dae056985f");
+        let keys = |value: serde_json::Value| -> BTreeSet<String> {
+            value.as_object().unwrap().keys().cloned().collect()
+        };
+        let hit =
+            serde_json::to_value(&recall(&memory, "tulips", RecallOptions::default())[0]).unwrap();
+        let record = serde_json::to_value(memory.get(&id).unwrap().unwrap()).unwrap();
+        for value in [&hit, &record] {
+            assert!(!keys(value.clone()).contains("turn"));
+        }
+        let explanation = serde_json::to_value(
+            memory
+                .explain("tulips", &id, &RecallOptions::default())
+                .unwrap(),
+        )
+        .unwrap();
+        assert!(!keys(explanation).contains("roleFactor"));
+        let request = serde_json::to_value(RememberInput::default()).unwrap();
+        assert!(!keys(request).contains("turn"));
+        let options = keys(serde_json::to_value(RecallOptions::default()).unwrap());
+        assert!(!options.contains("roles") && !options.contains("roleWeights"));
+    }
+
+    #[test]
+    fn collapse_duplicates_leaves_turns_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = MemoryConfig {
+            consolidation: ConsolidationSpec::CollapseDuplicates,
+            ..MemoryConfig::default()
+        };
+        let memory = Memory::with_config(open(dir.path()), config).unwrap();
+        memory
+            .remember_conversation(batch("s", 0, vec![item(User, "yes"), item(User, "yes")]))
+            .unwrap();
+        assert!(memory.summaries(false).iter().all(|f| f.turn.is_some()));
+        let report = memory.consolidate(&ConsolidateOptions::default()).unwrap();
+        assert!(report.created.is_empty());
+        memory.remember(fact("a", "no")).unwrap();
+        memory.remember(fact("b", "no")).unwrap();
+        let report = memory.consolidate(&ConsolidateOptions::default()).unwrap();
+        assert_eq!(report.created.len(), 1);
+    }
+
+    #[test]
+    fn role_filter_excludes_observation_regions() {
+        let (_dir, _clock, memory) = scratch();
+        memory
+            .call(
+                "remember",
+                json!({"episode": "e", "step": 0, "url": "http://shop/tulips", "tree": {
+                    "role": "RootWebArea", "name": "tulips",
+                    "children": [{"role": "button", "name": "order tulips", "handle": "1"}]}}),
+            )
+            .unwrap();
+        let all = memory.call("recall", json!({"query": "tulips"})).unwrap();
+        assert!(!all["results"].as_array().unwrap().is_empty());
+        let only = memory
+            .call("recall", json!({"query": "tulips", "roles": ["user"]}))
+            .unwrap();
+        assert!(only["results"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn json_dispatch_stores_a_conversation() {
+        let (_dir, _clock, memory) = scratch();
+        let request = json!({"sessionId": "s", "turns": [
+            {"role": "user", "text": "tulips", "eventTime": 5.0},
+            {"role": "assistant", "text": "roses"},
+        ]});
+        let out = memory.call("remember", request.clone()).unwrap();
+        assert_eq!(out["remembered"].as_array().unwrap().len(), 2);
+        let again = memory.call("remember", request).unwrap();
+        assert_eq!(again["remembered"][0]["created"], false);
+        let got = memory
+            .call("get", json!({"id": out["remembered"][0]["id"]}))
+            .unwrap();
+        assert_eq!(
+            got["fact"]["turn"],
+            json!({"sessionId": "s", "position": 0, "role": "user",
+                   "nextId": out["remembered"][1]["id"]})
+        );
+        for mixed in [
+            json!({"sessionId": "s", "turns": [], "facts": []}),
+            json!({"sessionId": "s", "turns": [{"role": "user", "text": "a"}], "text": "a"}),
+            json!({"sessionId": "s", "turns": [{"role": "user", "text": "a", "subject": "x"}]}),
+            json!({"turns": [{"role": "user", "text": "a"}]}),
+        ] {
+            let error = memory.call("remember", mixed).unwrap_err();
+            assert!(error.is::<MemoryError>(), "{error:#}");
+        }
+    }
+}

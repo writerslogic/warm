@@ -20,6 +20,7 @@ const MAX_ID_BYTES: usize = 4096;
 const MAX_LABEL_BYTES: usize = 1024;
 const MAX_LABELS: usize = 256;
 const MAX_LINKS: usize = 256;
+const MAX_SESSION_BYTES: usize = 256;
 /// Caller-supplied embedding values in one `remember` call, the per-document cap of
 /// document ingest.
 pub(super) const MAX_BATCH_EMBEDDING_VALUES: usize = 1_048_576;
@@ -79,6 +80,23 @@ fn time_part(value: Option<Millis>) -> Vec<u8> {
     value.map_or_else(|| b"-".to_vec(), |v| v.to_string().into_bytes())
 }
 
+/// Says which entry of a call a turn's error belongs to.
+fn name_turn(error: anyhow::Error, is_turn: bool, index: usize) -> anyhow::Error {
+    if !is_turn {
+        return error;
+    }
+    match error.downcast::<MemoryError>() {
+        Ok(MemoryError::Invalid(message)) => {
+            MemoryError::Invalid(format!("turn {index}: {message}")).into()
+        }
+        Ok(MemoryError::Conflict(message)) => {
+            MemoryError::Conflict(format!("turn {index}: {message}")).into()
+        }
+        Ok(other) => other.into(),
+        Err(error) => error,
+    }
+}
+
 impl Memory {
     /// Checks a caller-supplied embedding against the store's embedding space and returns
     /// its length: the space must exist, the dimension must match, every value must be finite
@@ -111,6 +129,60 @@ impl Memory {
     pub fn remember(&self, input: RememberInput) -> Result<Remembered> {
         let mut outcomes = self.remember_many(vec![input])?;
         Ok(outcomes.remove(0))
+    }
+
+    /// Remembers consecutive turns of one conversation in one atomic transaction: every turn
+    /// is stored or none is. Turn `i` takes position `startPosition + i`, and a longer
+    /// conversation is appended by later calls. A turn without an id gets one derived from its
+    /// session and position, so a retried call stores each turn once, and different content
+    /// at a stored position is a conflict (or replaces it, under `IdConflict::Replace`).
+    pub fn remember_conversation(&self, batch: TurnBatch) -> Result<Vec<Remembered>> {
+        self.remember_conversation_with_limit(batch, None)
+    }
+
+    pub(super) fn remember_conversation_with_limit(
+        &self,
+        batch: TurnBatch,
+        limit: Option<u64>,
+    ) -> Result<Vec<Remembered>> {
+        let TurnBatch {
+            session_id,
+            start_position,
+            turns,
+        } = batch;
+        check!(
+            !turns.is_empty() && turns.len() <= MAX_BATCH,
+            "turns must contain 1..={MAX_BATCH} entries"
+        );
+        let start = start_position.unwrap_or(0);
+        check!(
+            u32::try_from(turns.len() - 1)
+                .ok()
+                .and_then(|last| start.checked_add(last))
+                .is_some(),
+            "the last position must be at most {}",
+            u32::MAX
+        );
+        let inputs = turns
+            .into_iter()
+            .zip(start..=u32::MAX)
+            .map(|(turn, position)| RememberInput {
+                turn: Some(Turn {
+                    session_id: session_id.clone(),
+                    position,
+                    role: turn.role,
+                }),
+                id: turn.id,
+                text: turn.text,
+                event_time: turn.event_time,
+                metadata: turn.metadata,
+                entities: turn.entities,
+                embedding: turn.embedding,
+                source_uri: turn.source_uri,
+                ..RememberInput::default()
+            })
+            .collect();
+        self.remember_many_with_limit(inputs, limit)
     }
 
     /// Remembers facts in one atomic transaction: every fact is stored or none is. Later
@@ -184,8 +256,22 @@ impl Memory {
             }
             let mut planned: Vec<Planned> = Vec::with_capacity(inputs.len());
             let mut seen = HashSet::with_capacity(inputs.len());
-            for input in inputs {
-                let fact = self.plan_one(&planned, input, now)?;
+            let mut positions = HashSet::new();
+            for (index, input) in inputs.into_iter().enumerate() {
+                let turn = input.turn.clone();
+                let fact = match self.plan_one(&planned, input, now) {
+                    Ok(fact) => fact,
+                    Err(error) => return Err(name_turn(error, turn.is_some(), index)),
+                };
+                if let Some(turn) = turn {
+                    if !positions.insert((turn.session_id, turn.position)) {
+                        return Err(MemoryError::Conflict(format!(
+                            "turn {index}: position {} appears twice in one call",
+                            turn.position
+                        ))
+                        .into());
+                    }
+                }
                 check!(
                     seen.insert(fact.id.clone()),
                     "fact id {:?} appears twice in one call",
@@ -338,6 +424,15 @@ impl Memory {
             explicit.len() <= MAX_LINKS,
             "at most {MAX_LINKS} supersedes"
         );
+        if let Some(turn) = &input.turn {
+            let session = &turn.session_id;
+            check!(
+                !session.is_empty()
+                    && session.len() <= MAX_SESSION_BYTES
+                    && !session.chars().any(char::is_control),
+                "sessionId must be 1..={MAX_SESSION_BYTES} bytes without control characters"
+            );
+        }
         let metadata_bytes = serde_json::to_vec(&user_metadata)?;
         let embedding_bytes: Vec<u8> = input
             .embedding
@@ -345,18 +440,35 @@ impl Memory {
             .flatten()
             .flat_map(|value| value.to_bits().to_le_bytes())
             .collect();
-        let hash = stable_hash(&[
+        let times = [input.event_time, input.valid_from, input.valid_to].map(time_part);
+        let (old_ids, names) = (explicit.join("\u{1}"), entities.join("\u{1}"));
+        let mut parts: Vec<&[u8]> = vec![
             input.text.as_bytes(),
             &metadata_bytes,
-            &time_part(input.event_time),
-            &time_part(input.valid_from),
-            &time_part(input.valid_to),
+            &times[0],
+            &times[1],
+            &times[2],
             subject.as_deref().unwrap_or("").as_bytes(),
-            explicit.join("\u{1}").as_bytes(),
-            entities.join("\u{1}").as_bytes(),
+            old_ids.as_bytes(),
+            names.as_bytes(),
             input.source_uri.as_deref().unwrap_or("").as_bytes(),
             &embedding_bytes,
-        ]);
+        ];
+        // A part is added only for a turn, so other facts keep their ids and retries.
+        let position = input
+            .turn
+            .as_ref()
+            .map(|turn| turn.position.to_string())
+            .unwrap_or_default();
+        if let Some(turn) = &input.turn {
+            parts.extend([
+                b"turn".as_slice(),
+                turn.session_id.as_bytes(),
+                position.as_bytes(),
+                turn.role.name().as_bytes(),
+            ]);
+        }
+        let hash = stable_hash(&parts);
         let id = match input.id.as_deref() {
             Some(id) => {
                 check!(
@@ -365,7 +477,13 @@ impl Memory {
                 );
                 id.to_owned()
             }
-            None => format!("mem:{hash}"),
+            None => match &input.turn {
+                Some(turn) => format!(
+                    "mem:turn:{}",
+                    stable_hash(&[turn.session_id.as_bytes(), position.as_bytes()])
+                ),
+                None => format!("mem:{hash}"),
+            },
         };
         check!(!explicit.contains(&id), "a fact cannot supersede itself");
 
@@ -404,6 +522,20 @@ impl Memory {
                 previous: None,
                 document: None,
             });
+        }
+
+        if let Some(turn) = &input.turn {
+            let index = self.index.read();
+            let other = index
+                .occupant(&turn.session_id, turn.position)
+                .filter(|other| *other != id);
+            if let Some(other) = other {
+                return Err(MemoryError::Conflict(format!(
+                    "position {} of session {:?} holds turn {other:?}",
+                    turn.position, turn.session_id
+                ))
+                .into());
+            }
         }
 
         for old in &explicit {
@@ -498,6 +630,7 @@ impl Memory {
             superseded_by,
             entities,
             hash: Some(hash),
+            turn: input.turn.clone(),
         };
         let mut metadata = Value::Object(user_metadata);
         let version = apply_placement(&stamp, &mut metadata);

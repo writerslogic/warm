@@ -138,3 +138,68 @@ fn every_acknowledged_operation_survives_a_cut_at_every_durability_point() {
         "too few points exercised: {cut}"
     );
 }
+
+#[test]
+fn turns_crash_child() {
+    let Ok(dir) = std::env::var("WARM_CRASH_TURNS_DIR") else {
+        return;
+    };
+    let memory = open(Path::new(&dir)).unwrap();
+    for step in 0..TURN_STEPS {
+        apply_turn_step(&memory, step).unwrap();
+        println!("ACK {step}");
+    }
+}
+
+fn run_turns_child(dir: &Path, envs: &[(&str, &std::ffi::OsStr)]) -> (usize, Option<i32>) {
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command
+        .args([
+            "--exact",
+            "turns_crash_child",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env("WARM_CRASH_TURNS_DIR", dir)
+        .envs(envs.iter().copied())
+        .stderr(Stdio::null());
+    let output = command.output().unwrap();
+    let acked = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter(|line| line.contains("ACK "))
+        .count();
+    (acked, output.status.code())
+}
+
+#[test]
+fn a_conversation_batch_is_all_or_nothing_at_every_durability_point() {
+    let work = tempfile::tempdir().unwrap();
+    let trace = work.path().join("trace");
+    let count = work.path().join("count");
+    let traced = [("WARM_FAILPOINT_TRACE", trace.as_os_str())];
+    assert_eq!(run_turns_child(&count, &traced), (TURN_STEPS, Some(0)));
+    let points = std::fs::read_to_string(&trace).unwrap().lines().count();
+    let (stride, offset) = (
+        env_usize("WARM_CRASH_STRIDE", 5),
+        env_usize("WARM_CRASH_OFFSET", 0),
+    );
+    let steps: Vec<usize> = (0..TURN_STEPS).collect();
+    for k in (1 + offset..=points).step_by(stride) {
+        let dir = work.path().join(format!("run{k}"));
+        let spec = std::ffi::OsString::from(format!("exit@{k}"));
+        let (acked, code) = run_turns_child(&dir, &[("WARM_FAILPOINT", &spec)]);
+        assert_eq!(
+            code,
+            Some(writerslogic_warm::core::failpoint::EXIT_CODE),
+            "exit@{k}"
+        );
+        let context = format!("exit@{k} after {acked} steps");
+        check_turns(
+            &dir,
+            &steps[..acked],
+            &steps[acked..(acked + 1).min(TURN_STEPS)],
+            &context,
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

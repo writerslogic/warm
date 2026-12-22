@@ -316,3 +316,61 @@ fn forget_and_purge_work_on_a_store_served_from_its_checkpoint() -> anyhow::Resu
     );
     Ok(())
 }
+
+/// Child half of the turn crash test: stores a conversation, purges it, dies.
+#[test]
+fn purge_turns_child() {
+    let Ok(path) = std::env::var("WARM_PURGE_TURNS_DIR") else {
+        return;
+    };
+    let memory = memory_at(Path::new(&path));
+    seed(&memory);
+    let out = memory
+        .remember_conversation(TurnBatch {
+            session_id: "kyanitesessionmarker".into(),
+            start_position: None,
+            turns: ["peridotturnmarker", "tourmalineturnmarker"]
+                .map(|marker| TurnItem {
+                    text: format!("said {marker}"),
+                    ..TurnItem::default()
+                })
+                .into(),
+        })
+        .unwrap();
+    let ids: Vec<&str> = out.iter().map(|r| r.id.as_str()).collect();
+    purge(&memory, &ids);
+    println!("acked purge");
+    std::process::abort();
+}
+
+#[test]
+fn purged_turns_stay_gone_after_abrupt_death() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "purge_turns_child",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env("WARM_PURGE_TURNS_DIR", dir.path())
+        .output()
+        .unwrap();
+    assert!(!output.status.success(), "the child must die by abort");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("acked purge"));
+    let check = |when: &str| {
+        for marker in [
+            "kyanitesessionmarker",
+            "peridotturnmarker",
+            "tourmalineturnmarker",
+        ] {
+            let found = leaks(dir.path(), marker);
+            assert!(found.is_empty(), "{marker} present {when}: {found:?}");
+        }
+    };
+    check("after the crash");
+    let memory = memory_at(dir.path());
+    assert!(memory.core().has_document("keep"));
+    drop(memory);
+    check("after restart");
+}

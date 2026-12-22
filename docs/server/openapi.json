@@ -573,6 +573,27 @@
           "query": {
             "type": "string"
           },
+          "roleWeights": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleWeights"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Multiplies a turn's score by its role's weight, within the ranked candidates\n(`candidateLimit`)."
+          },
+          "roles": {
+            "description": "Only conversation turns spoken by one of these roles (1..=4, no duplicates). Facts that\nare not turns are excluded.",
+            "items": {
+              "$ref": "#/components/schemas/TurnRole"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "semanticWeight": {
             "default": null,
             "format": "double",
@@ -684,6 +705,14 @@
           "retrieved": {
             "description": "False when the fact was not among the ranked candidates for the query (explain\nstill reports its terms, validity and chain).",
             "type": "boolean"
+          },
+          "roleFactor": {
+            "description": "The role weight applied to the score; present only when `roleWeights` was given.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "semanticScore": {
             "format": "double",
@@ -800,6 +829,17 @@
               "string",
               "null"
             ]
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present when the fact is a conversation turn."
           },
           "validFrom": {
             "format": "int64",
@@ -2041,6 +2081,27 @@
           "query": {
             "type": "string"
           },
+          "roleWeights": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleWeights"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Multiplies a turn's score by its role's weight, within the ranked candidates\n(`candidateLimit`)."
+          },
+          "roles": {
+            "description": "Only conversation turns spoken by one of these roles (1..=4, no duplicates). Facts that\nare not turns are excluded.",
+            "items": {
+              "$ref": "#/components/schemas/TurnRole"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "semanticWeight": {
             "default": null,
             "format": "double",
@@ -2139,6 +2200,17 @@
               "string",
               "null"
             ]
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present when the fact is a conversation turn."
           },
           "validFrom": {
             "format": "int64",
@@ -2261,6 +2333,17 @@
             "minLength": 1,
             "type": "string"
           },
+          "turn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Turn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stores the fact as a conversation turn."
+          },
           "validFrom": {
             "default": null,
             "description": "Start of the interval in which the fact holds. Absent: unbounded.",
@@ -2320,6 +2403,9 @@
           },
           {
             "$ref": "#/components/schemas/RememberBatch"
+          },
+          {
+            "$ref": "#/components/schemas/TurnBatch"
           }
         ]
       },
@@ -2383,6 +2469,41 @@
           "vector"
         ],
         "type": "string"
+      },
+      "RoleWeights": {
+        "additionalProperties": false,
+        "description": "Score multipliers by speaker role, each 0..=4. A role not named, and a fact that is not a\nturn, weigh 1.",
+        "properties": {
+          "assistant": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "system": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "tool": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "user": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
       },
       "SearchHit": {
         "description": "One text search hit. `text` and `metadata` are present only when named in `include`.",
@@ -2713,6 +2834,169 @@
         },
         "required": [
           "reloaded"
+        ],
+        "type": "object"
+      },
+      "Turn": {
+        "additionalProperties": false,
+        "description": "Where a fact sits in a conversation. A fact carrying it is a turn.",
+        "properties": {
+          "position": {
+            "description": "Order within the session. One turn per (session, position).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "role": {
+            "$ref": "#/components/schemas/TurnRole"
+          },
+          "sessionId": {
+            "description": "The conversation this turn belongs to; 1..=256 bytes without control characters.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "position",
+          "role"
+        ],
+        "type": "object"
+      },
+      "TurnBatch": {
+        "additionalProperties": false,
+        "description": "Consecutive turns of one conversation, stored together or not at all.",
+        "properties": {
+          "sessionId": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "startPosition": {
+            "description": "The position of the first turn; 0 when absent. Turn `i` gets `startPosition + i`.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnItem"
+            },
+            "maxItems": 4096,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessionId",
+          "turns"
+        ],
+        "type": "object"
+      },
+      "TurnItem": {
+        "additionalProperties": false,
+        "description": "One turn of a [`TurnBatch`]. Every field but `role` and `text` is as on [`RememberInput`].",
+        "properties": {
+          "embedding": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "entities": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "eventTime": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadata": true,
+          "role": {
+            "$ref": "#/components/schemas/TurnRole"
+          },
+          "sourceUri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "text"
+        ],
+        "type": "object"
+      },
+      "TurnRole": {
+        "description": "Who spoke a conversation turn.",
+        "enum": [
+          "user",
+          "assistant",
+          "system",
+          "tool"
+        ],
+        "type": "string"
+      },
+      "TurnView": {
+        "description": "A stored turn with its neighbours, as recall, get and history return it.",
+        "properties": {
+          "nextId": {
+            "description": "The turn at the nearest higher surviving position of the session.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "previousId": {
+            "description": "The turn at the nearest lower surviving position of the session.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/TurnRole"
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "position",
+          "role"
         ],
         "type": "object"
       },
@@ -4189,7 +4473,7 @@
             ]
           }
         ],
-        "summary": "Store one fact or an array of facts with validity time, source and supersession. See docs/reference/api.md.",
+        "summary": "Store one fact, an array of facts or the turns of a conversation, with validity time, source and supersession. See docs/reference/api.md.",
         "tags": [
           "memory"
         ]

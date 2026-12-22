@@ -243,6 +243,7 @@ impl Memory {
         if options.subject.is_some()
             || options.entities.is_some()
             || options.filter.is_some()
+            || options.roles.is_some()
             || options.known_at.is_some()
             || history == HistoryMode::Historical
             || !self
@@ -418,6 +419,7 @@ fn region_explanation(
                 })
                 .collect(),
         ),
+        role_factor: None,
     }
 }
 
@@ -468,6 +470,7 @@ fn effect_result(hit: EffectHit, score: f64, explanation: Option<Explanation>) -
         metadata: result.metadata,
         source_uri: None,
         explanation,
+        turn: None,
     }
 }
 
@@ -489,5 +492,6 @@ fn region_result(hit: RegionHit, score: f64, explanation: Option<Explanation>) -
         metadata: result.metadata,
         source_uri: None,
         explanation,
+        turn: None,
     }
 }

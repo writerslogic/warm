@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use super::types::{FactStatus, Millis, RememberInput};
+use super::types::{FactStatus, Millis, RememberInput, Turn};
 
 /// The source of "now" for ingest times and for recall without `as_of`.
 pub trait Clock: Send + Sync {
@@ -211,6 +211,9 @@ pub struct FactSummary {
     pub subject: Option<String>,
     /// The earliest time a superseder takes effect, when one exists.
     pub superseded_at: Option<Millis>,
+    /// Present when the fact is a conversation turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn: Option<Turn>,
 }
 
 /// Chooses facts to remove. Default: [`KeepAll`].
@@ -340,7 +343,11 @@ impl ConsolidationPolicy for CollapseDuplicates {
 
     fn plan(&self, facts: &[FactSummary], _: Millis) -> Vec<ConsolidationAction> {
         let mut groups: BTreeMap<(Option<&str>, String), Vec<&FactSummary>> = BTreeMap::new();
-        for fact in facts.iter().filter(|f| f.status == FactStatus::Current) {
+        // Equal words said at two points of a conversation are two turns, not a duplicate.
+        for fact in facts
+            .iter()
+            .filter(|f| f.status == FactStatus::Current && f.turn.is_none())
+        {
             let Some(text) = fact.text.as_deref() else {
                 continue;
             };

@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 
 use super::{
     Explanation, FactRecord, ForgetOptions, ForgetScope, RecallOptions, Recalled, RememberInput,
-    Remembered,
+    Remembered, TurnBatch,
 };
 
 #[derive(JsonSchema)]
@@ -17,6 +17,7 @@ pub enum RememberRequest {
     Fact(Box<RememberInput>),
     Observation(Box<ObservationInput>),
     Batch(RememberBatch),
+    Conversation(TurnBatch),
 }
 
 /// One item of a batch: a fact, or a step of an agent trajectory.

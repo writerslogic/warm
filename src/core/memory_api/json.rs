@@ -93,7 +93,7 @@ impl Memory {
     ///
     /// | op | request | response |
     /// |---|---|---|
-    /// | `remember` | a [`RememberInput`], or `{"facts": [..]}` | `{"remembered": [Remembered]}` |
+    /// | `remember` | a [`RememberInput`], `{"facts": [..]}` or a [`TurnBatch`] | `{"remembered": [Remembered]}` |
     /// | `recall` | `{"query", ..RecallOptions}` | `{"results": [Recalled]}` |
     /// | `explain` | `{"query", "id", ..RecallOptions}` | `{"explanation": Explanation}` |
     /// | `forget` | `{"scope": ForgetScope, ..ForgetOptions}` | [`ForgetReport`] |
@@ -127,6 +127,11 @@ impl Memory {
             }
             "remember" => {
                 let mut map = object(request)?;
+                if map.contains_key("turns") {
+                    let batch: TurnBatch = parse(Value::Object(map))?;
+                    let remembered = self.remember_conversation_with_limit(batch, limit)?;
+                    return Ok(json!({ "remembered": remembered }));
+                }
                 if super::experience::carries_observation(&map) {
                     let remembered = self.remember_routed(map, limit, parse::<RememberInput>)?;
                     return Ok(json!({ "remembered": remembered }));

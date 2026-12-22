@@ -1273,3 +1273,40 @@ fn old_formats_stay_writable_in_place() -> Result<()> {
     }
     Ok(())
 }
+
+/// A store written by the released memory API opens, answers and keeps its files as they were.
+#[test]
+fn a_released_memory_store_opens_unchanged_and_has_no_turns() -> Result<()> {
+    for golden in goldens()? {
+        if !matches!(golden.name.as_str(), "v4-memory" | "v4-txn3-memory") {
+            continue;
+        }
+        let work = tempfile::tempdir()?;
+        let store = work.path().join("store");
+        golden.unpack(&store)?;
+        let mut before = file_fingerprints(&store)?;
+        let core = Arc::new(WarmCore::new(
+            golden.dimensions(),
+            Some(store.display().to_string()),
+            Some(golden.config()?),
+        )?);
+        let memory = Memory::new(core);
+        let hits = memory.recall("dog named Rex", &RecallOptions::default())?;
+        assert_eq!(hits[0].id, "m-bob");
+        assert!(hits.iter().all(|hit| hit.turn.is_none()));
+        assert!(memory.summaries(false).iter().all(|f| f.turn.is_none()));
+        drop(memory);
+        // The engine may add its own sidecars; nothing that was there is rewritten.
+        let after = file_fingerprints(&store)?;
+        before.remove(".hms.lock");
+        for (name, fingerprint) in &before {
+            assert_eq!(
+                after.get(name),
+                Some(fingerprint),
+                "{}: {name} changed",
+                golden.name
+            );
+        }
+    }
+    Ok(())
+}

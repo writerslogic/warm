@@ -245,3 +245,105 @@ pub fn check_reopened(dir: &Path, acked: &[Op], doubtful: &[Op], context: &str) 
         }
     }
 }
+
+/// Two batches appended to one session, a forget from its middle, a compaction, a second
+/// session and another forget. Turn `i` holds `text(i)` under `id(i)`.
+pub const TURN_STEPS: usize = 6;
+const TURN_BATCHES: [(usize, &str, u32, [usize; 3]); 3] = [
+    (0, "talk-a", 0, [10, 11, 12]),
+    (1, "talk-a", 3, [13, 14, 15]),
+    (4, "talk-b", 0, [16, 17, 18]),
+];
+const TURN_FORGETS: [(usize, usize); 2] = [(2, 11), (5, 14)];
+
+pub fn apply_turn_step(memory: &Memory, step: usize) -> anyhow::Result<()> {
+    for (at, session, start, turns) in TURN_BATCHES {
+        if at == step {
+            memory.remember_conversation(TurnBatch {
+                session_id: session.into(),
+                start_position: Some(start),
+                turns: turns
+                    .iter()
+                    .map(|&i| TurnItem {
+                        role: TurnRole::User,
+                        text: text(i),
+                        id: Some(id(i)),
+                        ..TurnItem::default()
+                    })
+                    .collect(),
+            })?;
+        }
+    }
+    for (at, i) in TURN_FORGETS {
+        if at == step {
+            apply(memory, Op::Forget(i))?;
+        }
+    }
+    if step == 3 {
+        apply(memory, Op::Compact)?;
+    }
+    Ok(())
+}
+
+/// A reopened store holds every acknowledged batch, each batch whole or absent, links that
+/// match the surviving positions, and no text of a forgotten turn.
+pub fn check_turns(dir: &Path, acked: &[usize], doubtful: &[usize], context: &str) {
+    let memory = open(dir).unwrap_or_else(|e| panic!("{context}: reopen failed: {e:#}"));
+    let done = |step: usize| acked.contains(&step);
+    let tried = |step: usize| done(step) || doubtful.contains(&step);
+    for (at, session, start, turns) in TURN_BATCHES {
+        let mut forgettable = 0;
+        let mut present = 0;
+        for (offset, &i) in turns.iter().enumerate() {
+            let forget = TURN_FORGETS.iter().find(|(_, t)| *t == i).map(|f| f.0);
+            let record = memory.get(&id(i)).unwrap();
+            if forget.is_some_and(tried) {
+                forgettable += 1;
+            } else if record.is_some() {
+                present += 1;
+            }
+            if forget.is_some_and(done) {
+                assert!(record.is_none(), "{context}: forgotten {} came back", id(i));
+            }
+            let Some(record) = record else {
+                if forget.is_some_and(tried) {
+                    let found = leaks(dir, &token(i));
+                    assert!(found.is_empty(), "{context}: {} in {found:?}", id(i));
+                }
+                continue;
+            };
+            assert_eq!(record.text.as_deref(), Some(text(i).as_str()), "{context}");
+            let turn = record.turn.expect("a turn");
+            assert_eq!(
+                (turn.session_id.as_str(), turn.position),
+                (session, start + offset as u32),
+                "{context}"
+            );
+        }
+        let whole = turns.len() - forgettable;
+        assert!(
+            present == whole || (!done(at) && present == 0),
+            "{context}: batch at step {at} is partial ({present}/{whole})"
+        );
+        if !tried(at) {
+            assert_eq!(present, 0, "{context}: batch at step {at} never ran");
+        }
+    }
+    for session in ["talk-a", "talk-b"] {
+        let mut turns: Vec<(u32, String, TurnView)> = (10..19)
+            .filter_map(|i| memory.get(&id(i)).unwrap().map(|r| (i, r)))
+            .filter_map(|(i, r)| r.turn.map(|t| (t.position, id(i), t)))
+            .filter(|(_, _, t)| t.session_id == session)
+            .collect();
+        turns.sort_by_key(|(position, _, _)| *position);
+        for (n, (_, _, turn)) in turns.iter().enumerate() {
+            let previous = n.checked_sub(1).map(|p| turns[p].1.clone());
+            let next = turns.get(n + 1).map(|t| t.1.clone());
+            assert_eq!(
+                (&turn.previous_id, &turn.next_id),
+                (&previous, &next),
+                "{context}: links of {session}"
+            );
+        }
+    }
+}

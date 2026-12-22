@@ -49,6 +49,7 @@ impl Memory {
                     effective_from: stamp.effective_from(),
                     subject: stamp.subject.clone(),
                     superseded_at: edges.iter().map(|edge| edge.effective).min(),
+                    turn: stamp.turn.clone(),
                 });
                 Ok(())
             })?;

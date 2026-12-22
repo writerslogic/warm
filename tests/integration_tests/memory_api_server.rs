@@ -401,3 +401,62 @@ fn observations_count_against_the_tenant_quota() {
     let (status, _) = server.post("remember", "q", &json!({"id": "f", "text": "a fact"}));
     assert_eq!(status, 429);
 }
+
+#[test]
+fn conversation_turns_over_http_are_bounded_idempotent_and_recalled_by_role() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = start(
+        dir.path(),
+        &["--max-batch", "3", "--max-documents-per-tenant", "4"],
+    );
+    let turn = |role: &str, text: &str, axis: usize| json!({"role": role, "text": text, "embedding": unit(axis)});
+    let batch = |start: u32, turns: Vec<Value>| json!({"sessionId": "s", "startPosition": start, "turns": turns});
+    let chat = batch(
+        0,
+        vec![
+            turn("user", "tulips in April", 0),
+            turn("assistant", "tulips like drainage", 1),
+            turn("user", "noted", 2),
+        ],
+    );
+    let (status, first) = server.post("remember", "a", &chat);
+    assert_eq!(status, 200, "{first}");
+    let (status, again) = server.post("remember", "a", &chat);
+    assert_eq!(status, 200);
+    assert_eq!(again["remembered"][0]["created"], false);
+
+    for bad in [
+        batch(3, Vec::new()),
+        batch(3, vec![turn("user", "x", 0); 4]),
+        json!({"sessionId": "s", "turns": "no"}),
+        json!({"sessionId": "s", "turns": [{"role": "user", "text": "x", "embedding": [1.0]}]}),
+        json!({"sessionId": "s", "turns": [{"role": "nobody", "text": "x"}]}),
+        json!({"sessionId": "s", "turns": [{"role": "user", "text": "x"}], "facts": []}),
+    ] {
+        let (status, out) = server.post("remember", "a", &bad);
+        assert_eq!(status, 422, "{bad}: {out}");
+    }
+    // Two more turns would pass the quota of four: neither is stored.
+    let over = batch(3, vec![turn("user", "one", 0), turn("user", "two", 0)]);
+    let (status, out) = server.post("remember", "a", &over);
+    assert_eq!(status, 429, "{out}");
+    let (status, out) = server.post("remember", "a", &batch(0, vec![turn("user", "changed", 0)]));
+    assert_eq!(status, 409, "{out}");
+
+    let (status, got) = server.post(
+        "recall",
+        "a",
+        &json!({"query": "tulips", "roles": ["assistant"], "embedding": unit(1), "explain": true,
+                "roleWeights": {"assistant": 2}}),
+    );
+    assert_eq!(status, 200, "{got}");
+    assert_eq!(ids(&got), [first["remembered"][1]["id"].as_str().unwrap()]);
+    assert_eq!(got["results"][0]["turn"]["role"], "assistant");
+    assert_eq!(
+        got["results"][0]["turn"]["previousId"],
+        first["remembered"][0]["id"]
+    );
+    assert_eq!(got["results"][0]["explanation"]["roleFactor"], 2.0);
+    let (status, _) = server.post("recall", "a", &json!({"query": "tulips", "roles": []}));
+    assert_eq!(status, 422);
+}

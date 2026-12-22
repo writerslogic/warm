@@ -64,6 +64,8 @@ struct Ranked {
     status: FactStatus,
     recency: f64,
     historical: f64,
+    /// The role weight, when the caller gave any.
+    role: Option<f64>,
     score: f64,
 }
 
@@ -140,11 +142,31 @@ impl Memory {
     /// ranks them. `options` selects history, an `as_of` or `known_at` time, a subject or
     /// entities, and per-result explanations.
     pub fn recall(&self, query: &str, options: &RecallOptions) -> Result<Vec<Recalled>> {
-        self.check_recall_embedding(options)?;
+        self.check_recall_options(options)?;
         self.with_revision(|| self.recall_once(query, options))
     }
 
-    fn check_recall_embedding(&self, options: &RecallOptions) -> Result<()> {
+    fn check_recall_options(&self, options: &RecallOptions) -> Result<()> {
+        if let Some(roles) = &options.roles {
+            check!(
+                (1..=4).contains(&roles.len())
+                    && roles
+                        .iter()
+                        .enumerate()
+                        .all(|(i, r)| !roles[..i].contains(r)),
+                "roles must name 1..=4 distinct roles"
+            );
+        }
+        if let Some(weights) = &options.role_weights {
+            check!(
+                weights
+                    .values()
+                    .into_iter()
+                    .flatten()
+                    .all(|w| (0.0..=4.0).contains(&w)),
+                "roleWeights must be 0..=4"
+            );
+        }
         if let Some(embedding) = &options.embedding {
             self.check_embedding(embedding, "query embedding")?;
         }
@@ -181,7 +203,7 @@ impl Memory {
                         self.explanation(&index, &run, terms, options, &ranked, Some(position + 1))
                     })
                     .transpose()?;
-                Ok(self.recalled(&index, ranked, explanation))
+                Ok(self.recalled(&index, ranked, options.known_at, explanation))
             })
             .collect()
     }
@@ -193,7 +215,7 @@ impl Memory {
     /// the position in a current-only recall. A fact outside the candidates is still
     /// explained, with `retrieved: false`.
     pub fn explain(&self, query: &str, id: &str, options: &RecallOptions) -> Result<Explanation> {
-        self.check_recall_embedding(options)?;
+        self.check_recall_options(options)?;
         self.with_revision(|| self.explain_once(query, id, options))
     }
 
@@ -276,6 +298,9 @@ impl Memory {
             }),
             chain: self.chain(&index, id)?,
             provenance: None,
+            role_factor: options
+                .role_weights
+                .map(|weights| weights.factor(turn_role(stamp.as_ref()))),
         })
     }
 
@@ -335,6 +360,7 @@ impl Memory {
             supersedes: index_predecessors(&index, id, &known.supersedes),
             superseded_by: sorted_ids(edges),
             metadata: user_metadata(document.metadata),
+            turn: known.turn.map(|turn| index.turn_view(turn, None)),
         }))
     }
 
@@ -394,7 +420,8 @@ impl Memory {
         let indexed = indexed == Some(revision);
         let needs_status = constrained || options.known_at.is_some();
         let temporal = needs_status && (history != HistoryMode::All || options.known_at.is_some());
-        let scoped = options.subject.is_some() || options.entities.is_some();
+        let scoped =
+            options.subject.is_some() || options.entities.is_some() || options.roles.is_some();
         let filtered = options
             .filter
             .as_ref()
@@ -416,6 +443,8 @@ impl Memory {
                                         stamp.entities.iter().any(|known| known == entity.trim())
                                     })
                                 })
+                            }) || options.roles.as_ref().is_some_and(|roles| {
+                                !turn_role(stamp.as_ref()).is_some_and(|role| roles.contains(&role))
                             }) {
                                 return Ok(());
                             }
@@ -478,8 +507,10 @@ impl Memory {
             }
             restrict = Some(eligible);
         }
-        let reorder =
-            !self.recency.is_identity() || (needs_status && self.config.historical_weight != 1.0);
+        let weights = options.role_weights;
+        let reorder = !self.recency.is_identity()
+            || (needs_status && self.config.historical_weight != 1.0)
+            || weights.is_some_and(|w| w.values().into_iter().flatten().any(|v| v != 1.0));
         let wide = reorder || force_wide;
         let fetch = if wide {
             k.max(options.candidate_limit.unwrap_or_else(|| 100.max(k)))
@@ -545,8 +576,9 @@ impl Memory {
             } else {
                 self.config.historical_weight
             };
+            let role = weights.map_or(1.0, |w| w.factor(turn_role(stamp.as_ref())));
             let score = if reorder {
-                hit.score * recency * historical
+                hit.score * recency * historical * role
             } else {
                 hit.score
             };
@@ -556,6 +588,7 @@ impl Memory {
                 status,
                 recency,
                 historical,
+                role: weights.map(|_| role),
                 score,
             });
         }
@@ -617,6 +650,18 @@ impl Memory {
                 None => union,
             });
         }
+        if let Some(roles) = &options.roles {
+            let mut spoken = Vec::new();
+            for (wanted, id) in index.role_ids(roles) {
+                budget.work(1)?;
+                if wanted && allowed.as_ref().is_none_or(|allowed| allowed.contains(id)) {
+                    budget.reserve(id.len().saturating_add(256))?;
+                    spoken.push(id.to_owned());
+                }
+            }
+            spoken.sort_unstable();
+            return Ok(Some(spoken));
+        }
         allowed
             .map(|ids| {
                 let mut owned = Vec::new();
@@ -634,6 +679,7 @@ impl Memory {
         &self,
         index: &Index,
         ranked: Ranked,
+        known_at: Option<Millis>,
         explanation: Option<Explanation>,
     ) -> Recalled {
         let Ranked {
@@ -661,6 +707,7 @@ impl Memory {
             metadata: user_metadata(hit.metadata),
             source_uri: hit.source_uri,
             explanation,
+            turn: known.turn.map(|turn| index.turn_view(turn, known_at)),
         }
     }
 
@@ -704,6 +751,7 @@ impl Memory {
             }),
             chain: self.chain(index, id)?,
             provenance: None,
+            role_factor: ranked.role,
         })
     }
 
@@ -733,6 +781,10 @@ impl Memory {
         });
         Ok(links)
     }
+}
+
+fn turn_role(stamp: Option<&Stamp>) -> Option<TurnRole> {
+    stamp?.turn.as_ref().map(|turn| turn.role)
 }
 
 /// The facts `id` supersedes: its own stamp's list, which the index mirrors.
