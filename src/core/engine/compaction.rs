@@ -496,13 +496,13 @@ impl WarmCore {
             }
             Some(DocumentCheckpoint::Streamed { scratch, .. }) => {
                 job.check_disk(arena.capacity_after_frame(0), checkpoint_len)?;
-                // Already synced under its own name; renaming it in is atomic, and the
-                // directory sync makes the move durable before the generation can publish.
+                // Already synced under its own name; renaming it in is atomic, and
+                // `prepare_compacted` syncs this directory, making the move durable before the
+                // generation can publish.
                 std::fs::rename(
                     scratch.0.join(super::image::FILE),
                     staging.path().join(super::image::FILE),
                 )?;
-                crate::core::durable_file::sync_directory(staging.path())?;
                 job.bytes_written.store(checkpoint_len as u64, Relaxed);
             }
             None => {}
@@ -556,7 +556,7 @@ impl WarmCore {
                 job,
             )?;
         }
-        let mut prepared = arena.finish()?.prepare_compacted()?;
+        let mut prepared = arena.prepare()?;
         job.set_stage(CompactionStage::CatchingUp);
         let mut tail_check = |capacity: usize, _raw: usize| -> Result<()> {
             job.check_disk(capacity, checkpoint_len)?;
