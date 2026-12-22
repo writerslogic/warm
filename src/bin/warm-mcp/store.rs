@@ -916,8 +916,9 @@ impl WarmBackend {
         Ok(json!({"deleted": deleted, "missing": missing}))
     }
 
-    /// `recall` with `token_budget` or `order`. With a budget the hits fill it, taken from
-    /// 200 ranked candidates, and the second value is the account of the packing.
+    /// `recall` with `token_budget` or `order`. With a budget the hits fill it, taken from the
+    /// first 200 of a search wider than a plain recall's, so their order can differ; the second
+    /// value is the account of the packing.
     pub fn recall_packed(
         &self,
         namespace: &str,

@@ -162,7 +162,8 @@ impl Memory {
 
     /// The facts that fill `options.tokenBudget` for `query`, with the account of the packing.
     ///
-    /// The candidates are ranked as recall ranks them; see [`WarmCore::pack_recall`] for the
+    /// The candidates come from a search as wide as `candidateLimit`, so their order can differ
+    /// from that of a recall that asks for fewer results; see [`WarmCore::pack_recall`] for the
     /// selection. `explain` lists every candidate left out, with the reason.
     ///
     /// [`WarmCore::pack_recall`]: crate::core::WarmCore::pack_recall

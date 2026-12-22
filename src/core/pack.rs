@@ -923,6 +923,10 @@ mod tests {
             &"word ".repeat(100),
             &"é".repeat(100),
             &"-=".repeat(100),
+            &format!("a{}b", " ".repeat(500)),
+            &format!("a.{}b", "\n".repeat(500)),
+            &"word \t\r\n  ".repeat(100),
+            &format!("{}end{}", " ".repeat(300), "\n ".repeat(300)),
         ] {
             for cap in [3, 7, 32] {
                 let segments = segments(text, cap);
