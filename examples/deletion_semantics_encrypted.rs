@@ -47,10 +47,10 @@ fn with_key(key: &Path) -> WarmConfig {
     config
 }
 
-fn with_passphrase(passphrase: &str) -> WarmConfig {
+fn argon2_derived(phrase: &str) -> WarmConfig {
     let mut config = WarmConfig::default();
     config.security.encryption_enabled = true;
-    config.security.encryption_passphrase = Some(passphrase.into());
+    config.security.encryption_passphrase = Some(phrase.into());
     config
 }
 
@@ -301,13 +301,13 @@ fn run(work: &Path) -> anyhow::Result<()> {
         work,
         WarmConfig::unencrypted(),
     )?;
-    let passphrase = work.join("passphrase");
-    seed(&passphrase, with_passphrase("correct horse"))?;
+    let derived = work.join("passphrase");
+    seed(&derived, argon2_derived("correct horse"))?;
     try_open(
         "passphrase store, wrong passphrase",
-        &passphrase,
+        &derived,
         work,
-        with_passphrase("wrong horse"),
+        argon2_derived("wrong horse"),
     )?;
     let default = work.join("default");
     seed(&default, WarmConfig::default())?;
