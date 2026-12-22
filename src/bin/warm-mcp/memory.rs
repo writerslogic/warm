@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use writerslogic_warm::core::memory_api::{RoleWeights, TurnRole};
+use writerslogic_warm::core::memory_api::{RecallOrder, RoleWeights, TurnRole};
 
 /// Structured failure with a stable machine-readable code.
 #[derive(Debug, Clone, Serialize)]
@@ -183,6 +183,47 @@ pub struct SearchReq {
     pub role_weights: Option<RoleWeights>,
 }
 
+/// The budget options of `recall`.
+#[derive(Debug, Clone, Default)]
+pub struct PackArgs {
+    pub token_budget: Option<u32>,
+    pub passage_tokens: Option<u32>,
+    pub dedupe: Option<bool>,
+    pub neighbors: Option<bool>,
+    pub order: Option<RecallOrder>,
+    /// The caller's `k`, which caps a budgeted result and has no default.
+    pub limit: Option<usize>,
+}
+
+impl PackArgs {
+    pub fn validate(&self, limits: &Limits) -> Res<()> {
+        let Some(budget) = self.token_budget else {
+            if self.passage_tokens.is_some() || self.dedupe.is_some() || self.neighbors.is_some() {
+                return Err(Fail::invalid(
+                    "passage_tokens, dedupe and neighbors need token_budget",
+                ));
+            }
+            return Ok(());
+        };
+        if !(1..=200_000).contains(&budget) {
+            return Err(Fail::invalid("token_budget must be 1..=200000"));
+        }
+        if self
+            .passage_tokens
+            .is_some_and(|tokens| !(32..=8192).contains(&tokens))
+        {
+            return Err(Fail::invalid("passage_tokens must be 32..=8192"));
+        }
+        if self
+            .limit
+            .is_some_and(|k| !(1..=limits.max_top_k).contains(&k))
+        {
+            return Err(Fail::invalid(format!("k must be 1..={}", limits.max_top_k)));
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Hit {
     pub memory: Memory,
@@ -191,6 +232,9 @@ pub struct Hit {
     pub lexical_score: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub semantic_score: Option<f64>,
+    /// Present in a budgeted recall.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub packed: Option<Value>,
 }
 
 #[derive(Debug, Clone, Default)]

@@ -9,11 +9,11 @@ use std::fmt::Write as _;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use writerslogic_warm::core::memory_api::{RoleWeights, TurnRole};
+use writerslogic_warm::core::memory_api::{RecallOrder, RoleWeights, TurnRole};
 
 use crate::memory::{
-    preview, Fail, ForgetReq, Limits, ListReq, Memory, RememberReq, Res, SearchReq, TurnItem,
-    TurnsReq, MAX_SESSION_BYTES, MAX_TURNS,
+    preview, Fail, ForgetReq, Limits, ListReq, Memory, PackArgs, RememberReq, Res, SearchReq,
+    TurnItem, TurnsReq, MAX_SESSION_BYTES, MAX_TURNS,
 };
 use crate::store::WarmBackend;
 
@@ -152,7 +152,16 @@ fn hit_schema() -> Value {
             "memory": memory_schema(),
             "score": {"type": "number", "description": "Relative combined rank score, not a probability."},
             "lexical_score": {"type": "number", "description": "Lexical ranking contribution."},
-            "semantic_score": {"type": "number", "description": "Semantic ranking contribution when a model is configured."}
+            "semantic_score": {"type": "number", "description": "Semantic ranking contribution when a model is configured."},
+            "packed": output_schema(json!({
+                "tokens": {"type": "integer", "description": "Estimated tokens of the returned text."},
+                "passage": output_schema(json!({
+                    "start_byte": {"type": "integer"}, "end_byte": {"type": "integer"},
+                    "start_utf16": {"type": "integer"}, "end_utf16": {"type": "integer"},
+                    "start_char": {"type": "integer"}, "end_char": {"type": "integer"}
+                }), &["start_byte", "end_byte", "start_utf16", "end_utf16", "start_char", "end_char"]),
+                "neighbor_of": {"type": "string"}
+            }), &["tokens"])
         }),
         &["memory", "score", "lexical_score"],
     )
@@ -225,11 +234,24 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
                 "tags": tags,
                 "min_score": {"type": "number", "minimum": 0, "maximum": 1, "description": "Drop hits below this relative rank score (0 to 1); this is not a probability."},
                 "roles": roles,
-                "role_weights": role_weights
+                "role_weights": role_weights,
+                "token_budget": {"type": "integer", "minimum": 1, "maximum": 200000, "description": "Fill up to this many estimated tokens of text instead of returning `k` results; `k` then only caps them."},
+                "passage_tokens": {"type": "integer", "minimum": 32, "maximum": 8192, "default": 1024, "description": "With `token_budget`: longer memories are returned as their best matching passage."},
+                "dedupe": {"type": "boolean", "default": true, "description": "With `token_budget`: leave out near-duplicates."},
+                "neighbors": {"type": "boolean", "default": false, "description": "With `token_budget`: add the turns directly before and after included turns while budget remains."},
+                "order": {"type": "string", "enum": ["relevance", "chronological"], "default": "relevance", "description": "Order of the results; chronological is by creation time."}
             }), &["query"]),
             "outputSchema": output_schema(json!({
                 "count": {"type": "integer", "description": "Number of returned hits."},
-                "results": {"type": "array", "items": hit_schema(), "description": "Ranked hits with full memory text."}
+                "results": {"type": "array", "items": hit_schema(), "description": "Ranked hits with full memory text, or passages under `token_budget`."},
+                "packing": output_schema(json!({
+                    "token_budget": {"type": "integer"},
+                    "tokens_used": {"type": "integer"},
+                    "estimator": {"type": "string"},
+                    "candidates": {"type": "integer"},
+                    "coverage": {"type": "number", "description": "Share of the query words' weight found in the best single result; not a confidence."},
+                    "top_semantic_score": {"type": "number"}
+                }), &["token_budget", "tokens_used", "estimator", "candidates"])
             }), &["count", "results"]),
             "annotations": {"title": "Recall matching memories", "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
         }),
@@ -384,6 +406,11 @@ struct RecallArgs {
     min_score: Option<f64>,
     roles: Option<Vec<TurnRole>>,
     role_weights: Option<RoleWeights>,
+    token_budget: Option<u32>,
+    passage_tokens: Option<u32>,
+    dedupe: Option<bool>,
+    neighbors: Option<bool>,
+    order: Option<RecallOrder>,
     namespace: Option<String>,
 }
 
@@ -556,13 +583,23 @@ pub fn call(
         }
         "recall" | "search" => {
             let is_recall = name == "recall";
-            let (ns, req) = if is_recall {
+            let (ns, req, pack) = if is_recall {
                 let a: RecallArgs = parse(arguments)?;
+                let pack = PackArgs {
+                    token_budget: a.token_budget,
+                    passage_tokens: a.passage_tokens,
+                    dedupe: a.dedupe,
+                    neighbors: a.neighbors,
+                    order: a.order,
+                    limit: a.k,
+                };
+                // A budgeted recall has no default `k`; `req.k` is replaced by the pool.
+                let default_k = if pack.token_budget.is_some() { 1 } else { 5 };
                 (
                     exposure.resolve_namespace(a.namespace.as_deref())?,
                     SearchReq {
                         query: a.query,
-                        k: a.k.unwrap_or(5),
+                        k: a.k.unwrap_or(default_k),
                         tags: a.tags,
                         filter: Map::new(),
                         min_score: a.min_score,
@@ -572,6 +609,7 @@ pub fn call(
                         roles: a.roles,
                         role_weights: a.role_weights,
                     },
+                    Some(pack),
                 )
             } else {
                 let a: SearchArgs = parse(arguments)?;
@@ -589,10 +627,17 @@ pub fn call(
                         roles: a.roles,
                         role_weights: a.role_weights,
                     },
+                    None,
                 )
             };
             req.validate(limits)?;
-            let hits = backend.search(&ns, req)?;
+            let (hits, packing) = match &pack {
+                Some(pack) => {
+                    pack.validate(limits)?;
+                    backend.recall_packed(&ns, req, pack)?
+                }
+                None => (backend.search(&ns, req)?, None),
+            };
             let results: Vec<Value> = hits
                 .iter()
                 .map(|h| {
@@ -605,9 +650,11 @@ pub fn call(
                     value
                 })
                 .collect();
-            Ok(Output::data(
-                json!({"count": results.len(), "results": results}),
-            ))
+            let mut out = json!({"count": results.len(), "results": results});
+            if let Some(packing) = packing {
+                out["packing"] = packing;
+            }
+            Ok(Output::data(out))
         }
         "get" => {
             let a: GetArgs = parse(arguments)?;
@@ -1093,6 +1140,89 @@ mod tests {
                 "{bad:?}"
             );
         }
+    }
+
+    #[test]
+    fn recall_fills_a_token_budget_with_passages_and_neighbors() {
+        let dir = tempfile::tempdir().unwrap();
+        let (backend, mut limits) = export_fixture(dir.path(), 0);
+        limits.max_top_k = 10;
+        limits.max_page = 100;
+        let exposure = exposure(&[], false, false).unwrap();
+        let run = |name: &str, arguments: Value| {
+            call(
+                &backend,
+                &exposure,
+                &limits,
+                name,
+                arguments.as_object().cloned(),
+            )
+            .map(|out| out.structured)
+        };
+        let long = format!(
+            "{}The spare key is under the flowerpot.",
+            "The weather stayed mild all week. ".repeat(12)
+        );
+        let batch = json!({"session_id": "s", "turns": [
+            {"role": "assistant", "text": "Where did you leave it?"},
+            {"role": "user", "text": long},
+            {"role": "assistant", "text": "Noted."},
+        ]});
+        let stored = run("remember", batch).unwrap();
+        let hit = stored["turns"][1]["id"].as_str().unwrap().to_string();
+        // Without a budget the reply has no packing fields.
+        let plain = run("recall", json!({"query": "spare key flowerpot"})).unwrap();
+        assert!(plain.get("packing").is_none());
+        assert!(plain["results"][0].get("packed").is_none());
+
+        let arguments = json!({"query": "spare key flowerpot", "token_budget": 100,
+            "passage_tokens": 32, "neighbors": true, "order": "chronological"});
+        let packed = run("recall", arguments).unwrap();
+        assert_eq!(packed["packing"]["estimator"], "warm-tokens-1");
+        assert_eq!(packed["count"], 3);
+        let results = packed["results"].as_array().unwrap();
+        assert_eq!(results[1]["memory"]["id"], hit.as_str());
+        let text = results[1]["memory"]["text"].as_str().unwrap();
+        assert!(text.ends_with("under the flowerpot."), "{text}");
+        let start = results[1]["packed"]["passage"]["start_char"]
+            .as_u64()
+            .unwrap() as usize;
+        assert!(long.chars().skip(start).eq(text.chars()), "{text}");
+        assert_eq!(results[1]["memory"]["bytes"], long.len());
+        assert_eq!(results[0]["packed"]["neighbor_of"], hit.as_str());
+        let used: u64 = results
+            .iter()
+            .map(|r| r["packed"]["tokens"].as_u64().unwrap())
+            .sum();
+        assert_eq!(packed["packing"]["tokens_used"], used);
+        // `k` has no default under a budget and caps when given.
+        let capped = run(
+            "recall",
+            json!({"query": "spare key flowerpot", "token_budget": 1000, "neighbors": true, "k": 2}),
+        )
+        .unwrap();
+        assert_eq!(capped["count"], 2);
+        // Neighbors pass the role filter.
+        let users = run(
+            "recall",
+            json!({"query": "spare key", "token_budget": 1000, "neighbors": true, "roles": ["user"]}),
+        )
+        .unwrap();
+        assert_eq!(users["count"], 1);
+        for arguments in [
+            json!({"query": "q", "token_budget": 0}),
+            json!({"query": "q", "token_budget": 200_001}),
+            json!({"query": "q", "token_budget": 10, "passage_tokens": 31}),
+            json!({"query": "q", "token_budget": 10, "k": 11}),
+            json!({"query": "q", "dedupe": false}),
+        ] {
+            assert_eq!(
+                run("recall", arguments.clone()).unwrap_err().code,
+                "invalid_argument",
+                "{arguments}"
+            );
+        }
+        assert!(run("search", json!({"query": "q", "token_budget": 10})).is_err());
     }
 
     #[test]

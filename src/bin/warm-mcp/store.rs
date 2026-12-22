@@ -12,7 +12,12 @@ use parking_lot::{Condvar, Mutex};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use writerslogic_warm::core::experience;
-use writerslogic_warm::core::memory_api::{default_turn_id, RoleWeights, TurnRole};
+use writerslogic_warm::core::memory_api::{
+    default_turn_id, FactStatus, PackedResult, PackingSummary, RecallOrder, RoleWeights, TurnRole,
+};
+use writerslogic_warm::core::pack::{
+    PackItem, PackRequest, PackSource, DEFAULT_CANDIDATES, DEFAULT_PASSAGE_TOKENS,
+};
 use writerslogic_warm::core::query_limits::QueryLimitExceeded;
 use writerslogic_warm::core::WarmConfig;
 use writerslogic_warm::{
@@ -20,8 +25,8 @@ use writerslogic_warm::{
 };
 
 use crate::memory::{
-    Fail, ForgetOut, ForgetReq, Hit, Limits, ListReq, Memory, Page, RememberOut, RememberReq, Res,
-    SearchReq, Turn, TurnOut, TurnsOut, TurnsReq, RESERVED,
+    Fail, ForgetOut, ForgetReq, Hit, Limits, ListReq, Memory, PackArgs, Page, RememberOut,
+    RememberReq, Res, SearchReq, Turn, TurnOut, TurnsOut, TurnsReq, RESERVED,
 };
 
 const K_CREATED: &str = "hms.created";
@@ -539,6 +544,66 @@ fn record_memory(record: &DocumentRecord) -> Memory {
     )
 }
 
+fn pack_item(memory: &Memory, semantic_score: Option<f64>) -> PackItem {
+    PackItem {
+        id: memory.id.clone(),
+        text: Some(memory.text.clone()),
+        role: memory.turn.as_ref().map(|turn| turn.role),
+        status: FactStatus::Current,
+        event_time: None,
+        time: (memory.created_at != 0).then_some(memory.created_at),
+        session: memory
+            .turn
+            .as_ref()
+            .map(|turn| (turn.session_id.clone(), turn.position)),
+        // A region or an effect row of the experience core is delivered whole.
+        cuttable: !(memory.created_at == 0 && memory.id.starts_with("experience:")),
+        semantic_score,
+    }
+}
+
+/// The key of chronological order: undated last, then creation time, session, position and id.
+fn chronological(memory: &Memory) -> (bool, i64, Option<(&str, u32)>, &str) {
+    let turn = memory.turn.as_ref();
+    (
+        memory.created_at == 0,
+        memory.created_at,
+        turn.map(|t| (t.session_id.as_str(), t.position)),
+        &memory.id,
+    )
+}
+
+fn packed_json(packed: &PackedResult) -> Value {
+    let mut out = json!({"tokens": packed.tokens});
+    if let Some(p) = packed.passage {
+        out["passage"] = json!({
+            "start_byte": p.start_byte, "end_byte": p.end_byte,
+            "start_utf16": p.start_utf16, "end_utf16": p.end_utf16,
+            "start_char": p.start_char, "end_char": p.end_char,
+        });
+    }
+    if let Some(of) = &packed.neighbor_of {
+        out["neighbor_of"] = json!(of);
+    }
+    out
+}
+
+fn packing_json(summary: &PackingSummary) -> Value {
+    let mut out = json!({
+        "token_budget": summary.token_budget,
+        "tokens_used": summary.tokens_used,
+        "estimator": summary.estimator,
+        "candidates": summary.candidates,
+    });
+    if let Some(coverage) = summary.coverage {
+        out["coverage"] = json!(coverage);
+    }
+    if let Some(score) = summary.top_semantic_score {
+        out["top_semantic_score"] = json!(score);
+    }
+    out
+}
+
 /// Multiplies each turn's score by its role's weight and re-sorts, ties keeping search order.
 /// Dividing by the largest weight keeps scores in 0..=1.
 fn reweight(results: &mut [DocumentResult], weights: RoleWeights) {
@@ -830,6 +895,96 @@ impl WarmBackend {
         Ok(json!({"deleted": deleted, "missing": missing}))
     }
 
+    /// `recall` with `token_budget` or `order`. With a budget the hits fill it, taken from
+    /// 200 ranked candidates, and the second value is the account of the packing.
+    pub fn recall_packed(
+        &self,
+        namespace: &str,
+        mut req: SearchReq,
+        args: &PackArgs,
+    ) -> Res<(Vec<Hit>, Option<Value>)> {
+        let Some(budget) = args.token_budget else {
+            let mut hits = self.search(namespace, req)?;
+            if args.order == Some(RecallOrder::Chronological) {
+                hits.sort_by(|a, b| chronological(&a.memory).cmp(&chronological(&b.memory)));
+            }
+            return Ok((hits, None));
+        };
+        req.k = DEFAULT_CANDIDATES as usize;
+        let (query, tags, roles) = (req.query.clone(), req.tags.clone(), req.roles.clone());
+        let store = self.store(namespace)?;
+        let ranked = self.search(namespace, req)?;
+        let candidates: Vec<PackItem> = ranked
+            .iter()
+            .map(|hit| pack_item(&hit.memory, hit.semantic_score))
+            .collect();
+        let request = PackRequest {
+            token_budget: budget,
+            passage_tokens: args.passage_tokens.unwrap_or(DEFAULT_PASSAGE_TOKENS),
+            dedupe: args.dedupe.unwrap_or(true),
+            limit: args.limit,
+            order: args.order.unwrap_or_default(),
+        };
+        let with_neighbors = args.neighbors.unwrap_or(false);
+        let mut adjacent: HashMap<String, Memory> = HashMap::new();
+        let turns: HashMap<&str, &Turn> = ranked
+            .iter()
+            .filter_map(|hit| Some((hit.memory.id.as_str(), hit.memory.turn.as_ref()?)))
+            .collect();
+        let outcome = store
+            .core
+            .pack_recall(&query, &candidates, &request, |id| {
+                let mut items = Vec::new();
+                let Some(turn) = turns.get(id).filter(|_| with_neighbors) else {
+                    return Ok(items);
+                };
+                let positions = [turn.position.checked_sub(1), turn.position.checked_add(1)];
+                for position in positions.into_iter().flatten() {
+                    let next = default_turn_id(&turn.session_id, position);
+                    let Some(record) = store.core.get_document(&next)? else {
+                        continue;
+                    };
+                    let memory = record_memory(&record);
+                    let eligible = memory.turn.as_ref().is_some_and(|other| {
+                        other.session_id == turn.session_id
+                            && other.position == position
+                            && roles
+                                .as_ref()
+                                .is_none_or(|roles| roles.contains(&other.role))
+                    }) && tags.iter().all(|tag| memory.tags.contains(tag));
+                    if eligible {
+                        items.push(pack_item(&memory, None));
+                        adjacent.insert(next, memory);
+                    }
+                }
+                Ok(items)
+            })
+            .map_err(Fail::internal)?;
+        let mut ranked: Vec<Option<Hit>> = ranked.into_iter().map(Some).collect();
+        let hits = outcome
+            .included
+            .into_iter()
+            .map(|item| {
+                let hit = match &item.source {
+                    PackSource::Candidate(i) => ranked[*i].take(),
+                    PackSource::Neighbor(id) => adjacent.remove(id).map(|memory| Hit {
+                        memory,
+                        score: 0.0,
+                        lexical_score: 0.0,
+                        semantic_score: None,
+                        packed: None,
+                    }),
+                };
+                let mut hit =
+                    hit.ok_or_else(|| Fail::internal("packing selected a memory twice"))?;
+                hit.memory.text = item.text;
+                hit.packed = Some(packed_json(&item.packed));
+                Ok(hit)
+            })
+            .collect::<Res<Vec<_>>>()?;
+        Ok((hits, Some(packing_json(&outcome.summary))))
+    }
+
     pub fn search(&self, namespace: &str, req: SearchReq) -> Res<Vec<Hit>> {
         let store = self.store(namespace)?;
         let mut filter = tag_filter(&req.tags, &req.filter);
@@ -941,6 +1096,7 @@ impl WarmBackend {
                 score: r.score,
                 lexical_score: r.lexical_score,
                 semantic_score: r.semantic_score,
+                packed: None,
             })
             .collect())
     }
