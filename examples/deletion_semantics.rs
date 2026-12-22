@@ -445,7 +445,7 @@ fn exp3() -> anyhow::Result<()> {
         names.insert(s);
     }
     let names: Vec<String> = names.into_iter().collect();
-    let secret = names[613].clone();
+    let surname = names[613].clone();
     let pin = "7394";
 
     let dir = fresh("e3");
@@ -465,7 +465,7 @@ fn exp3() -> anyhow::Result<()> {
     let mut docs: Vec<DocumentInput> = (0..500).map(|i| doc(format!("d{i}"), filler(i))).collect();
     docs.push(doc(
         "target".into(),
-        format!("patient {secret} was admitted on tuesday and the door code is {pin}"),
+        format!("patient {surname} was admitted on tuesday and the door code is {pin}"),
     ));
     warm.memorize_documents(docs)?;
     drop(warm);
@@ -484,7 +484,7 @@ fn exp3() -> anyhow::Result<()> {
     );
     println!(
         "    raw scan of the copy: files containing the surname = {:?}",
-        scan(&copy, &secret)
+        scan(&copy, &surname)
     );
     println!(
         "    raw scan of the copy: files containing 'admitted'  = {:?}",
@@ -508,7 +508,7 @@ fn exp3() -> anyhow::Result<()> {
         ("tuesday", "uesday"),
         ("door", "oor"),
         ("roadmap", "oadmap"),
-        (secret.as_str(), &secret[1..]),
+        (surname.as_str(), &surname[1..]),
     ] {
         println!(
             "    raw scan of the copy: files containing {stored:?} (the stored suffix of {term:?}) = {:?}",
@@ -534,7 +534,7 @@ fn exp3() -> anyhow::Result<()> {
         }
     }
     println!("[B] surname dictionary attack: {} candidates, {} matched, recovered={:?} in document {:?}, correct={}, {:.0} ms",
-        names.len(), matched.len(), matched, where_found, matched == vec![secret.clone()], t.elapsed().as_secs_f64() * 1e3);
+        names.len(), matched.len(), matched, where_found, matched == vec![surname.clone()], t.elapsed().as_secs_f64() * 1e3);
 
     // C. brute force the 4-digit code: 10,000 candidates.
     let t = std::time::Instant::now();
@@ -558,7 +558,7 @@ fn exp3() -> anyhow::Result<()> {
             .unwrap_or(0.0)
     };
     let truth = score(&format!(
-        "patient {secret} was admitted on tuesday and the door code is {pin}"
+        "patient {surname} was admitted on tuesday and the door code is {pin}"
     ));
     const DAYS: [&str; 6] = [
         "monday",
