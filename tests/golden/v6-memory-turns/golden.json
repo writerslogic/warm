@@ -1,0 +1,72 @@
+{
+  "audit": false,
+  "description": "Conversation turns written by the memory API: the turn object in the mem1 stamp, one turn whose stamp overflowed into the _mem metadata key, and a forgotten middle turn.",
+  "dimensions": 1024,
+  "embeddingSpace": null,
+  "encrypted": false,
+  "expect": {
+    "facts": [
+      {
+        "id": "turn-0",
+        "stampStyle": "version",
+        "text": "When does the ferry leave"
+      },
+      {
+        "id": "turn-3",
+        "stampStyle": "metadata",
+        "text": "A turn that mentions very many entities"
+      }
+    ],
+    "forgotten": [
+      "turn-1"
+    ],
+    "recalls": [
+      {
+        "query": "when does the ferry leave",
+        "top": "turn-0"
+      }
+    ],
+    "turns": [
+      {
+        "id": "turn-0",
+        "turn": {
+          "nextId": "turn-2",
+          "position": 0,
+          "role": "user",
+          "sessionId": "ferry"
+        }
+      },
+      {
+        "id": "turn-2",
+        "turn": {
+          "nextId": "turn-3",
+          "position": 2,
+          "previousId": "turn-0",
+          "role": "tool",
+          "sessionId": "ferry"
+        }
+      },
+      {
+        "id": "turn-3",
+        "turn": {
+          "position": 3,
+          "previousId": "turn-2",
+          "role": "system",
+          "sessionId": "ferry"
+        }
+      }
+    ]
+  },
+  "features": [],
+  "name": "v6-memory-turns",
+  "padTo": {
+    "vectors_data.bin/gen-2583316-1797933174034959005/seg_0.bin": 1048576
+  },
+  "provenance": "current-code",
+  "schema": 6,
+  "storageFormat": 4,
+  "textEncoder": "multiscale-words-v1",
+  "textSegment": 2,
+  "transaction": "HMS-TXN-3",
+  "verifyVerdict": "ok"
+}

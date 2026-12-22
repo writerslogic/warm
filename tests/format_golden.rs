@@ -22,7 +22,9 @@ use format_common::*;
 use serde_json::{json, Value};
 use writerslogic_warm::core::admin::migrate_store;
 use writerslogic_warm::core::format::{self, verify_path, Verdict, VerifyOptions};
-use writerslogic_warm::core::memory_api::{Clock, Memory, RecallOptions, RememberInput};
+use writerslogic_warm::core::memory_api::{
+    Clock, ForgetOptions, ForgetScope, Memory, RecallOptions, RememberInput, Turn, TurnRole,
+};
 use writerslogic_warm::core::WarmConfig;
 use writerslogic_warm::{DocumentInput, EntangledHVec, WarmCore};
 
@@ -39,6 +41,7 @@ enum Kind {
     Embed,
     VectorRecords,
     Memory,
+    Turns,
     Governance,
 }
 
@@ -137,6 +140,15 @@ fn specs() -> Vec<Spec> {
             description: "Facts written by the memory API: a mem1 version stamp, a supersession \
                           link, entities, and one fact whose stamp overflowed into the _mem \
                           metadata key.",
+            ..BASE
+        },
+        Spec {
+            name: "v6-memory-turns",
+            kind: Kind::Turns,
+            description: "Conversation turns written by the memory API: the turn object in the \
+                          mem1 stamp, one turn whose stamp overflowed into the _mem metadata key, \
+                          and a forgotten middle turn.",
+            schema: 6,
             ..BASE
         },
         Spec {
@@ -408,6 +420,71 @@ fn memory_facts(core: Arc<WarmCore>) -> Result<Value> {
     }))
 }
 
+fn memory_turns(core: Arc<WarmCore>) -> Result<Value> {
+    let memory = Memory::new(core).with_clock(Arc::new(Tick(AtomicI64::new(1_760_000_000_000))));
+    let turn = |position: u32, role: TurnRole, text: &str| RememberInput {
+        id: Some(format!("turn-{position}")),
+        text: text.into(),
+        turn: Some(Turn {
+            session_id: "ferry".into(),
+            position,
+            role,
+        }),
+        ..Default::default()
+    };
+    memory.remember(turn(0, TurnRole::User, "When does the ferry leave"))?;
+    memory.remember(turn(1, TurnRole::Assistant, "The ferry leaves at noon"))?;
+    memory.remember(turn(
+        2,
+        TurnRole::Tool,
+        "Timetable lookup returned one sailing",
+    ))?;
+    memory.remember(RememberInput {
+        entities: Some(
+            (0..80)
+                .map(|n| format!("entity-{n:04}-padding-padding"))
+                .collect(),
+        ),
+        ..turn(
+            3,
+            TurnRole::System,
+            "A turn that mentions very many entities",
+        )
+    })?;
+    // Scrubbed before the store is packed, so opening it has no purge left to run.
+    memory.forget(
+        &ForgetScope::Ids {
+            ids: vec!["turn-1".into()],
+        },
+        &ForgetOptions {
+            synchronous: true,
+            ..Default::default()
+        },
+    )?;
+    let view = |id: &str, position: u32, role: &str, previous: &str, next: &str| {
+        let mut turn = json!({"sessionId": "ferry", "position": position, "role": role});
+        for (key, neighbour) in [("previousId", previous), ("nextId", next)] {
+            if !neighbour.is_empty() {
+                turn[key] = json!(neighbour);
+            }
+        }
+        json!({"id": id, "turn": turn})
+    };
+    Ok(json!({
+        "facts": [
+            {"id": "turn-0", "text": "When does the ferry leave", "stampStyle": "version"},
+            {"id": "turn-3", "text": "A turn that mentions very many entities", "stampStyle": "metadata"},
+        ],
+        "turns": [
+            view("turn-0", 0, "user", "", "turn-2"),
+            view("turn-2", 2, "tool", "turn-0", "turn-3"),
+            view("turn-3", 3, "system", "turn-2", ""),
+        ],
+        "forgotten": ["turn-1"],
+        "recalls": [{"query": "when does the ferry leave", "top": "turn-0"}],
+    }))
+}
+
 fn corpus(name: &str) -> Result<Vec<DocumentInput>> {
     ops::load_corpus(&golden_root().join("corpus").join(name))
 }
@@ -575,14 +652,18 @@ fn build(spec: &Spec, store: &Path) -> Result<Value> {
             )?;
             json!({"vectorRecords":[input]})
         }
-        Kind::Memory => {
-            let facts = memory_facts(core.clone())?;
+        Kind::Memory | Kind::Turns => {
+            let facts = if spec.kind == Kind::Turns {
+                memory_turns(core.clone())?
+            } else {
+                memory_facts(core.clone())?
+            };
             core.flush()?;
             facts
         }
     };
     core.flush()?;
-    if spec.kind != Kind::Memory {
+    if !matches!(spec.kind, Kind::Memory | Kind::Turns) {
         expect["vectorCount"] = json!(core.vector_count());
     }
     drop(core);
@@ -946,6 +1027,20 @@ fn check_memory(core: &Arc<WarmCore>, expect: &Value) -> Result<()> {
                 "recall top {top}"
             );
         }
+    }
+    for expected in expect["turns"].as_array().into_iter().flatten() {
+        let id = expected["id"].as_str().unwrap();
+        let fact = memory
+            .get(id)?
+            .with_context(|| format!("turn {id} not found"))?;
+        let turn = serde_json::to_value(fact.turn)?;
+        ensure!(turn == expected["turn"], "{id}: {turn}");
+    }
+    for id in expect["forgotten"].as_array().into_iter().flatten() {
+        ensure!(
+            memory.get(id.as_str().unwrap())?.is_none(),
+            "{id} was forgotten"
+        );
     }
     for document in expect["facts"].as_array().into_iter().flatten() {
         let id = document["id"].as_str().unwrap();
