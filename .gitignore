@@ -91,6 +91,6 @@ benchmarks/results/**/*.latency.npz
 /benchmarks/ann-benchmarks/campaign/plans/
 /benchmarks/competitive/sbg_fuzz/SHAKEDOWN.md
 /benchmarks/competitive/sbg_fuzz/PR*_EXACTNESS.md
-/benchmarks/results/competitive/*/NOTES.md
-/benchmarks/results/competitive/*/REPORT.md
+/benchmarks/results/competitive/local-repin-20261103/NOTES.md
+/benchmarks/results/competitive/local-repin-20261103/REPORT.md
 /benchmarks/results/vibe_v1/**/logs/
