@@ -36,8 +36,10 @@ memory API wrote.
 | `explain` | Says why a given fact was or was not returned for a query. |
 | `forget` | Removes facts by subject, ID or scope. It removes them from the store, not from what a model inferred. |
 
-Forgetting is not secure erasure: removed records can remain in obsolete segments, snapshots and
-backups until compaction and backup rotation remove them.
+Forgetting is not secure erasure. By default a removed record stays in the journal until the next
+compaction or open overwrites it, or until `forget` returns with `synchronous: true`. Removed records
+can remain in snapshots and backups until backup rotation removes them. See
+[what a delete leaves behind](reference/deletion-semantics.md).
 
 ## Experience core
 
@@ -88,5 +90,5 @@ file names, sizes, topology or salts. Details and the opt-out are in
 [security](security.md#encryption-at-rest).
 
 Sketches and term counts are not encryption: the encoder is public and deterministic, so anyone
-holding a store can test candidate texts. `storeText: false` keeps term counts, IDs and
-supplied embeddings. Treat embeddings as sensitive as the text.
+holding a store can test candidate texts. `storeText: false` keeps the stemmed terms and their
+counts, IDs and supplied embeddings. Treat embeddings as sensitive as the text.

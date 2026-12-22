@@ -1,0 +1,22 @@
+== image: logical
+FILES logical: purged=false files with marker=["vectors_data.bin/seg_0.bin"]
+RAW IMAGE logical   deleted : 1 hits, 1 for the first 12 bytes, 1 without the first 5
+RAW IMAGE logical   survivor: 2 hits, 2 for the first 12 bytes, 2 without the first 5
+== image: compacted
+FILES compacted: purged=false files with marker=[]
+RAW IMAGE compacted deleted : 1 hits, 1 for the first 12 bytes, 1 without the first 5
+RAW IMAGE compacted survivor: 3 hits, 3 for the first 12 bytes, 3 without the first 5
+== image: purged
+FILES purged: purged=true files with marker=[]
+RAW IMAGE purged    deleted : 0 hits, 0 for the first 12 bytes, 0 without the first 5
+RAW IMAGE purged    survivor: 3 hits, 3 for the first 12 bytes, 3 without the first 5
+== image: all
+FILES logical: purged=false files with marker=["vectors_data.bin/seg_0.bin"]
+FILES compacted: purged=false files with marker=[]
+FILES purged: purged=true files with marker=[]
+RAW IMAGE logical   deleted : 1 hits, 1 for the first 12 bytes, 1 without the first 5
+RAW IMAGE logical   survivor: 2 hits, 2 for the first 12 bytes, 2 without the first 5
+RAW IMAGE compacted deleted : 0 hits, 0 for the first 12 bytes, 0 without the first 5
+RAW IMAGE compacted survivor: 2 hits, 2 for the first 12 bytes, 2 without the first 5
+RAW IMAGE purged    deleted : 0 hits, 0 for the first 12 bytes, 0 without the first 5
+RAW IMAGE purged    survivor: 3 hits, 3 for the first 12 bytes, 3 without the first 5
