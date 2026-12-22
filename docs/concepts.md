@@ -103,9 +103,10 @@ It keeps its own representation: turns written over MCP are not memory-API facts
 ### Token budget
 
 `recall` with `tokenBudget` (1 to 200,000) returns as much evidence as fits in that many tokens
-instead of `k` results. Without it, recall behaves and replies as before. `recallPacked` in Node and
-`recall_packed` in Rust and Python return the results together with `packing`, the account of the
-budget; over HTTP, `packing` is in the `recall` reply.
+instead of `k` results. Without it, recall behaves and replies as before. The results come with
+`packing`, the account of the budget: use `recallPacked` in Node and the JavaScript client, and
+`recall_packed` in Rust and the Python client. Over HTTP and in the native Python binding, `packing`
+is in the `recall` reply.
 
 Packing does not change ranking. It takes the first `candidateLimit` (default 200) results of the
 recall, with the same filters, roles and weights, and chooses among them. Two orders take turns,

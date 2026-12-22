@@ -21,8 +21,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   passages of long facts, near-duplicate removal, optional neighbouring turns, chronological order,
   an account of what was left out and a query term coverage value. Rank order gets half of the
   budget and relevance per token the other half. Off by default; recall without it is unchanged.
-  `recallPacked` in Node, `recall_packed` in Rust and Python, and `token_budget` on the MCP `recall`
-  tool. `PackedResult`, `PackingExplanation` and `PackingSummary` are new, and struct literals of
+  `recallPacked` in Node, `recall_packed` in Rust and the Python client, `packing` in the native
+  Python `recall` reply, and `token_budget` on the MCP `recall` tool. `PackedResult`, `PackingExplanation` and `PackingSummary` are new, and struct literals of
   `RecallOptions`, `Recalled` and `Explanation` need the new fields.
 
 ### Fixed
