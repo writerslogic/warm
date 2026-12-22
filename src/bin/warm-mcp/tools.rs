@@ -193,7 +193,7 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
         json!({
             "name": "remember",
             "title": "Store memory",
-            "description": "Store a durable fact, decision or preference; use `recall` to find one instead. Omit `id` to create a memory; an existing `id` replaces its text, title, tags and metadata, clearing optional fields you omit. Use `if_version` with a known id to reject concurrent changes, or `create_only` to reject overwrites.",
+            "description": "Store a durable fact, decision or preference; use `recall` to find one instead. Omit `id` to create a memory; an existing `id` replaces its text, title, tags and metadata, clearing optional fields you omit. A conversation turn keeps its session, position and role. Use `if_version` with a known id to reject concurrent changes, or `create_only` to reject overwrites.",
             "inputSchema": schema(exposure, json!({
                 "text": {"type": "string", "maxLength": limits.max_text_bytes, "description": "UTF-8 memory content; must be nonblank unless `allow_empty` is true. The server also enforces a byte limit and a 4,096-word limit."},
                 "id": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Stable id; replaces an existing memory with this id."},

@@ -658,7 +658,16 @@ impl WarmBackend {
             .as_ref()
             .and_then(|d| d.metadata.as_object())
             .map_or(now, |m| ms_of(m, K_CREATED));
-        let (input, version) = document(&id, &req, Map::new(), created, now)?;
+        // An update cannot name the turn fields, so a turn keeps the ones it was stored with.
+        let turn: Map<String, Value> = existing
+            .as_ref()
+            .and_then(|d| d.metadata.as_object())
+            .into_iter()
+            .flatten()
+            .filter(|(key, _)| [K_ROLE, K_SESSION, K_POSITION].contains(&key.as_str()))
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect();
+        let (input, version) = document(&id, &req, turn, created, now)?;
         store.core.memorize_document(input).map_err(|error| {
             Self::committed_write(
                 error,
@@ -1108,7 +1117,7 @@ impl WarmBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::memory::test_limits;
+    use crate::memory::{test_limits, TurnItem};
 
     fn backend(dir: &Path) -> WarmBackend {
         backend_with(dir, false)
@@ -1250,6 +1259,46 @@ mod tests {
 
     fn ids(page: &Page) -> Vec<&str> {
         page.memories.iter().map(|m| m.id.as_str()).collect()
+    }
+
+    #[test]
+    fn updating_a_turn_by_id_keeps_its_session_position_and_role() {
+        let dir = tempfile::tempdir().unwrap();
+        let b = backend(dir.path());
+        let stored = b
+            .remember_turns(
+                "t",
+                TurnsReq {
+                    session_id: "s".into(),
+                    start_position: 3,
+                    turns: vec![TurnItem {
+                        role: TurnRole::User,
+                        text: "the ferry leaves at noon".into(),
+                        metadata: Map::new(),
+                    }],
+                },
+            )
+            .unwrap();
+        let id = stored.turns[0].id.clone();
+        let before = b.get("t", &id).unwrap().unwrap();
+        put(&b, &id, "the ferry leaves at one", &[]);
+        let after = b.get("t", &id).unwrap().unwrap();
+        assert_eq!(after.text, "the ferry leaves at one");
+        assert_eq!(after.turn, before.turn);
+        let hits = b
+            .search(
+                "t",
+                SearchReq {
+                    roles: Some(vec![TurnRole::User]),
+                    ..search_req("ferry", None)
+                },
+            )
+            .unwrap();
+        assert_eq!(hits.len(), 1);
+        // A memory that was not a turn does not become one.
+        put(&b, "plain", "first", &[]);
+        put(&b, "plain", "second", &[]);
+        assert!(b.get("t", "plain").unwrap().unwrap().turn.is_none());
     }
 
     #[test]
