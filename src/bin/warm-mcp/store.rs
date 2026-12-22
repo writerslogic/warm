@@ -9,17 +9,19 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use parking_lot::{Condvar, Mutex};
+use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use writerslogic_warm::core::experience;
+use writerslogic_warm::core::memory_api::{default_turn_id, RoleWeights, TurnRole};
 use writerslogic_warm::core::query_limits::QueryLimitExceeded;
 use writerslogic_warm::core::WarmConfig;
 use writerslogic_warm::{
-    chunk_document, DocumentInput, DocumentRecord, DocumentResult, SearchOptions, WarmCore,
+    chunk_document, BatchOp, DocumentInput, DocumentRecord, DocumentResult, SearchOptions, WarmCore,
 };
 
 use crate::memory::{
     Fail, ForgetOut, ForgetReq, Hit, Limits, ListReq, Memory, Page, RememberOut, RememberReq, Res,
-    SearchReq, RESERVED,
+    SearchReq, Turn, TurnOut, TurnsOut, TurnsReq, RESERVED,
 };
 
 const K_CREATED: &str = "hms.created";
@@ -29,6 +31,9 @@ const K_TAGS: &str = "hms.tags";
 const K_LEAD: &str = "hms.lead";
 const K_TRAIL: &str = "hms.trail";
 const K_BLANK: &str = "hms.blank";
+const K_ROLE: &str = "hms.role";
+const K_SESSION: &str = "hms.session";
+const K_POSITION: &str = "hms.position";
 const TAG_PREFIX: &str = "hms.tag.";
 /// Placeholder word for a blank memory, which the document store would otherwise reject.
 const BLANK_WORD: &str = "_";
@@ -458,6 +463,70 @@ fn memory_from(id: &str, text: Option<&str>, metadata: &Value, version: &str) ->
         created_at: ms_of(meta, K_CREATED),
         updated_at: ms_of(meta, K_UPDATED),
         version: version.to_string(),
+        turn: turn_of(meta),
+    }
+}
+
+fn role_of(meta: &Map<String, Value>) -> Option<TurnRole> {
+    TurnRole::deserialize(meta.get(K_ROLE)?).ok()
+}
+
+fn turn_of(meta: &Map<String, Value>) -> Option<Turn> {
+    let position = meta.get(K_POSITION)?.as_f64()?;
+    Some(Turn {
+        session_id: meta.get(K_SESSION)?.as_str()?.to_string(),
+        // Written from a u32, so the cast is exact.
+        position: position as u32,
+        role: role_of(meta)?,
+    })
+}
+
+/// The document one `remember` stores. `meta` holds the server's keys beyond those every
+/// memory has.
+fn document(
+    id: &str,
+    req: &RememberReq,
+    mut meta: Map<String, Value>,
+    created: i64,
+    now: i64,
+) -> Res<(DocumentInput, String)> {
+    let (text, store_text, extra) = encode_text(req);
+    meta.extend(extra);
+    meta.extend(req.metadata.clone());
+    // Millisecond timestamps are stored as floats: the store indexes every integer
+    // metadata value for filtering, and a unique timestamp per memory would bloat it.
+    meta.insert(K_CREATED.into(), json!(created as f64));
+    meta.insert(K_UPDATED.into(), json!(now as f64));
+    if let Some(title) = &req.title {
+        meta.insert(K_TITLE.into(), json!(title));
+    }
+    let mut tags = req.tags.clone();
+    tags.sort();
+    tags.dedup();
+    for tag in &tags {
+        meta.insert(format!("{TAG_PREFIX}{tag}"), Value::Bool(true));
+    }
+    meta.insert(K_TAGS.into(), json!(tags));
+    let version = fresh_version();
+    let input = DocumentInput {
+        id: id.to_string(),
+        text,
+        source_uri: None,
+        version: Some(version.clone()),
+        metadata: Some(Value::Object(meta)),
+        chunk_words: Some(4096),
+        overlap_words: Some(0),
+        store_text: Some(store_text),
+        embeddings: None,
+        title_weight: None,
+    };
+    match chunk_document(&input) {
+        Ok(chunks) if chunks.len() == 1 => Ok((input, version)),
+        Ok(_) => Err(Fail::new(
+            "too_large",
+            "text does not fit one storage chunk (4096 words, 64 KiB); split it",
+        )),
+        Err(e) => Err(Fail::invalid(format!("invalid memory: {e}"))),
     }
 }
 
@@ -468,6 +537,34 @@ fn record_memory(record: &DocumentRecord) -> Memory {
         &record.metadata,
         &record.version,
     )
+}
+
+/// Multiplies each turn's score by its role's weight and re-sorts, ties keeping search order.
+/// Dividing by the largest weight keeps scores in 0..=1.
+fn reweight(results: &mut [DocumentResult], weights: RoleWeights) {
+    let largest = [
+        weights.user,
+        weights.assistant,
+        weights.system,
+        weights.tool,
+    ]
+    .into_iter()
+    .flatten()
+    .fold(1.0_f64, f64::max);
+    for result in results.iter_mut() {
+        let weight = result
+            .metadata
+            .as_object()
+            .and_then(role_of)
+            .and_then(|role| match role {
+                TurnRole::User => weights.user,
+                TurnRole::Assistant => weights.assistant,
+                TurnRole::System => weights.system,
+                TurnRole::Tool => weights.tool,
+            });
+        result.score *= weight.unwrap_or(1.0) / largest;
+    }
+    results.sort_by(|a, b| b.score.total_cmp(&a.score));
 }
 
 fn dir_size(dir: &Path) -> u64 {
@@ -561,45 +658,7 @@ impl WarmBackend {
             .as_ref()
             .and_then(|d| d.metadata.as_object())
             .map_or(now, |m| ms_of(m, K_CREATED));
-        let (text, store_text, mut meta) = encode_text(&req);
-        meta.extend(req.metadata.clone());
-        // Millisecond timestamps are stored as floats: the store indexes every integer
-        // metadata value for filtering, and a unique timestamp per memory would bloat it.
-        meta.insert(K_CREATED.into(), json!(created as f64));
-        meta.insert(K_UPDATED.into(), json!(now as f64));
-        if let Some(title) = &req.title {
-            meta.insert(K_TITLE.into(), json!(title));
-        }
-        let mut tags = req.tags.clone();
-        tags.sort();
-        tags.dedup();
-        for tag in &tags {
-            meta.insert(format!("{TAG_PREFIX}{tag}"), Value::Bool(true));
-        }
-        meta.insert(K_TAGS.into(), json!(tags));
-        let version = fresh_version();
-        let input = DocumentInput {
-            id: id.clone(),
-            text,
-            source_uri: None,
-            version: Some(version.clone()),
-            metadata: Some(Value::Object(meta)),
-            chunk_words: Some(4096),
-            overlap_words: Some(0),
-            store_text: Some(store_text),
-            embeddings: None,
-            title_weight: None,
-        };
-        match chunk_document(&input) {
-            Ok(chunks) if chunks.len() == 1 => {}
-            Ok(_) => {
-                return Err(Fail::new(
-                    "too_large",
-                    "text does not fit one storage chunk (4096 words, 64 KiB); split it",
-                ))
-            }
-            Err(e) => return Err(Fail::invalid(format!("invalid memory: {e}"))),
-        }
+        let (input, version) = document(&id, &req, Map::new(), created, now)?;
         store.core.memorize_document(input).map_err(|error| {
             Self::committed_write(
                 error,
@@ -616,6 +675,72 @@ impl WarmBackend {
             version,
             created: existing.is_none(),
             bytes: req.text.len(),
+            namespace: namespace.to_string(),
+        })
+    }
+
+    /// Stores consecutive turns in one atomic write. A turn already stored unchanged is left
+    /// as it is; anything else at its id is a conflict and nothing is written.
+    pub fn remember_turns(&self, namespace: &str, req: TurnsReq) -> Res<TurnsOut> {
+        self.writable()?;
+        let store = self.store(namespace)?;
+        let _write = store.gate.lock();
+        let now = now_ms();
+        let mut ops = Vec::new();
+        let mut turns = Vec::with_capacity(req.turns.len());
+        for (index, (position, item)) in (req.start_position..).zip(&req.turns).enumerate() {
+            let id = default_turn_id(&req.session_id, position);
+            let turn = Turn {
+                session_id: req.session_id.clone(),
+                position,
+                role: item.role,
+            };
+            let existing = store.core.get_document(&id).map_err(Fail::internal)?;
+            let (version, created) = match existing.map(|record| record_memory(&record)) {
+                Some(stored)
+                    if stored.turn.as_ref() == Some(&turn)
+                        && stored.text == item.text
+                        && stored.metadata == item.metadata =>
+                {
+                    (stored.version, false)
+                }
+                Some(_) => {
+                    return Err(Fail::new(
+                        "conflict",
+                        "another memory is stored at this session and position",
+                    )
+                    .with(json!({"id": id}))
+                    .at_turn(index))
+                }
+                None => {
+                    let meta = Map::from_iter([
+                        (K_ROLE.to_string(), json!(item.role)),
+                        (K_SESSION.to_string(), json!(req.session_id)),
+                        // A float, as timestamps are, to stay out of integer value indexing.
+                        (K_POSITION.to_string(), json!(f64::from(position))),
+                    ]);
+                    let request = item.request(None);
+                    let (document, version) = document(&id, &request, meta, now, now)
+                        .map_err(|fail| fail.at_turn(index))?;
+                    ops.push(BatchOp::Memorize { document });
+                    (version, true)
+                }
+            };
+            turns.push(TurnOut {
+                id,
+                version,
+                created,
+                bytes: item.text.len(),
+            });
+        }
+        if !ops.is_empty() {
+            let ids: Vec<&str> = turns.iter().map(|t| t.id.as_str()).collect();
+            store.core.write_batch(ops).map_err(|error| {
+                Self::committed_write(error, json!({"ids": ids, "namespace": namespace}))
+            })?;
+        }
+        Ok(TurnsOut {
+            turns,
             namespace: namespace.to_string(),
         })
     }
@@ -698,10 +823,25 @@ impl WarmBackend {
 
     pub fn search(&self, namespace: &str, req: SearchReq) -> Res<Vec<Hit>> {
         let store = self.store(namespace)?;
-        let filter = tag_filter(&req.tags, &req.filter);
+        let mut filter = tag_filter(&req.tags, &req.filter);
+        if let (Some(roles), Some(map)) = (&req.roles, filter.as_object_mut()) {
+            map.insert(K_ROLE.into(), json!({"$in": roles}));
+        }
+        let candidates = (req.k as u32 * 5).clamp(100, 4096);
+        // Weights reorder the candidate pool; without one that is not 1 the search is unchanged.
+        let weights = req.role_weights.filter(|w| {
+            [w.user, w.assistant, w.system, w.tool]
+                .into_iter()
+                .flatten()
+                .any(|v| v != 1.0)
+        });
         let options = SearchOptions {
-            k: Some(req.k as u32),
-            candidate_limit: Some((req.k as u32 * 5).clamp(100, 4096)),
+            k: Some(if weights.is_some() {
+                candidates
+            } else {
+                req.k as u32
+            }),
+            candidate_limit: Some(candidates),
             filter: filter
                 .as_object()
                 .filter(|m| !m.is_empty())
@@ -718,6 +858,11 @@ impl WarmBackend {
                 Some(limit) => Fail::new(QueryLimitExceeded::CODE, limit.to_string()),
                 None => Fail::invalid(format!("search failed: {e:#}")),
             })?;
+        let mut results = results;
+        if let Some(weights) = weights {
+            reweight(&mut results, weights);
+            results.truncate(req.k);
+        }
         // `min_score` applies to the document scores the caller can compare; once regions merge in
         // every score is a rank-fused value relative to the best one.
         let mut results: Vec<DocumentResult> = results
@@ -1013,6 +1158,8 @@ mod tests {
             lexical_weight: None,
             semantic_weight: None,
             fusion: None,
+            roles: None,
+            role_weights: None,
         }
     }
 
@@ -1390,6 +1537,8 @@ mod tests {
                     lexical_weight: None,
                     semantic_weight: None,
                     fusion: None,
+                    roles: None,
+                    role_weights: None,
                 },
             )
             .unwrap()

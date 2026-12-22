@@ -9,8 +9,11 @@ use std::fmt::Write as _;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
+use writerslogic_warm::core::memory_api::{RoleWeights, TurnRole};
+
 use crate::memory::{
-    preview, Fail, ForgetReq, Limits, ListReq, Memory, RememberReq, Res, SearchReq,
+    preview, Fail, ForgetReq, Limits, ListReq, Memory, RememberReq, Res, SearchReq, TurnItem,
+    TurnsReq, MAX_SESSION_BYTES, MAX_TURNS,
 };
 use crate::store::WarmBackend;
 
@@ -123,7 +126,12 @@ fn memory_schema() -> Value {
             "metadata": {"type": "object", "description": "Stored user metadata.", "additionalProperties": true},
             "created_at": {"type": "integer", "description": "Creation time in Unix milliseconds."},
             "updated_at": {"type": "integer", "description": "Last update time in Unix milliseconds."},
-            "version": {"type": "string", "description": "Pass to `remember.if_version` for a conditional update."}
+            "version": {"type": "string", "description": "Pass to `remember.if_version` for a conditional update."},
+            "turn": {"type": "object", "description": "Present for a conversation turn.", "properties": {
+                "session_id": {"type": "string"},
+                "position": {"type": "integer"},
+                "role": {"type": "string", "enum": ["user", "assistant", "system", "tool"]}
+            }, "required": ["session_id", "position", "role"], "additionalProperties": false}
         }),
         &[
             "id",
@@ -156,6 +164,31 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
         "maxItems": limits.max_tags, "description": "Labels; filters match memories carrying every listed tag."});
     let filter = json!({"type": "object", "description": "Exact-match filter on top-level metadata keys.",
         "additionalProperties": true});
+    let roles = json!({"type": "array", "items": {"type": "string", "enum": ["user", "assistant", "system", "tool"]},
+        "minItems": 1, "maxItems": 4, "uniqueItems": true,
+        "description": "Only conversation turns spoken by one of these roles."});
+    let weight = json!({"type": "number", "minimum": 0, "maximum": 4});
+    let role_weights = json!({"type": "object", "description": "Multiply turn scores by role, within the ranked candidates.",
+        "properties": {"user": weight, "assistant": weight, "system": weight, "tool": weight},
+        "additionalProperties": false});
+    let mut remembered = output_schema(
+        json!({
+            "id": {"type": "string", "description": "Id of the stored memory."},
+            "version": {"type": "string", "description": "New version for a later conditional update."},
+            "created": {"type": "boolean", "description": "True when this call created an id."},
+            "bytes": {"type": "integer", "description": "Stored text size in UTF-8 bytes."},
+            "turns": {"type": "array", "description": "One record per turn, in order, when `turns` was sent.", "items": output_schema(json!({
+                "id": {"type": "string"},
+                "version": {"type": "string"},
+                "created": {"type": "boolean"},
+                "bytes": {"type": "integer"}
+            }), &["id", "version", "created", "bytes"])},
+            "namespace": {"type": "string", "description": "Store namespace used for the write."}
+        }),
+        &["namespace"],
+    );
+    remembered["anyOf"] =
+        json!([{"required": ["id", "version", "created", "bytes"]}, {"required": ["turns"]}]);
     let all = vec![
         json!({
             "name": "remember",
@@ -170,15 +203,16 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
                 "if_version": {"type": "string", "description": "Version from `remember` or `get`; write only if the stored version still matches. Cannot combine with `create_only`."},
                 "create_only": {"type": "boolean", "default": false, "description": "Reject the write if the chosen id already exists; cannot combine with `if_version`."},
                 "allow_empty": {"type": "boolean", "default": false, "description": "Permit blank text for file-like use; otherwise blank text is rejected."},
+                "session_id": {"type": "string", "minLength": 1, "maxLength": MAX_SESSION_BYTES, "description": "Conversation that `turns` belong to."},
+                "start_position": {"type": "integer", "minimum": 0, "maximum": u32::MAX, "default": 0, "description": "Position of the first turn in its conversation."},
+                "turns": {"type": "array", "minItems": 1, "maxItems": MAX_TURNS, "description": "Instead of `text`: consecutive turns of one conversation, stored together or not at all. Sending the same turns again stores nothing; other content at a stored position is rejected.", "items": {"type": "object", "properties": {
+                    "role": {"type": "string", "enum": ["user", "assistant", "system", "tool"]},
+                    "text": {"type": "string", "maxLength": limits.max_text_bytes},
+                    "metadata": {"type": "object", "additionalProperties": true}
+                }, "required": ["role", "text"], "additionalProperties": false}},
                 "observation": {"type": "object", "description": "Instead of `text`: one step of an agent trajectory, {episode, step, tree, url?, action?, goal?, outcome?}, where `tree` is a nested {role, name, props?, handle?, children?} accessibility tree. It is stored by the experience core and found by `recall` as a region of a page, with the episodes and steps where it occurred. Bounded in depth, nodes and bytes.", "additionalProperties": true}
             }), &[]),
-            "outputSchema": output_schema(json!({
-                "id": {"type": "string", "description": "Id of the stored memory."},
-                "version": {"type": "string", "description": "New version for a later conditional update."},
-                "created": {"type": "boolean", "description": "True when this call created an id."},
-                "bytes": {"type": "integer", "description": "Stored text size in UTF-8 bytes."},
-                "namespace": {"type": "string", "description": "Store namespace used for the write."}
-            }), &["id", "version", "created", "bytes", "namespace"]),
+            "outputSchema": remembered,
             "annotations": {"title": "Store memory", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
         }),
         json!({
@@ -189,7 +223,9 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
                 "query": {"type": "string", "minLength": 1, "maxLength": 4096, "description": "Natural-language question or phrase to match against stored memories; nonblank, at most 4,096 UTF-8 bytes."},
                 "k": {"type": "integer", "minimum": 1, "maximum": limits.max_top_k, "default": 5, "description": "Maximum number of ranked memories to return."},
                 "tags": tags,
-                "min_score": {"type": "number", "minimum": 0, "maximum": 1, "description": "Drop hits below this relative rank score (0 to 1); this is not a probability."}
+                "min_score": {"type": "number", "minimum": 0, "maximum": 1, "description": "Drop hits below this relative rank score (0 to 1); this is not a probability."},
+                "roles": roles,
+                "role_weights": role_weights
             }), &["query"]),
             "outputSchema": output_schema(json!({
                 "count": {"type": "integer", "description": "Number of returned hits."},
@@ -209,7 +245,9 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
                 "min_score": {"type": "number", "minimum": 0, "maximum": 1, "description": "Drop hits below this relative rank score (0 to 1); this is not a probability."},
                 "lexical_weight": {"type": "number", "minimum": 0, "maximum": 100, "description": "Weight for lexical BM25 ranking before fusion, from 0 to 100."},
                 "semantic_weight": {"type": "number", "minimum": 0, "maximum": 100, "description": "Weight for model-based semantic ranking before fusion, from 0 to 100; requires a configured model."},
-                "fusion": {"type": "string", "enum": ["blend", "rrf"], "description": "How to combine lexical and semantic ranks: weighted score blend or reciprocal rank fusion."}
+                "fusion": {"type": "string", "enum": ["blend", "rrf"], "description": "How to combine lexical and semantic ranks: weighted score blend or reciprocal rank fusion."},
+                "roles": roles,
+                "role_weights": role_weights
             }), &["query"]),
             "outputSchema": output_schema(json!({
                 "count": {"type": "integer", "description": "Number of returned hits."},
@@ -328,6 +366,11 @@ struct RememberArgs {
     create_only: bool,
     #[serde(default)]
     allow_empty: bool,
+    /// The conversation `turns` belong to.
+    session_id: Option<String>,
+    start_position: Option<u32>,
+    /// Consecutive turns, stored instead of `text`.
+    turns: Option<Vec<TurnItem>>,
     namespace: Option<String>,
 }
 
@@ -339,6 +382,8 @@ struct RecallArgs {
     #[serde(default)]
     tags: Vec<String>,
     min_score: Option<f64>,
+    roles: Option<Vec<TurnRole>>,
+    role_weights: Option<RoleWeights>,
     namespace: Option<String>,
 }
 
@@ -355,6 +400,8 @@ struct SearchArgs {
     lexical_weight: Option<f64>,
     semantic_weight: Option<f64>,
     fusion: Option<String>,
+    roles: Option<Vec<TurnRole>>,
+    role_weights: Option<RoleWeights>,
     namespace: Option<String>,
 }
 
@@ -450,6 +497,37 @@ pub fn call(
         "remember" => {
             let a: RememberArgs = parse(arguments)?;
             let ns = exposure.resolve_namespace(a.namespace.as_deref())?;
+            if let Some(turns) = a.turns {
+                if a.text.is_some()
+                    || a.observation.is_some()
+                    || a.id.is_some()
+                    || a.title.is_some()
+                    || !a.tags.is_empty()
+                    || !a.metadata.is_empty()
+                    || a.if_version.is_some()
+                    || a.create_only
+                    || a.allow_empty
+                {
+                    return Err(Fail::invalid(
+                        "turns combine only with session_id, start_position and namespace",
+                    ));
+                }
+                let req = TurnsReq {
+                    session_id: a
+                        .session_id
+                        .ok_or_else(|| Fail::invalid("turns need `session_id`"))?,
+                    start_position: a.start_position.unwrap_or(0),
+                    turns,
+                };
+                req.validate(limits)?;
+                let out = backend.remember_turns(&ns, req)?;
+                return Ok(Output::data(serde_json::to_value(out).unwrap_or_default()));
+            }
+            if a.session_id.is_some() || a.start_position.is_some() {
+                return Err(Fail::invalid(
+                    "session_id and start_position go with `turns`",
+                ));
+            }
             if let Some(observation) = a.observation {
                 if a.text.is_some() || a.id.is_some() || a.title.is_some() || !a.tags.is_empty() {
                     return Err(Fail::invalid(
@@ -491,6 +569,8 @@ pub fn call(
                         lexical_weight: None,
                         semantic_weight: None,
                         fusion: None,
+                        roles: a.roles,
+                        role_weights: a.role_weights,
                     },
                 )
             } else {
@@ -506,6 +586,8 @@ pub fn call(
                         lexical_weight: a.lexical_weight,
                         semantic_weight: a.semantic_weight,
                         fusion: a.fusion,
+                        roles: a.roles,
+                        role_weights: a.role_weights,
                     },
                 )
             };
@@ -813,6 +895,8 @@ mod tests {
                         lexical_weight: None,
                         semantic_weight: None,
                         fusion: None,
+                        roles: None,
+                        role_weights: None,
                     },
                 )
                 .unwrap()
@@ -1009,5 +1093,158 @@ mod tests {
                 "{bad:?}"
             );
         }
+    }
+
+    #[test]
+    fn conversation_turns_are_stored_once_filtered_weighted_and_forgotten() {
+        let dir = tempfile::tempdir().unwrap();
+        let (backend, mut limits) = export_fixture(dir.path(), 0);
+        limits.max_metadata_bytes = 1024;
+        limits.max_top_k = 10;
+        limits.max_page = 100;
+        let exposure = exposure(&[], false, false).unwrap();
+        let run = |name: &str, arguments: Value| {
+            call(
+                &backend,
+                &exposure,
+                &limits,
+                name,
+                arguments.as_object().cloned(),
+            )
+            .map(|out| out.structured)
+        };
+        let batch = json!({"session_id": "s", "turns": [
+            {"role": "user", "text": "The harbor ferry leaves at noon", "metadata": {"n": 1}},
+            {"role": "assistant", "text": "Noted that the harbor ferry leaves at noon"},
+            // Weakest match: blend fusion scores the last candidate 0.
+            {"role": "system", "text": "The session log mentions a ferry and many other unrelated things besides"},
+        ]});
+        let first = run("remember", batch.clone()).unwrap();
+        let ids: Vec<String> = first["turns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| {
+                assert_eq!(t["created"], true);
+                t["id"].as_str().unwrap().to_string()
+            })
+            .collect();
+        assert_eq!(
+            ids[0],
+            writerslogic_warm::core::memory_api::default_turn_id("s", 0)
+        );
+        let retry = run("remember", batch).unwrap();
+        for (again, before) in retry["turns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(first["turns"].as_array().unwrap())
+        {
+            assert_eq!(again["created"], false);
+            assert_eq!(again["version"], before["version"]);
+        }
+
+        let got = run("get", json!({"id": ids[0]})).unwrap();
+        assert_eq!(
+            got["memory"]["turn"],
+            json!({"session_id": "s", "position": 0, "role": "user"})
+        );
+        assert_eq!(got["memory"]["metadata"], json!({"n": 1}));
+
+        let found = |arguments: Value| -> Vec<(String, f64)> {
+            run("search", arguments).unwrap()["results"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|h| {
+                    (
+                        h["memory"]["id"].as_str().unwrap().to_string(),
+                        h["score"].as_f64().unwrap(),
+                    )
+                })
+                .collect()
+        };
+        for name in ["recall", "search"] {
+            let hits = run(
+                name,
+                json!({"query": "harbor ferry", "roles": ["assistant"]}),
+            )
+            .unwrap();
+            assert_eq!(hits["count"], 1, "{name}");
+            assert_eq!(hits["results"][0]["memory"]["turn"]["role"], "assistant");
+        }
+        let weighted = found(json!({"query": "harbor ferry", "role_weights": {"user": 0}}));
+        assert_eq!(weighted[0].0, ids[1]);
+        assert!(weighted
+            .iter()
+            .all(|(_, score)| (0.0..=1.0).contains(score)));
+        assert!(weighted.contains(&(ids[0].clone(), 0.0)));
+
+        for (arguments, code) in [
+            (
+                json!({"session_id": "s", "turns": [{"role": "user", "text": "Other words"}]}),
+                "conflict",
+            ),
+            (
+                json!({"session_id": "s", "start_position": 3, "turns": [
+                    {"role": "user", "text": "A new turn"},
+                    {"role": "user", "text": "  "}]}),
+                "invalid_argument",
+            ),
+            (
+                json!({"session_id": "s", "start_position": 3, "turns": [
+                    {"role": "user", "text": "x", "metadata": {"hms.role": "user"}}]}),
+                "invalid_argument",
+            ),
+            (json!({"session_id": "s", "turns": []}), "invalid_argument"),
+            (
+                json!({"session_id": "", "turns": [{"role": "user", "text": "x"}]}),
+                "invalid_argument",
+            ),
+            (
+                json!({"turns": [{"role": "user", "text": "x"}]}),
+                "invalid_argument",
+            ),
+            (json!({"text": "x", "session_id": "s"}), "invalid_argument"),
+            (
+                json!({"text": "x", "session_id": "s", "turns": [{"role": "user", "text": "x"}]}),
+                "invalid_argument",
+            ),
+            (
+                json!({"session_id": "s", "start_position": u32::MAX, "turns": [
+                {"role": "user", "text": "x"}, {"role": "user", "text": "y"}]}),
+                "invalid_argument",
+            ),
+            (
+                json!({"text": "x", "metadata": {"hms.role": "user"}}),
+                "invalid_argument",
+            ),
+        ] {
+            assert_eq!(
+                run("remember", arguments.clone()).unwrap_err().code,
+                code,
+                "{arguments}"
+            );
+        }
+        for arguments in [
+            json!({"query": "q", "roles": []}),
+            json!({"query": "q", "roles": ["user", "user"]}),
+            json!({"query": "q", "role_weights": {"user": 4.5}}),
+            json!({"query": "q", "role_weights": {"bot": 1}}),
+        ] {
+            assert_eq!(
+                run("recall", arguments).unwrap_err().code,
+                "invalid_argument"
+            );
+        }
+        // Nothing from a rejected batch was stored.
+        assert_eq!(run("list", json!({})).unwrap()["count"], 3);
+
+        run("forget", json!({"ids": [ids[0]]})).unwrap();
+        assert_eq!(
+            run("get", json!({"id": ids[0]})).unwrap_err().code,
+            "not_found"
+        );
+        assert!(found(json!({"query": "harbor ferry", "roles": ["user"]})).is_empty());
     }
 }

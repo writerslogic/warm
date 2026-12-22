@@ -72,6 +72,14 @@ pub(crate) fn ingest_time(version: &str, metadata: &serde_json::Value) -> Option
     stamp::Stamp::from_parts(version, metadata).map(|stamp| stamp.ingest)
 }
 
+/// The id a turn gets when the caller names none: one per (session, position).
+pub fn default_turn_id(session_id: &str, position: u32) -> String {
+    format!(
+        "mem:turn:{}",
+        stamp::stable_hash(&[session_id.as_bytes(), position.to_string().as_bytes()])
+    )
+}
+
 #[cfg(feature = "conversation-memory")]
 pub use conversation::*;
 pub use json::OPERATIONS;

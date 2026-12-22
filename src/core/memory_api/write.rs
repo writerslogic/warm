@@ -478,10 +478,7 @@ impl Memory {
                 id.to_owned()
             }
             None => match &input.turn {
-                Some(turn) => format!(
-                    "mem:turn:{}",
-                    stable_hash(&[turn.session_id.as_bytes(), position.as_bytes()])
-                ),
+                Some(turn) => super::default_turn_id(&turn.session_id, turn.position),
                 None => format!("mem:{hash}"),
             },
         };

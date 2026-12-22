@@ -485,6 +485,8 @@ impl ServerHandler for WarmMcp {
                     lexical_weight: None,
                     semantic_weight: None,
                     fusion: None,
+                    roles: None,
+                    role_weights: None,
                 };
                 req.validate(&self.inner.limits)
                     .map_err(|f| wrong(&f.message))?;

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The memory model and request validation the tool handlers are written against.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
+use writerslogic_warm::core::memory_api::{RoleWeights, TurnRole};
 
 /// Structured failure with a stable machine-readable code.
 #[derive(Debug, Clone, Serialize)]
@@ -26,6 +27,11 @@ impl Fail {
     }
     pub fn with(mut self, details: Value) -> Self {
         self.details = Some(details);
+        self
+    }
+    /// Names the batch item a failure belongs to.
+    pub fn at_turn(mut self, index: usize) -> Self {
+        self.message = format!("turn {index}: {}", self.message);
         self
     }
     pub fn invalid(message: impl Into<String>) -> Self {
@@ -76,6 +82,10 @@ pub const MAX_TAG_CHARS: usize = 64;
 pub const MAX_QUERY_BYTES: usize = 4096;
 /// Prefix of metadata keys the server owns; callers cannot set them.
 pub const RESERVED: &str = "hms.";
+pub const MAX_SESSION_BYTES: usize = 256;
+pub const MAX_TURNS: usize = 1024;
+/// Text and metadata bytes of one turn batch, below the engine's one-frame write limit.
+pub const MAX_TURN_BATCH_BYTES: usize = 8 << 20;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Memory {
@@ -92,6 +102,49 @@ pub struct Memory {
     pub updated_at: i64,
     /// Changes on every write; pass it as `if_version` for compare-and-set.
     pub version: String,
+    /// Present for a conversation turn.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turn: Option<Turn>,
+}
+
+/// Where a memory sits in a conversation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Turn {
+    pub session_id: String,
+    pub position: u32,
+    pub role: TurnRole,
+}
+
+/// One turn of a batch, as the caller sends it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TurnItem {
+    pub role: TurnRole,
+    pub text: String,
+    #[serde(default)]
+    pub metadata: Map<String, Value>,
+}
+
+/// Consecutive turns of one conversation, stored together or not at all.
+#[derive(Debug, Clone)]
+pub struct TurnsReq {
+    pub session_id: String,
+    pub start_position: u32,
+    pub turns: Vec<TurnItem>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TurnOut {
+    pub id: String,
+    pub version: String,
+    pub created: bool,
+    pub bytes: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TurnsOut {
+    pub turns: Vec<TurnOut>,
+    pub namespace: String,
 }
 
 #[derive(Debug, Clone)]
@@ -125,6 +178,9 @@ pub struct SearchReq {
     pub lexical_weight: Option<f64>,
     pub semantic_weight: Option<f64>,
     pub fusion: Option<String>,
+    /// Only turns spoken by one of these roles.
+    pub roles: Option<Vec<TurnRole>>,
+    pub role_weights: Option<RoleWeights>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -254,6 +310,63 @@ impl RememberReq {
     }
 }
 
+impl TurnsReq {
+    pub fn validate(&self, limits: &Limits) -> Res<()> {
+        let session = &self.session_id;
+        if session.is_empty()
+            || session.len() > MAX_SESSION_BYTES
+            || session.chars().any(char::is_control)
+        {
+            return Err(Fail::invalid(format!(
+                "session_id must be 1..={MAX_SESSION_BYTES} bytes without control characters"
+            )));
+        }
+        if !(1..=MAX_TURNS).contains(&self.turns.len()) {
+            return Err(Fail::invalid(format!("turns holds 1..={MAX_TURNS} items")));
+        }
+        if u32::try_from(self.turns.len() - 1)
+            .ok()
+            .and_then(|last| self.start_position.checked_add(last))
+            .is_none()
+        {
+            return Err(Fail::invalid("turn positions exceed 4294967295"));
+        }
+        let mut bytes = 0usize;
+        for (index, turn) in self.turns.iter().enumerate() {
+            let request = turn.request(None);
+            request
+                .validate(limits)
+                .map_err(|fail| fail.at_turn(index))?;
+            bytes = bytes
+                .saturating_add(turn.text.len())
+                .saturating_add(serde_json::to_vec(&turn.metadata).map_or(usize::MAX, |v| v.len()));
+        }
+        if bytes > MAX_TURN_BATCH_BYTES {
+            return Err(Fail::new(
+                "too_large",
+                format!("turns exceed {MAX_TURN_BATCH_BYTES} bytes; send them in several calls"),
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl TurnItem {
+    /// The same memory as a `remember` request, so one set of bounds covers both.
+    pub fn request(&self, id: Option<String>) -> RememberReq {
+        RememberReq {
+            text: self.text.clone(),
+            id,
+            title: None,
+            tags: Vec::new(),
+            metadata: self.metadata.clone(),
+            if_version: None,
+            create_only: false,
+            allow_empty: false,
+        }
+    }
+}
+
 impl SearchReq {
     pub fn validate(&self, limits: &Limits) -> Res<()> {
         if self.query.trim().is_empty() || self.query.len() > MAX_QUERY_BYTES {
@@ -299,6 +412,24 @@ impl SearchReq {
             .is_some_and(|f| f != "blend" && f != "rrf")
         {
             return Err(Fail::invalid("fusion must be \"blend\" or \"rrf\""));
+        }
+        if let Some(roles) = &self.roles {
+            let repeated = roles
+                .iter()
+                .enumerate()
+                .any(|(i, role)| roles[..i].contains(role));
+            if roles.is_empty() || repeated {
+                return Err(Fail::invalid("roles must name 1..=4 distinct roles"));
+            }
+        }
+        if let Some(w) = &self.role_weights {
+            if [w.user, w.assistant, w.system, w.tool]
+                .into_iter()
+                .flatten()
+                .any(|w| !(0.0..=4.0).contains(&w))
+            {
+                return Err(Fail::invalid("role_weights must be within 0..=4"));
+            }
         }
         Ok(())
     }
@@ -466,6 +597,8 @@ mod tests {
             lexical_weight: None,
             semantic_weight: None,
             fusion: None,
+            roles: None,
+            role_weights: None,
         };
         let list = |limit: usize| ListReq {
             limit,
