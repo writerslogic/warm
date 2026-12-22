@@ -64,6 +64,15 @@ Each artefact has its own version; a store is the combination. The same numbers 
 | Vector updates | `HMSVUP01`, `HMSVRW01`, `HMSVLG01` | 1 | 1 |
 | Memory stamp | `mem1:` / `_mem.v` | 1 | 1 |
 
+The memory stamp of a conversation turn also holds `"turn": {"s": sessionId, "p": position,
+"r": role}`. The stamp stays version 1: a release without turns ignores the key, and the neighbour
+links are derived when the store is indexed, so none are on disk. A turn written by `warm-mcp` is a
+document with the reserved metadata keys `hms.session`, `hms.position` and `hms.role`.
+
+Releases through 0.8.2 open such a store and recall its turns as facts. A 0.8.2 binary that rewrites
+a turn's stamp drops `turn` from it: forgetting a fact the turn superseded did so when tested.
+The turn then has no role or position, and its neighbours link past it.
+
 A store keeps its schema on ordinary open. Enabling `vectorRecords` on schemas 2 to 6 needs
 `warm-format upgrade`, which copies into a new destination, verifies it, then publishes it; it never
 changes a store in place. Older readers reject schema 7 before replay. Stores without `store.json`

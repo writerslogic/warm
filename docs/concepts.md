@@ -41,6 +41,55 @@ compaction or open overwrites it, or until `forget` returns with `synchronous: t
 can remain in snapshots and backups until backup rotation removes them. See
 [what a delete leaves behind](reference/deletion-semantics.md).
 
+### Conversation turns
+
+A fact can say where it sits in a conversation: `turn: {sessionId, position, role}`, with `role` one
+of `user`, `assistant`, `system` or `tool`. Store consecutive turns in one call, one fact per turn:
+
+```json
+{"sessionId": "chat-7", "startPosition": 0, "turns": [
+  {"role": "user", "text": "The ferry leaves at noon."},
+  {"role": "assistant", "text": "Noted."}
+]}
+```
+
+`Memory::remember_conversation` in Rust, `rememberConversation` in Node, `remember_conversation` in
+Python, and `remember` with `turns` over HTTP take this. `remember` also takes `turn` on a single
+fact or a batch. Each turn takes `text` and the optional `eventTime`, `id`, `metadata`, `entities`,
+`embedding` and `sourceUri` of a fact.
+
+- One call is one transaction. Append to a long conversation with `startPosition`.
+- A turn without an `id` gets one derived from its session and position, so sending a call again
+  stores nothing twice. Other content at a stored position is a conflict, or a replacement under
+  `onIdConflict: replace`. Sending a forgotten turn again stores it again.
+- There is one turn per session and position.
+- `recall`, `get` and `history` return the turn with `previousId` and `nextId`, the nearest turns of
+  the session that survive. Forgetting a turn joins its neighbours; positions are not renumbered.
+- To correct a turn, replace it. A fact without `turn` that supersedes it is not spoken by anyone,
+  so a role filter leaves it out.
+
+`recall` and `explain` take two options:
+
+- `roles` returns only turns spoken by one of the listed roles. Facts that are not turns, and
+  observation regions, are excluded. The filter applies before candidates are chosen, and term
+  statistics are those of the matching facts, so scores differ from an unfiltered recall.
+- `roleWeights` multiplies the score of each turn by its role's weight, 0 to 4; unnamed roles and
+  facts that are not turns weigh 1. It reorders the ranked candidates (`candidateLimit`) and cannot
+  bring in a fact outside them. Under the default `blend` fusion the last candidate scores 0 and no
+  weight lifts it; `fusion: "rrf"` scores by rank.
+
+Limits: `sessionId` is 1 to 256 bytes without control characters, `position` is a 32-bit unsigned
+integer, and one call holds at most 4096 turns within the usual batch limits. Each turn counts as
+one fact toward quotas and `max-facts` forgetting. The `collapse-duplicates` consolidation skips
+turns.
+
+A 0.8.2 binary writing to a newer store can drop `turn` from the facts it rewrites; see
+[the file format](file-format/index.md).
+
+The MCP server takes `session_id`, `start_position` and `turns` (`role`, `text`, `metadata`) on
+`remember`, at most 1024 turns and 8 MiB a call, and `roles` and `role_weights` on `recall` and
+`search`. It keeps its own representation: turns written over MCP are not memory-API facts.
+
 ## Experience core
 
 For observations that are trees and that repeat, such as the accessibility tree an agent sees after

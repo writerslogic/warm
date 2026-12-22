@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
+## [Unreleased]
+
+### Added
+
+- Conversation turns in the memory API: a fact can carry `turn` (session, position, speaker role),
+  `remember_conversation` stores consecutive turns in one retry-safe transaction, and recall returns
+  each turn with its neighbours. Rust, HTTP, Node, Python and the JavaScript and Python clients.
+- `roles` and `roleWeights` on `recall` and `explain`, to return or favour the turns of given
+  speakers. Both are off by default.
+- The MCP `remember` tool stores turns, and `recall` and `search` take `roles` and `role_weights`.
+- Rust code that builds `RememberInput`, `RecallOptions`, `Recalled`, `FactRecord`, `Explanation` or
+  `FactSummary` with a struct literal needs the new fields.
+
 ## [0.8.2] - 2026-12-21
 
 ### Fixed

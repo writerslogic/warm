@@ -47,6 +47,9 @@ read-only reader sees all of the batch or none of it, after a crash at any point
 Opening a store beside a running writer (`open_read_only`, `refresh`, `close`) is described in
 [one writer, many readers](concurrency.md).
 
+Conversation turns, the batch call for them and the `roles` and `roleWeights` recall options are
+described under [conversation turns](../concepts.md#conversation-turns).
+
 The memory API (`remember`, `recall`, `forget`, `explain`) is described in
 [concepts](../concepts.md#memory-api). Stability promises per surface are in
 [security](../security.md#stability-and-compatibility).
