@@ -85,3 +85,12 @@ benchmarks/results/**/*.latency.npz
 
 # JavaScript framework adapters staged by integrations/js for the warm-memory package
 /adapters/
+
+# Working notes, run logs and local tooling state; published results keep their own evidence
+.claude/
+/benchmarks/ann-benchmarks/campaign/plans/
+/benchmarks/competitive/sbg_fuzz/SHAKEDOWN.md
+/benchmarks/competitive/sbg_fuzz/PR*_EXACTNESS.md
+/benchmarks/results/competitive/*/NOTES.md
+/benchmarks/results/competitive/*/REPORT.md
+/benchmarks/results/vibe_v1/**/logs/
