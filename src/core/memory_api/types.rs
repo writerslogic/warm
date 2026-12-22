@@ -253,7 +253,7 @@ pub struct RecallOptions {
     #[cfg_attr(feature = "server", schemars(range(min = 32, max = 8192)))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub passage_tokens: Option<u32>,
-    /// Leaves out near-duplicates of a better ranked result; default true. Needs `tokenBudget`.
+    /// Leaves out near-duplicates of an included result; default true. Needs `tokenBudget`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dedupe: Option<bool>,
     /// Adds the turns before and after included turns while budget remains. Needs

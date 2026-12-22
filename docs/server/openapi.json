@@ -481,7 +481,7 @@
             ]
           },
           "dedupe": {
-            "description": "Leaves out near-duplicates of a better ranked result; default true. Needs `tokenBudget`.",
+            "description": "Leaves out near-duplicates of an included result; default true. Needs `tokenBudget`.",
             "type": [
               "boolean",
               "null"
@@ -2311,7 +2311,7 @@
             ]
           },
           "dedupe": {
-            "description": "Leaves out near-duplicates of a better ranked result; default true. Needs `tokenBudget`.",
+            "description": "Leaves out near-duplicates of an included result; default true. Needs `tokenBudget`.",
             "type": [
               "boolean",
               "null"
