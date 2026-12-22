@@ -83,6 +83,15 @@ integer, and one call holds at most 4096 turns within the usual batch limits. Ea
 one fact toward quotas and `max-facts` forgetting. The `collapse-duplicates` consolidation skips
 turns.
 
+A recall with `roles` lists the matching turns under a 64 MiB query budget and fails with
+`resource_limit`, never a partial result, when the list does not fit. With the default turn ids the
+ceiling is 225,955 turns of the requested roles in one store, and 93,596 once any fact in the store
+supersedes another, because each listed turn's status is then checked too. Longer ids lower both.
+
+Replacing a turn through the memory API (`onIdConflict: "replace"`) takes the new input whole, so
+send `turn` again or the replacement is a plain fact. The MCP `remember` with an `id`, which takes
+no turn fields, keeps the turn's session, position and role.
+
 A 0.8.2 binary writing to a newer store can drop `turn` from the facts it rewrites; see
 [the file format](file-format/index.md).
 

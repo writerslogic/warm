@@ -798,12 +798,12 @@ fn index_predecessors(index: &Index, id: &str, stamped: &[String]) -> Vec<String
 mod scope_budget_tests {
     use super::*;
     use crate::core::query_limits::{QueryBudget, QueryLimitExceeded, QueryLimits};
+    use std::sync::Arc;
 
     #[test]
     fn temporal_capture_budgets_only_scoped_metadata_matches() -> Result<()> {
         use super::super::ManualClock;
         use serde_json::json;
-        use std::sync::Arc;
 
         let directory = tempfile::tempdir()?;
         let core = Arc::new(crate::WarmCore::new(
@@ -974,5 +974,65 @@ mod scope_budget_tests {
                 .unwrap(),
             vec!["a", "b", "c"]
         );
+    }
+
+    /// The ceilings `docs/concepts.md` states for role recall under the default query budget.
+    #[test]
+    fn role_recall_charges_each_matching_turn_and_more_once_a_fact_is_superseded() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let core = Arc::new(crate::WarmCore::new(
+            256,
+            Some(directory.path().display().to_string()),
+            None,
+        )?);
+        let memory = Memory::new(core);
+        const TURNS: usize = 8;
+        let turns = (0..TURNS)
+            .map(|_| TurnItem {
+                text: "evidence".into(),
+                ..Default::default()
+            })
+            .collect();
+        let stored = memory.remember_conversation(TurnBatch {
+            session_id: "s".into(),
+            start_position: None,
+            turns,
+        })?;
+        let id = stored[0].id.len();
+        assert!(stored.iter().all(|turn| turn.id.len() == id));
+        let roles = RecallOptions {
+            roles: Some(vec![TurnRole::User]),
+            ..Default::default()
+        };
+        let check = |per_turn: usize| -> Result<()> {
+            let needed = TURNS * per_turn;
+            for max_bytes in [needed - 1, needed, needed + 1] {
+                let limits = QueryLimits {
+                    max_bytes,
+                    ..Default::default()
+                };
+                let run =
+                    memory.run_once("evidence", &roles, HistoryMode::Current, 1, false, limits);
+                assert_eq!(run.is_ok(), max_bytes >= needed, "{max_bytes} for {needed}");
+            }
+            Ok(())
+        };
+        let listed = id + 256;
+        check(listed)?;
+        let default = QueryLimits::default().max_bytes;
+        assert_eq!((id, default / listed), (41, 225_955));
+        // One supersession anywhere in the store makes recall check every listed turn's status.
+        for (fact, supersedes) in [("old", None), ("new", Some(vec!["old".into()]))] {
+            memory.remember(RememberInput {
+                id: Some(fact.into()),
+                text: "unrelated".into(),
+                supersedes,
+                ..Default::default()
+            })?;
+        }
+        let checked = listed + 4 * id + 256;
+        check(checked)?;
+        assert_eq!(default / checked, 93_596);
+        Ok(())
     }
 }
