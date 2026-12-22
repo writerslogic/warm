@@ -100,6 +100,53 @@ The MCP server takes `session_id`, `start_position` and `turns` (`role`, `text`,
 `search`, where scores are divided by the largest weight and `min_score` applies to the result.
 It keeps its own representation: turns written over MCP are not memory-API facts.
 
+### Token budget
+
+`recall` with `tokenBudget` (1 to 200,000) returns as much evidence as fits in that many tokens
+instead of `k` results. Without it, recall behaves and replies as before. `recallPacked` in Node and
+`recall_packed` in Rust and Python return the results together with `packing`, the account of the
+budget; over HTTP, `packing` is in the `recall` reply.
+
+Packing does not change ranking. It takes the first `candidateLimit` (default 200) results of the
+recall, with the same filters, roles and weights, and chooses among them. Two orders take turns,
+whichever has spent fewer tokens going next:
+
+- rank order;
+- the three best ranked results, then the others by rank value per token, so that several short
+  texts can go in the place of one long one.
+
+A text that does not fit what is left is skipped. `k`, when given, only caps the number of results.
+
+| Option | Behavior |
+|---|---|
+| `passageTokens` | A text longer than this many tokens (32 to 8192, default 1024, and no more than a quarter of the budget or 32) is returned as the passage that matches the query best. `packed.passage` says where it lies in the stored text: `startByte`, `startUtf16` (JavaScript) and `startChar` (Python), with their ends. |
+| `dedupe` | On by default. Leaves out a text that repeats an included one: same role, status, event time, numbers and negations, and the same or nearly the same words. |
+| `neighbors` | Off by default. Adds the turns directly before and after included turns while budget remains; they pass the same filters and name the turn in `packed.neighborOf`. |
+| `order` | `relevance` (default) or `chronological`. Sorting does not change what is included. |
+
+Each result carries `packed.tokens`. `packing` has `tokenBudget`, `tokensUsed`, `estimator`,
+`candidates`, `coverage` and `topSemanticScore`. With `explain`, `packing.cut` lists what was left
+out and why, and `explain` on one fact reports the same decision.
+
+**Counting.** Tokens are counted by the built-in estimator, `warm-tokens-1`. `tokensUsed` never
+exceeds `tokenBudget` as that estimator counts. A model's tokenizer counts differently: ordinary
+prose and code usually come out somewhat higher in the estimate, while random strings, encoded data
+and some scripts can come out lower. Only result text is counted, so leave room for the dates,
+roles, ids and formatting you add around it.
+
+**Coverage.** `coverage` measures how well the query's terms are covered by what was returned: the
+share of the query's terms, rarer ones weighing more, found in the single best result. It was
+checked by comparing its values on development questions that the stored conversations can answer
+with those on questions they cannot, and it did not separate the two. Do not use it to decide
+whether to abstain.
+
+To favour what the user said over assistant replies, set `roleWeights: {"assistant": 0.5}`; to
+return only user turns, set `roles: ["user"]`.
+
+The MCP `recall` tool takes `token_budget`, `passage_tokens`, `dedupe`, `neighbors` and `order`, and
+reports `packing` in the same way with snake_case names. Its neighbours are the turns at the
+adjacent positions of the session, and `chronological` there means by creation time.
+
 ## Experience core
 
 For observations that are trees and that repeat, such as the accessibility tree an agent sees after
