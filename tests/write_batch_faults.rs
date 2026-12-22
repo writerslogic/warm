@@ -26,9 +26,16 @@ fn reader(dir: &Path) -> anyhow::Result<WarmCore> {
     WarmCore::open_read_only(256, Some(dir.display().to_string()), config())
 }
 
+/// With the reserved keys `warm-mcp` writes for a conversation turn.
 fn put(id: &str, text: &str) -> BatchOp {
+    let metadata = serde_json::json!(
+        { "hms.role": "user", "hms.session": "talk", "hms.position": 1.0 }
+    );
     BatchOp::Memorize {
-        document: serde_json::from_value(serde_json::json!({ "id": id, "text": text })).unwrap(),
+        document: serde_json::from_value(
+            serde_json::json!({ "id": id, "text": text, "metadata": metadata }),
+        )
+        .unwrap(),
     }
 }
 
@@ -59,8 +66,8 @@ fn snapshot(core: &WarmCore) -> String {
     let infos = core.list_document_info(None, 1000).unwrap();
     let mut out = String::new();
     for info in infos {
-        let text = core.get_document(&info.id).unwrap().unwrap().text;
-        out += &format!("{}={:?}\n", info.id, text);
+        let record = core.get_document(&info.id).unwrap().unwrap();
+        out += &format!("{}={:?} {}\n", info.id, record.text, record.metadata);
     }
     out
 }

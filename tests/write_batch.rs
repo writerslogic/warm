@@ -44,10 +44,13 @@ fn input(id: &str, text: &str) -> DocumentInput {
     serde_json::from_value(serde_json::json!({ "id": id, "text": text })).unwrap()
 }
 
+/// With the reserved keys `warm-mcp` writes for a conversation turn.
 fn put(id: &str, text: &str) -> BatchOp {
-    BatchOp::Memorize {
-        document: input(id, text),
-    }
+    let mut document = input(id, text);
+    document.metadata = Some(serde_json::json!(
+        { "hms.role": "user", "hms.session": "talk", "hms.position": 1.0 }
+    ));
+    BatchOp::Memorize { document }
 }
 
 fn del(id: &str) -> BatchOp {

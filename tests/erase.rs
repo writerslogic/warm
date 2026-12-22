@@ -448,3 +448,38 @@ fn forgotten_turns_leave_no_text_id_or_session() {
         assert!(memory.get(&id(1)).unwrap().is_some());
     }
 }
+
+/// The reserved keys `warm-mcp` writes for a turn are document metadata; deleting the
+/// document and scrubbing leaves none of the session or the text.
+#[test]
+fn deleted_turn_metadata_is_scrubbed() {
+    for checkpointed in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let memory = open(dir.path()).unwrap();
+        let core = memory.core();
+        let session = token(300);
+        let document = serde_json::from_value(serde_json::json!({
+            "id": "turn", "text": text(301),
+            "metadata": {"hms.role": "user", "hms.session": session, "hms.position": 0.0},
+        }))
+        .unwrap();
+        core.write_batch(vec![writerslogic_warm::BatchOp::Memorize { document }])
+            .unwrap();
+        if checkpointed {
+            core.compact().unwrap();
+        }
+        assert!(!holding(dir.path(), &session).is_empty(), "not written");
+        assert!(core.delete_document("turn").unwrap());
+        core.compact_scrubbing().unwrap();
+        for needle in [&session, &token(301)] {
+            let found = holding(dir.path(), needle);
+            assert!(found.is_empty(), "{needle} present: {found:?}");
+        }
+        drop(memory);
+        open(dir.path()).unwrap();
+        assert!(
+            holding(dir.path(), &session).is_empty(),
+            "back after reopen"
+        );
+    }
+}
