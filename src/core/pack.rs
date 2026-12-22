@@ -10,8 +10,9 @@
 //! below 64 tokens earns nothing. An item that does not fit is skipped. The result is a pure
 //! function of the list, the query and the request.
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use anyhow::Result;
@@ -218,6 +219,63 @@ struct Prepared {
     tokens: usize,
 }
 
+/// Which query terms a text holds. A word is stemmed once however often it recurs, so reading
+/// the candidates costs little more than splitting them into words.
+struct Matcher {
+    analyzer: Analyzer,
+    /// The query's terms, sorted and distinct.
+    wanted: Vec<String>,
+    /// A word to its index in `wanted`, or `None`.
+    words: HashMap<Box<str>, Option<u32>>,
+    lower: String,
+    seen: Vec<bool>,
+}
+
+impl Matcher {
+    fn new(analyzer: Analyzer, query: &str) -> Self {
+        let wanted: BTreeSet<String> = analyzer.tokens(query, true).into_iter().collect();
+        Self {
+            analyzer,
+            seen: vec![false; wanted.len()],
+            wanted: wanted.into_iter().collect(),
+            words: HashMap::new(),
+            lower: String::new(),
+        }
+    }
+
+    /// The indexes of the query terms in `text`, ascending.
+    fn hits(&mut self, text: &str) -> Vec<u32> {
+        let mut hits = Vec::new();
+        if self.wanted.is_empty() {
+            return hits;
+        }
+        let text = self.analyzer.prepare(text);
+        self.seen.fill(false);
+        for word in self.analyzer.words(&text) {
+            let found = match self.words.get(word) {
+                Some(&found) => found,
+                None => {
+                    let term = self.analyzer.term(word, true, &mut self.lower);
+                    let found = self
+                        .wanted
+                        .binary_search_by(|wanted| wanted.as_str().cmp(&term))
+                        .ok()
+                        .map(|at| at as u32);
+                    self.words.insert(word.into(), found);
+                    found
+                }
+            };
+            if let Some(at) = found {
+                if !std::mem::replace(&mut self.seen[at as usize], true) {
+                    hits.push(at);
+                }
+            }
+        }
+        hits.sort_unstable();
+        hits
+    }
+}
+
 struct Kept {
     /// The included item, without its text.
     item: PackItem,
@@ -231,10 +289,10 @@ struct Kept {
 }
 
 struct Packer<'a> {
-    analyzer: Analyzer,
+    matcher: Matcher,
     request: &'a PackRequest,
-    /// Query term to its weight in the candidate list.
-    weights: BTreeMap<String, f64>,
+    /// The weight of each query term in the candidate list.
+    weights: Vec<f64>,
     total_weight: f64,
     cap: usize,
     used: usize,
@@ -244,21 +302,8 @@ struct Packer<'a> {
 }
 
 impl Packer<'_> {
-    fn terms(&self, text: &str) -> Vec<String> {
-        self.analyzer.tokens(text, true)
-    }
-
-    fn query_hits(&self, text: &str) -> Vec<&str> {
-        let found: HashSet<String> = self.terms(text).into_iter().collect();
-        self.weights
-            .keys()
-            .filter(|term| found.contains(*term))
-            .map(String::as_str)
-            .collect()
-    }
-
     /// The range of `text` to deliver and its token count; none when no passage fits.
-    fn prepare(&self, text: &str, cuttable: bool) -> Option<Prepared> {
+    fn prepare(&mut self, text: &str, cuttable: bool) -> Option<Prepared> {
         let tokens = estimate_tokens(text);
         if !cuttable || tokens <= self.cap {
             return Some(Prepared {
@@ -272,15 +317,16 @@ impl Packer<'_> {
             .iter()
             .map(|&(a, b)| estimate_tokens(&text[a..b]))
             .collect();
-        let hits: Vec<Vec<&str>> = segments
+        let hits: Vec<Vec<u32>> = segments
             .iter()
-            .map(|&(a, b)| self.query_hits(&text[a..b]))
+            .map(|&(a, b)| self.matcher.hits(&text[a..b]))
             .collect();
         let blank: Vec<bool> = segments
             .iter()
             .map(|&(a, b)| text[a..b].trim().is_empty())
             .collect();
-        let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+        // How often the window holds each query term.
+        let mut counts = vec![0usize; self.weights.len()];
         let (mut end, mut cost, mut filled) = (0, 0, 0usize);
         // (weight, first segment, one past the last).
         let mut best: Option<(f64, usize, usize)> = None;
@@ -288,25 +334,24 @@ impl Packer<'_> {
             while end < segments.len() && (end <= start || cost + costs[end] <= self.cap) {
                 cost += costs[end];
                 filled += usize::from(!blank[end]);
-                for term in &hits[end] {
-                    *counts.entry(term).or_default() += 1;
+                for &term in &hits[end] {
+                    counts[term as usize] += 1;
                 }
                 end += 1;
             }
             // Summed in term order, so equal windows weigh exactly the same.
-            let weight: f64 = counts.keys().map(|term| self.weights[*term]).sum();
+            let weight = counts
+                .iter()
+                .zip(&self.weights)
+                .filter(|(&count, _)| count > 0)
+                .fold(0.0, |sum, (_, weight)| sum + weight);
             if filled > 0 && best.is_none_or(|(most, ..)| weight > most) {
                 best = Some((weight, start, end));
             }
             cost -= costs[start];
             filled -= usize::from(!blank[start]);
-            for term in &hits[start] {
-                if let Some(count) = counts.get_mut(term) {
-                    *count -= 1;
-                    if *count == 0 {
-                        counts.remove(term);
-                    }
-                }
+            for &term in &hits[start] {
+                counts[term as usize] -= 1;
             }
         }
         let (_, first, mut last) = best?;
@@ -346,11 +391,13 @@ impl Packer<'_> {
             .map(|kept| kept.item.id.clone())
     }
 
-    /// Takes `item` if it is no duplicate and fits; otherwise says why not.
+    /// Takes `item` if it fits and is no duplicate; otherwise says why not. The duplicate test
+    /// reads the whole text, so it comes last. `hits` are the query terms of the whole text.
     fn admit(
         &mut self,
         item: &PackItem,
         prepared: Option<&Prepared>,
+        hits: &[u32],
         source: PackSource,
         reason: PackReason,
     ) -> std::result::Result<PackedItem, PackingCut> {
@@ -366,34 +413,6 @@ impl Packer<'_> {
         let Some(prepared) = prepared else {
             return Err(cut(PackReason::OverBudget, estimate_tokens(full), None));
         };
-        let text = &full[prepared.start..prepared.end];
-        let dedupe = self.request.dedupe != Dedupe::Flag(false);
-        let similar = self.request.dedupe == Dedupe::Mode(DedupeMode::Similar);
-        let terms = if similar {
-            self.terms(text)
-        } else {
-            Vec::new()
-        };
-        let candidate = Kept {
-            item: PackItem {
-                text: None,
-                ..item.clone()
-            },
-            exact: if dedupe {
-                normalized(full)
-            } else {
-                String::new()
-            },
-            shingles: shingles(&terms),
-            guard: if similar { guard(text) } else { Vec::new() },
-            text: text.to_owned(),
-            terms,
-        };
-        if dedupe {
-            if let Some(other) = self.duplicate_of(&candidate) {
-                return Err(cut(PackReason::Duplicate, prepared.tokens, Some(other)));
-            }
-        }
         if self
             .request
             .limit
@@ -404,13 +423,62 @@ impl Packer<'_> {
         if self.used + prepared.tokens > self.request.token_budget as usize {
             return Err(cut(PackReason::OverBudget, prepared.tokens, None));
         }
+        let text = &full[prepared.start..prepared.end];
+        let dedupe = self.request.dedupe != Dedupe::Flag(false);
+        let similar = self.request.dedupe == Dedupe::Mode(DedupeMode::Similar);
+        let terms = if similar {
+            self.matcher.analyzer.tokens(text, true)
+        } else {
+            Vec::new()
+        };
+        let candidate = Kept {
+            item: PackItem {
+                id: item.id.clone(),
+                text: None,
+                role: item.role,
+                status: item.status,
+                subject: item.subject.clone(),
+                entities: item.entities.clone(),
+                event_time: item.event_time,
+                valid_from: item.valid_from,
+                valid_to: item.valid_to,
+                time: None,
+                session: None,
+                cuttable: item.cuttable,
+                semantic_score: None,
+            },
+            exact: if dedupe {
+                normalized(full)
+            } else {
+                String::new()
+            },
+            shingles: shingles(&terms),
+            guard: if similar { guard(text) } else { Vec::new() },
+            text: if similar {
+                text.to_owned()
+            } else {
+                String::new()
+            },
+            terms,
+        };
+        if dedupe {
+            if let Some(other) = self.duplicate_of(&candidate) {
+                return Err(cut(PackReason::Duplicate, prepared.tokens, Some(other)));
+            }
+        }
         self.used += prepared.tokens;
         if !self.weights.is_empty() {
+            let passage_hits;
+            let delivered = if text.len() == full.len() {
+                hits
+            } else {
+                passage_hits = self.matcher.hits(text);
+                &passage_hits
+            };
             // Folded from 0.0: an empty float `sum` is -0.0.
-            let found = self
-                .query_hits(text)
+            let found = delivered
                 .iter()
-                .fold(0.0, |sum, term| sum + self.weights[*term]);
+                .fold(0.0, |sum, &term| sum + self.weights[term as usize]);
             self.best_coverage = self.best_coverage.max(found / self.total_weight);
         }
         if let Some(score) = item.semantic_score {
@@ -627,33 +695,28 @@ impl WarmCore {
         request: &PackRequest,
         mut neighbors: impl FnMut(&str) -> Result<Vec<PackItem>>,
     ) -> Result<PackOutcome> {
-        let analyzer = self.analyzer();
-        let wanted: BTreeSet<String> = analyzer.tokens(query, true).into_iter().collect();
-        let mut frequency: HashMap<&str, usize> = HashMap::new();
-        for item in candidates {
-            let Some(text) = item.text.as_deref() else {
-                continue;
-            };
-            let found: HashSet<String> = analyzer.tokens(text, true).into_iter().collect();
-            for term in &wanted {
-                if found.contains(term) {
-                    *frequency.entry(term).or_default() += 1;
-                }
-            }
-        }
-        let weights: BTreeMap<String, f64> = wanted
+        let mut matcher = Matcher::new(self.analyzer(), query);
+        let found: Vec<Vec<u32>> = candidates
             .iter()
-            .map(|term| {
-                let df = frequency.get(term.as_str()).copied().unwrap_or(0);
-                let weight = (1.0 + (candidates.len() + 1) as f64 / (1.0 + df as f64)).ln();
-                (term.clone(), weight)
+            .map(|item| {
+                item.text
+                    .as_deref()
+                    .map_or_else(Vec::new, |text| matcher.hits(text))
             })
+            .collect();
+        let mut frequency = vec![0usize; matcher.wanted.len()];
+        for &term in found.iter().flatten() {
+            frequency[term as usize] += 1;
+        }
+        let weights: Vec<f64> = frequency
+            .iter()
+            .map(|&df| (1.0 + (candidates.len() + 1) as f64 / (1.0 + df as f64)).ln())
             .collect();
         let budget = request.token_budget;
         let mut packer = Packer {
-            analyzer,
+            matcher,
             request,
-            total_weight: weights.values().fold(0.0, |sum, w| sum + w),
+            total_weight: weights.iter().fold(0.0, |sum, w| sum + w),
             weights,
             cap: request.passage_tokens.min((budget / 4).max(32)).min(budget) as usize,
             used: 0,
@@ -687,7 +750,7 @@ impl WarmCore {
                 .then(a.cmp(&b))
         });
         // Candidate index, or `candidates.len() + n` for the n-th neighbor, and the item.
-        let mut included: Vec<(usize, PackItem, PackedItem)> = Vec::new();
+        let mut included: Vec<(usize, Cow<'_, PackItem>, PackedItem)> = Vec::new();
         let mut cut = Vec::new();
         // Rank order and density order take turns, whichever has spent less going next, so
         // neither can leave the other less than half the budget. Each candidate is tried once.
@@ -711,12 +774,13 @@ impl WarmCore {
             match packer.admit(
                 &candidates[i],
                 prepared[i].as_ref(),
+                &found[i],
                 PackSource::Candidate(i),
                 reason,
             ) {
                 Ok(packed) => {
                     spent[side] += packed.packed.tokens as usize;
-                    included.push((i, candidates[i].clone(), packed));
+                    included.push((i, Cow::Borrowed(&candidates[i]), packed));
                 }
                 Err(left) => cut.push(left),
             }
@@ -742,11 +806,16 @@ impl WarmCore {
                     .text
                     .as_deref()
                     .and_then(|text| packer.prepare(text, item.cuttable));
+                let hits = item
+                    .text
+                    .as_deref()
+                    .map_or_else(Vec::new, |text| packer.matcher.hits(text));
                 let source = PackSource::Neighbor(item.id.clone());
-                match packer.admit(&item, prepared.as_ref(), source, PackReason::Neighbor) {
+                let reason = PackReason::Neighbor;
+                match packer.admit(&item, prepared.as_ref(), &hits, source, reason) {
                     Ok(mut packed) => {
                         packed.packed.neighbor_of = Some(of.clone());
-                        included.push((candidates.len() + added, item, packed));
+                        included.push((candidates.len() + added, Cow::Owned(item), packed));
                         added += 1;
                     }
                     Err(left) => cut.push(left),
@@ -866,6 +935,32 @@ mod tests {
                 .unwrap();
             assert_eq!(outcome.included.len(), 1);
             assert!(outcome.included[0].text.starts_with("quartz"));
+        }
+    }
+
+    #[test]
+    fn matching_finds_the_terms_tokenizing_finds() {
+        let texts = [
+            "The harbour ferries were LEAVING; a ferry's leave is left.",
+            "Cafe\u{301} CAFÉ café naïve ΟΔΟΣ οδός İstanbul ISTANBUL",
+            "版本更新了版本 ۱۲۳ 123 १२३ हिन्दी किताबें کتاب‌ها",
+            "camelCase_snake-case x2 2x C++ $5 ... \n\t",
+        ];
+        let analyzers = "legacy english arabic danish dutch finnish french german greek hungarian \
+                         italian norwegian portuguese romanian russian spanish swedish tamil \
+                         turkish persian hindi bigram";
+        for name in analyzers.split_whitespace() {
+            let analyzer: Analyzer = name.parse().unwrap();
+            for query in texts {
+                let mut matcher = Matcher::new(analyzer, query);
+                for text in texts.iter().chain(&texts) {
+                    let terms: BTreeSet<String> = analyzer.tokens(text, true).into_iter().collect();
+                    let expected: Vec<u32> = (0..matcher.wanted.len() as u32)
+                        .filter(|&at| terms.contains(&matcher.wanted[at as usize]))
+                        .collect();
+                    assert_eq!(matcher.hits(text), expected, "{name} {query:?} {text:?}");
+                }
+            }
         }
     }
 }

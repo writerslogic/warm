@@ -544,10 +544,11 @@ fn record_memory(record: &DocumentRecord) -> Memory {
     )
 }
 
-fn pack_item(memory: &Memory, semantic_score: Option<f64>) -> PackItem {
+/// The packing view of `memory`. It takes the text: what is delivered replaces it.
+fn pack_item(memory: &mut Memory, semantic_score: Option<f64>) -> PackItem {
     PackItem {
         id: memory.id.clone(),
-        text: Some(memory.text.clone()),
+        text: Some(std::mem::take(&mut memory.text)),
         role: memory.turn.as_ref().map(|turn| turn.role),
         status: FactStatus::Current,
         subject: memory.title.clone(),
@@ -934,10 +935,10 @@ impl WarmBackend {
         let (query, tags, roles) = (req.query.clone(), req.tags.clone(), req.roles.clone());
         let min_score = req.min_score;
         let store = self.store(namespace)?;
-        let ranked = self.search(namespace, req)?;
+        let mut ranked = self.search(namespace, req)?;
         let candidates: Vec<PackItem> = ranked
-            .iter()
-            .map(|hit| pack_item(&hit.memory, hit.semantic_score))
+            .iter_mut()
+            .map(|hit| pack_item(&mut hit.memory, hit.semantic_score))
             .collect();
         let request = PackRequest {
             token_budget: budget,
@@ -967,7 +968,7 @@ impl WarmBackend {
                     let Some(record) = store.core.get_document(&next)? else {
                         continue;
                     };
-                    let memory = record_memory(&record);
+                    let mut memory = record_memory(&record);
                     let eligible = memory.turn.as_ref().is_some_and(|other| {
                         other.session_id == turn.session_id
                             && other.position == position
@@ -976,7 +977,7 @@ impl WarmBackend {
                                 .is_none_or(|roles| roles.contains(&other.role))
                     }) && tags.iter().all(|tag| memory.tags.contains(tag));
                     if eligible {
-                        items.push(pack_item(&memory, None));
+                        items.push(pack_item(&mut memory, None));
                         adjacent.insert(next, memory);
                     }
                 }

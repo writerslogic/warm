@@ -179,9 +179,9 @@ impl Memory {
         let ranking = pooled(options);
         let mut semantic = HashMap::new();
         let documents = self.recall_documents(query, &ranking, Some(&mut semantic))?;
-        let ranked = self.merge_regions(query, &ranking, documents)?;
+        let mut ranked = self.merge_regions(query, &ranking, documents)?;
         let candidates: Vec<PackItem> = ranked
-            .iter()
+            .iter_mut()
             .map(|result| pack_item(result, semantic.get(&result.id).copied()))
             .collect();
         let budget = options.token_budget.unwrap_or_default();
@@ -209,8 +209,8 @@ impl Memory {
                 return Ok(items);
             };
             for next in [&turn.previous_id, &turn.next_id].into_iter().flatten() {
-                if let Some(result) = self.neighbor(next, options)? {
-                    items.push(pack_item(&result, None));
+                if let Some(mut result) = self.neighbor(next, options)? {
+                    items.push(pack_item(&mut result, None));
                     adjacent.insert(next.clone(), result);
                 }
             }
@@ -1087,10 +1087,11 @@ fn pooled(options: &RecallOptions) -> RecallOptions {
     }
 }
 
-fn pack_item(result: &Recalled, semantic_score: Option<f64>) -> PackItem {
+/// The packing view of `result`. It takes the text: what is delivered replaces it.
+fn pack_item(result: &mut Recalled, semantic_score: Option<f64>) -> PackItem {
     PackItem {
         id: result.id.clone(),
-        text: result.text.clone(),
+        text: result.text.take(),
         role: result.turn.as_ref().map(|turn| turn.role),
         status: result.status,
         subject: result.subject.clone(),
