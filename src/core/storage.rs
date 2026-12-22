@@ -1164,9 +1164,10 @@ impl PersistentArena {
                 && staged.format_version == self.format_version,
             "compaction storage geometry differs from the live arena"
         );
+        // Tail frames appended since `prepare_compacted` are not yet durable. The directory
+        // is: `prepare_compacted` synced it, and a rotation syncs it again for each new segment.
         staged.flush()?;
         let temp_base = staged.base_path.clone();
-        super::durable_file::sync_directory(&temp_base)?;
         // A generation is staged in place (see `new_generation_dir`): Windows refuses to rename
         // a directory whose files are memory mapped, so publication never moves one.
         let generation = temp_base

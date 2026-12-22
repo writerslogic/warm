@@ -66,6 +66,12 @@ impl StagedArena {
         self.arena.flush()?;
         Ok(self.arena)
     }
+
+    /// The staged arena checked and durable for publication, in one flush: `finish` followed by
+    /// `prepare_compacted` would flush the unchanged segment twice.
+    pub(crate) fn prepare(self) -> Result<super::PreparedCompaction> {
+        self.arena.prepare_compacted()
+    }
 }
 
 #[cfg(test)]
