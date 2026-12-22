@@ -30,6 +30,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Fixed
 
+- Forgetting a fact now also removes its id from the `supersededBy` list of an older fact that
+  arrived after it, so no surviving fact keeps the forgotten id.
 - The MCP `remember` with an `id` keeps a turn's session, position and role.
 
 ## [0.8.2] - 2026-12-21

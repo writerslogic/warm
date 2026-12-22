@@ -374,3 +374,37 @@ fn purged_turns_stay_gone_after_abrupt_death() {
     drop(memory);
     check("after restart");
 }
+
+#[test]
+fn forgetting_a_superseder_leaves_its_id_in_no_late_predecessor() {
+    let dir = tempfile::tempdir().unwrap();
+    let newer = MARKERS[0];
+    {
+        let memory = memory_at(dir.path());
+        let fact = |id: &str, text: &str, at| RememberInput {
+            id: Some(id.into()),
+            text: text.into(),
+            subject: Some("s".into()),
+            event_time: Some(at),
+            ..RememberInput::default()
+        };
+        let latest = Memory::with_config(
+            memory.core().clone(),
+            MemoryConfig {
+                supersession: SupersessionSpec::LatestBySubject,
+                ..MemoryConfig::default()
+            },
+        )
+        .unwrap()
+        .with_clock(Arc::new(ManualClock::new(100)));
+        latest
+            .remember(fact(newer, "moved to the coast", 50))
+            .unwrap();
+        let older = latest.remember(fact("older", "lived inland", 10)).unwrap();
+        assert_eq!(older.superseded_by, [newer], "the hint must be stored");
+        purge(&latest, &[newer]);
+    }
+    drop(memory_at(dir.path()));
+    let found = leaks(dir.path(), newer);
+    assert!(found.is_empty(), "forgotten id present: {found:?}");
+}

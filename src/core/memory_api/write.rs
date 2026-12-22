@@ -851,8 +851,11 @@ impl Memory {
                 index
                     .edges(id)
                     .iter()
-                    .map(|edge| edge.by.clone())
-                    .filter(|by| !dead.contains(by)),
+                    .map(|edge| &edge.by)
+                    // An older fact that arrived late names its superseder.
+                    .chain(index.direct_predecessors(id))
+                    .filter(|other| !dead.contains(*other))
+                    .cloned(),
             );
         }
         drop(index);
@@ -870,7 +873,17 @@ impl Memory {
                 .filter(|id| !dead.contains(*id))
                 .cloned()
                 .collect();
-            supersedes.extend(self.index.read().bridge(&survivor, &dead));
+            // Only a fact that superseded a removed one takes over what that one superseded.
+            let superseded_dead = {
+                let index = self.index.read();
+                index
+                    .direct_predecessors(&survivor)
+                    .iter()
+                    .any(|id| dead.contains(id))
+            };
+            if superseded_dead {
+                supersedes.extend(self.index.read().bridge(&survivor, &dead));
+            }
             let supersedes: Vec<String> = supersedes.into_iter().collect();
             let hints: Vec<String> = stamp
                 .superseded_by
