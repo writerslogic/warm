@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Separate test target, outside integration_tests: its crash module re-executes this binary by test name and arms process-wide failpoints.
 
-//! What `forget` leaves on disk. The default `forget` is a purge: when it returns, and after a
-//! crash at any point during it followed by a reopen, no file of the store directory holds
-//! the deleted text. A logical forget (`purge: false`) leaves the deleted frames in the
-//! journal; the first test pins exactly which files those are.
+//! What `forget` leaves on disk. After a synchronous purge returns, no file of the store
+//! directory holds the deleted text. The default `forget` records the purge durably and defers
+//! the scrub to the next compaction or open, or to the 64th waiting purge. A crash at any point
+//! of a purge is finished by the next open. A logical forget (`purge: false`) leaves the deleted
+//! frames in the journal; the first test pins exactly which files those are.
 //!
-//! This scans files, not the device: see `tests/raw_image.rs` and `docs/reference/api.md`
-//! for what that does and does not cover.
+//! This scans files, not the device: see `tests/raw_image.rs` and
+//! `docs/reference/deletion-semantics.md` for what that does and does not cover.
 
 mod erase_common;
 

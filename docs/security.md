@@ -16,11 +16,11 @@ to a service you configure. `local-models` and `local-embed` read weights from d
 | Claim | Reality |
 |---|---|
 | Sketches and term counts protect text | They do not. The encoder is deterministic and public, so anyone holding a store can test candidate texts. |
-| `storeText: false` is private | It drops passages but keeps term counts, metadata, source URIs, IDs and supplied embeddings. |
+| `storeText: false` is private | It drops passages but keeps the stemmed terms and their counts, metadata, source URIs, IDs and supplied embeddings. |
 | Embeddings are safe to share | Inversion attacks exist. Treat embeddings as sensitive as the text. |
 | Queries are protected | Queries and model inference run in plaintext in process memory. |
 | Encryption protects everything | See below. |
-| Deleting erases | Removed records can persist in obsolete segments, snapshots and backups. Compaction is not secure erasure, and CRC32 detects accidents only. |
+| Deleting erases | By default a removed record stays in the journal until the next compaction or open overwrites it; with `purge: false`, a later compaction unlinks it without overwriting. Records can persist in snapshots and backups. Compaction is not secure erasure, and CRC32 detects accidents only. Measured in [what a delete leaves behind](reference/deletion-semantics.md). |
 | Vector masking hides vectors from a remote store | `VectorMask` (Python SDK `zero_trust_key`) is obfuscation. Pairwise similarity is preserved, and known plaintext and masked pairs reveal the permutation progressively. |
 | Differential privacy covers the engine | It applies only to the configured bundle operation, is not audited as a finite-precision mechanism, and WARM keeps no persistent budget accountant. |
 
@@ -40,9 +40,8 @@ against a copy of the whole directory. A passphrase scheme derives the key with 
 
 Covered: arena frame payloads, persisted index caches and the passage text segment
 (`documents.text`). Not covered: schema metadata, file names, sizes, topology, salts, access
-patterns, process memory, swap and crash dumps. A wrong passphrase currently surfaces as
-`cannot replay arena frame at 0`, which is an authenticated-decryption failure wrapped in replay
-context.
+patterns, process memory, swap and crash dumps. A wrong passphrase fails at open with
+`cannot decrypt arena frame at 0: wrong passphrase, or the store is corrupted`.
 
 ## Signing and audit
 

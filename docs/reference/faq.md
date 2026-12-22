@@ -42,11 +42,10 @@ plaintext is an explicit opt-out. Without `security` it is plaintext. What encry
 what a stored hypervector still reveals, is on [security](../security.md#encryption-at-rest);
 read it before relying on encryption at rest.
 
-## Opening an encrypted store with the wrong passphrase says "cannot replay arena frame at 0"
+## Opening an encrypted store says "cannot decrypt arena frame at 0"
 
-That is the current error: the real cause, an authenticated-decryption failure, is wrapped in
-the replay context. It means the passphrase is wrong or the store is damaged. A clearer message
-is tracked in [issue 91](https://github.com/writerslogic/warm/issues/91).
+The passphrase is wrong or the store is damaged. The rest of the message says so:
+`wrong passphrase, or the store is corrupted`.
 
 ## How many items fit in one bundle?
 

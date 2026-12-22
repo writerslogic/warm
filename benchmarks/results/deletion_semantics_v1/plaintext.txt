@@ -1,0 +1,71 @@
+== EXPERIMENT 1: what a delete leaves in the store directory ==
+marker token: zqxkorvanthelmudrin; 200 filler facts + 1 marked fact per store
+
+[A] logical delete (purge: false)
+  after remember      : recall=["secret[Current]"]
+                        files with marker=["documents.text", "vectors_data.bin/seg_0.bin"]
+  forget report       : forgotten=["secret"] purged=false
+  after logical forget: recall=[]
+                        get=None
+                        files with marker=["vectors_data.bin/seg_0.bin"]
+  after close + reopen: files with marker=["vectors_data.bin/seg_0.bin"]
+  after compact()     : files with marker=[]
+  after compact_scrubbing(): files with marker=[]
+  survivors intact    : fact count via recall of 'roadmap' = 10
+
+[B] default forget (purge: true, synchronous: false)
+  forget report       : forgotten=["secret"] purged=false
+  on return           : recall=[]
+                        files with marker=["vectors_data.bin/seg_0.bin"]
+  after close + reopen: files with marker=[]
+  copy taken before reopen (a backup in that window): files with marker=["vectors_data.bin/seg_0.bin"]
+
+[C] synchronous purge (purge: true, synchronous: true)
+  forget report       : forgotten=["secret"] purged=true
+  on return           : files with marker=[]
+  cost                : 73.8 ms for a 1062936 byte store (13 files)
+
+== EXPERIMENT 2: a derived fact and the deletion of its source ==
+[A] forget the source by id; summary is linked to it by supersession
+  before : recall(all)=["profile[Current]", "summary[Current]", "source[Superseded]"]
+  report : forgotten=["source"] purged=true
+  after  : recall(all)=["profile[Current]", "summary[Current]"]
+           files with marker=["documents.text", "vectors_data.bin/gen-1725178-1797904632194728785/seg_0.bin"]
+
+[B] forget the newest version (the summary) by id
+  before : recall(current)=["profile[Current]", "summary[Current]"]
+  report : forgotten=["summary"]
+  after  : recall(current)=["profile[Current]", "source[Current]"]
+
+[C] forget the source with include_chain: true
+  report : forgotten=["source", "summary"]
+  after  : recall(all)=["profile[Current]"]
+           files with marker=["documents.text", "vectors_data.bin/gen-1725178-1797904632641694307/seg_0.bin"]
+
+[D] forget everything under subject 'customer-17/calls' (no supersession links)
+  report : forgotten=["source", "summary"]
+  after  : recall(all)=["profile[Current]"]
+           files with marker=["documents.text", "vectors_data.bin/gen-1725178-1797904632857471310/seg_0.bin"]
+
+== EXPERIMENT 3: a store written with storeText: false ==
+store: 501 documents, all written with store_text: false; attacker opens a copy
+[A] text returned by search for the target: None (id Some("target"))
+    raw scan of the copy: files containing the surname = []
+    raw scan of the copy: files containing 'admitted'  = []
+    raw scan of the copy: files containing 'admit'     = ["vectors_data.bin/seg_0.bin"]
+    raw scan of the copy: files containing "patient" = ["vectors_data.bin/seg_0.bin"]
+    raw scan of the copy: files containing "tuesday" = []
+    raw scan of the copy: files containing "door" = []
+    raw scan of the copy: files containing "code" = ["store.json", "vectors_data.bin/seg_0.bin"]
+    raw scan of the copy: files containing "7394" = []
+    raw scan of the copy: files containing "roadmap" = []
+    raw scan of the copy: files containing "invoic" = ["vectors_data.bin/seg_0.bin"]
+    raw scan of the copy: files containing "invoice" = []
+    raw scan of the copy: files containing "uesday" (the stored suffix of "tuesday") = ["vectors_data.bin/seg_0.bin"]
+    raw scan of the copy: files containing "oor" (the stored suffix of "door") = ["vectors_data.bin/seg_0.bin"]
+    raw scan of the copy: files containing "oadmap" (the stored suffix of "roadmap") = ["vectors_data.bin/seg_0.bin"]
+    raw scan of the copy: files containing "iazeilux" (the stored suffix of "riazeilux") = ["vectors_data.bin/seg_0.bin"]
+    store size 1048965 bytes in 9 files
+[B] surname dictionary attack: 1000 candidates, 1 matched, recovered=["riazeilux"] in document "target", correct=true, 1 ms
+[C] 4-digit code brute force: 10000 candidates, 1 matched, recovered=["7394"], correct=true, 6 ms
+[D] sentence membership: true sentence lexical score=66.019; best of 200 same-template decoys=48.014
