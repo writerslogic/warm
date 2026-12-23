@@ -297,7 +297,10 @@ export interface ForgetOptions extends RequestOptions {
   includeChain?: boolean
   dryRun?: boolean
   purge?: boolean
-  /** With `purge`, scrub before returning, so `purged` is true; by default the scrub is deferred. */
+  /**
+   * With `purge`, scrub before returning, so `purged` is true: no current file of the store
+   * holds the text (blocks freed earlier are not covered). By default the scrub is deferred.
+   */
   synchronous?: boolean
 }
 export interface ConsolidateOptions extends RequestOptions { dryRun?: boolean; allowDestructive?: boolean }

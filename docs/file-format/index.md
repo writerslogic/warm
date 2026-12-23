@@ -32,7 +32,8 @@ name)>/`. A snapshot is a copy of the whole directory taken while no engine hold
 
 Writes are appended as frames to arena segments. Each frame has a header with a CRC32, optional LZ4
 compression and an end marker. A torn tail is truncated on open; corruption before the tail is an
-error. The payload is a `HMS-TXN` transaction of JSON mutation records. Compaction writes a new
+error. The payload is a transaction of mutation records. `HMS-TXN-3`, written now, is binary, with
+one sorted front-coded term dictionary per frame; `HMS-TXN-2` is a JSON array. Both are read. Compaction writes a new
 generation, verifies it, and switches `CURRENT` atomically. The document store can also be
 checkpointed to `documents.ckpt` so that replay starts after it.
 
@@ -48,7 +49,10 @@ made durable. Check the typed error and reconcile before retrying.
 the journal. Sync guarantees depend on the filesystem and storage device honoring the host's
 sync calls. Compaction publishes a verified generation using an atomic pointer update. Verified
 deletion describes the live store and its retained generations. It provides no guarantee for
-storage blocks, external replicas, or prior backups.
+storage blocks, external replicas, or prior backups. A purge overwrites what it replaces; blocks
+freed by an earlier compaction, checkpoint, open or purge are overwritten only in a store that runs
+with `scrub_every_compaction`, and `warm-server`'s vector index is not scrubbed
+([what a delete leaves behind](../reference/deletion-semantics.md)).
 
 ## Versions
 

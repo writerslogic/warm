@@ -630,7 +630,7 @@ fn forget_with_chain_removes_every_version_and_purge_rewrites_the_journal() {
     memory
         .remember(fact("other", "unrelated mineral basalt"))
         .unwrap();
-    // Without purge the journal still holds the text; with it, the text is gone from disk.
+    // Without purge the journal still holds the text; with it, the text is gone from the store's files.
     let on_disk = |needle: &str| -> bool {
         std::fs::read_dir(dir.path())
             .unwrap()

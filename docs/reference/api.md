@@ -81,6 +81,8 @@ explicit option, then `WARM_MASTER_KEY_PATH` (legacy `HMS_MASTER_KEY_PATH`), the
 A new store creates the file (mode 0600 on Unix, parent directories included). The path must name a
 file; empty values and directories are rejected. An existing store never gets a fresh key: a missing
 key, or one that does not open the store, is an error. Reopen with the same path every time.
+With the default location, a copy of the store directory opens. `warm-server` and `warm-mcp` keep
+keys outside their data with `--master-key-dir`; see [key location](../security.md#key-location).
 
 ## Document search: filters, scores, model, analysis
 

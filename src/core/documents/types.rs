@@ -33,6 +33,8 @@ pub struct DocumentInput {
     pub metadata: Option<Value>,
     pub chunk_words: Option<u32>,
     pub overlap_words: Option<u32>,
+    /// `false` keeps no passages. The journal's term dictionary still decodes to every
+    /// stemmed term of the text.
     pub store_text: Option<bool>,
     pub embeddings: Option<Vec<Vec<f64>>>,
     /// Counts the terms of the text's first line this many times in the first chunk's term

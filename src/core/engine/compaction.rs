@@ -198,6 +198,8 @@ enum DocumentMutation<'a> {
 
 impl WarmCore {
     /// Compacts. Purges waiting for a scrub (`defer_purge`) make this a scrubbing compaction.
+    /// Without one, and without `scrub_every_compaction`, the old generation is unlinked
+    /// without being overwritten: this does not erase.
     ///
     /// Writers wait for the snapshot (including any reorder and streamed checkpoint) and the
     /// publication; searches keep running. With `document_checkpoint.reorder` (the default), a
@@ -325,8 +327,9 @@ impl WarmCore {
     ///
     /// Afterwards nothing derived depends on the purged documents or on the order documents
     /// arrived in (see `canonicalize_derived_state`), so every query, status field
-    /// other than the opaque counters, and file other than the generation's name match a store
-    /// that never held them and was purged at the same point.
+    /// other than the opaque counters, and current engine file other than the generation's
+    /// name match a store that never held them and was purged at the same point. Blocks freed
+    /// before this call, and copies of the directory, are not overwritten.
     ///
     /// Clears the `purge.pending` ticket of every purge whose deletes had committed when the
     /// compaction began, and no other.

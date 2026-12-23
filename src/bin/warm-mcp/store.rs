@@ -1280,8 +1280,8 @@ impl WarmBackend {
             }
         }
         if let Some(ticket) = ticket.filter(|_| deleted > 0) {
-            // The delete is physical when the tool returns: the journal is rewritten without
-            // the text and what it replaced is overwritten. One compaction covers the whole call.
+            // When the tool returns, no current file holds the text: the journal is rewritten
+            // without it and the replaced files are overwritten. One compaction covers the whole call.
             store.core.finish_purge(ticket).map_err(|error| {
                 Self::committed_write(
                     error,

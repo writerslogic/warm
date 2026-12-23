@@ -630,7 +630,7 @@ pub async fn delete_doc(
     // that erases the text runs later (the next compaction, the 64th waiting purge, or the next
     // open) unless `?synchronous=true` asks for it before the response. `?purge=false` opts out:
     // the text segment is scrubbed but the deleted frame stays in the journal until a later
-    // compaction.
+    // compaction. Neither touches the vector log (`vindex.rs`), which only gets a delete frame.
     let Query(DeleteParams {
         purge,
         synchronous,

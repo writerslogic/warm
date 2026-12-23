@@ -314,6 +314,10 @@ export interface DocumentInput {
   metadata?: any
   chunkWords?: number
   overlapWords?: number
+  /**
+   * `false` keeps no passages. The journal's term dictionary still decodes to every
+   * stemmed term of the text.
+   */
   storeText?: boolean
   embeddings?: Array<Array<number>>
   /**

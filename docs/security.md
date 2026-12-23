@@ -16,11 +16,11 @@ to a service you configure. `local-models` and `local-embed` read weights from d
 | Claim | Reality |
 |---|---|
 | Sketches and term counts protect text | They do not. The encoder is deterministic and public, so anyone holding a store can test candidate texts. |
-| `storeText: false` is private | It drops passages but keeps the stemmed terms and their counts, metadata, source URIs, IDs and supplied embeddings. |
+| `storeText: false` is private | It drops passages, but the term dictionary decodes to every stemmed term; it also keeps their counts, metadata, source URIs, IDs and supplied embeddings. |
 | Embeddings are safe to share | Inversion attacks exist. Treat embeddings as sensitive as the text. |
 | Queries are protected | Queries and model inference run in plaintext in process memory. |
 | Encryption protects everything | See below. |
-| Deleting erases | By default a removed record stays in the journal until the next compaction or open overwrites it; with `purge: false`, a later compaction unlinks it without overwriting. Records can persist in snapshots and backups. Compaction is not secure erasure, and CRC32 detects accidents only. Measured in [what a delete leaves behind](reference/deletion-semantics.md). |
+| Deleting erases | By default a removed record stays in the journal until a compaction, a writable open or the 64th waiting purge overwrites it; with `purge: false` (the JavaScript HTTP client's `forget` default), a later compaction unlinks it without overwriting unless a purge is waiting. A purge overwrites the store's current files; blocks freed earlier are not overwritten unless the store runs with `scrub_every_compaction`, and `warm-server`'s vector index is not scrubbed. Records can persist in snapshots and backups. Compaction is not secure erasure, and CRC32 detects accidents only. Measured in [what a delete leaves behind](reference/deletion-semantics.md). |
 | Vector masking hides vectors from a remote store | `VectorMask` (Python SDK `zero_trust_key`) is obfuscation. Pairwise similarity is preserved, and known plaintext and masked pairs reveal the permutation progressively. |
 | Differential privacy covers the engine | It applies only to the configured bundle operation, is not audited as a finite-precision mechanism, and WARM keeps no persistent budget accountant. |
 
@@ -55,6 +55,30 @@ patterns, process memory, swap and crash dumps. A wrong passphrase fails at open
   scoped keys and tenant isolation ([server](server/index.md#authentication)).
 - Meaning-memory IDF values are clipped proportionally so a few poisoned documents cannot dominate
   term weights.
+
+## Key location
+
+A new store is encrypted under a random master key that, by default, is written to
+`<store>/master.key`. **With the default location, a copy of the store directory opens.** The
+encryption then protects only files that are copied without the key.
+
+To keep the key elsewhere, set `SecurityConfig::master_key_file` (Rust), `masterKeyPath` (Node),
+`master_key_path` (Python) or `WARM_MASTER_KEY_PATH`; `warm-server` and `warm-mcp` take
+`--master-key-dir` (`WARM_MASTER_KEY_DIR`), which keeps one key per tenant or namespace and must be
+outside the data. `security_status`, `GET /api/v1/stats` and the MCP `stats` tool report
+`keyBesideData` (`key_beside_data`) for a store encrypted under a master key.
+
+To move the key of an existing store: stop every process using it, move `<store>/master.key` to the
+new path, keep it readable by its owner only, and start with the option above (for
+`--master-key-dir`, the file is `<dir>/<tenant name in hex>.key`, `<dir>/<namespace>.key`, or
+`<dir>/store.key` for a single MCP store directory). Copies and snapshots made before still contain
+the key. A missing, wrong or moved key is an error; an existing store never gets a new one.
+
+Copies and `warm-server` snapshots then lack the key, so back it up separately. A snapshot restores
+on the same server under the tenant's key; on another host the key has to move too. Deleting a
+tenant or a store leaves its external key file in place. `warm-format verify` reads only
+`WARM_MASTER_KEY_PATH` or `<store>/master.key`, and otherwise leaves payloads unauthenticated.
+The C, Swift, Kotlin and WebAssembly bindings have no key option or status of their own.
 
 ## Standards and provenance
 

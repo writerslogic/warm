@@ -121,9 +121,9 @@ Limits, stated plainly:
   after the sync, so it never applies that frame. A reader whose recorded position is not a
   frame boundary below the committed end (the log was truncated under it) reopens on its next
   refresh instead of stalling.
-- Erasure. A scrubbing compaction (`forget` with a purge) zero-fills the old generation
-  through the same inode before unlinking it, so on Unix the erased bytes are gone from the
-  disk at once, including from a reader's open handle (a read through it then fails its
+- Erasure. A scrubbing compaction (a synchronous purge, or a later trigger of a deferred one)
+  zero-fills the old generation through the same inode before unlinking it, so on Unix the old
+  files are overwritten at once, including under a reader's open handle (a read through it then fails its
   checksum). What a reader has already applied lives in its memory until it refreshes (it
   opens the new generation and drops the old state and handles) or closes. The bound: erased
   data is gone from every process once every reader has refreshed or closed. On Windows a

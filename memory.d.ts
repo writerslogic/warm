@@ -274,7 +274,7 @@ export interface ForgetOptions {
   includeChain?: boolean
   /** Report without removing. */
   dryRun?: boolean
-  /** Default true. Record the delete as a durable pending purge; a scrubbing compaction (the next `compact`, open, or the 64th waiting purge) erases the deleted text from the journal. False leaves deleted frames in the journal. */
+  /** Default true. Record the delete as a durable pending purge; a scrubbing compaction (the next `compact`, writable open, or 64th waiting purge) overwrites the journal files that held the deleted text. Blocks freed earlier are not overwritten unless `scrubEveryCompaction` was set. False leaves deleted frames in the journal. */
   purge?: boolean
   /** Default false. With `purge`, run the scrubbing compaction before returning, so `purged` is true. */
   synchronous?: boolean

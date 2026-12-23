@@ -670,9 +670,12 @@ impl Memory {
     /// With `purge` (the default) the delete is also recorded durably as a purge before it
     /// commits, so a crash cannot leave the deleted text without an obligation to erase it.
     /// With `synchronous` the store then compacts and overwrites what the compaction replaced
-    /// before returning (`purged` is `true`: no file keeps the deleted text). Otherwise the
+    /// before returning (`purged` is `true`: no current file of the store holds the deleted
+    /// text; blocks freed earlier are not overwritten unless
+    /// [`WarmConfig::scrub_every_compaction`](crate::core::WarmConfig) was set, see
+    /// `docs/reference/deletion-semantics.md`). Otherwise the
     /// scrub is deferred: it runs when `DEFERRED_BATCH` purges are waiting, at the next
-    /// `compact`, `compact_scrubbing` or open, whichever comes first, and covers every
+    /// `compact`, `compact_scrubbing` or writable open, whichever comes first, and covers every
     /// deferred purge at once (`purged` is `false` unless this call ran it). Without `purge`
     /// the journal keeps the deleted frames until some later compaction.
     pub fn forget(&self, scope: &ForgetScope, options: &ForgetOptions) -> Result<ForgetReport> {
