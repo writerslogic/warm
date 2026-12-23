@@ -339,7 +339,9 @@ impl KeySource {
     }
 
     /// Publishes a first key. Returns false, leaving the stored key as it is, if there is one.
-    /// Only a key file decides this atomically; a keychain is checked and then written.
+    /// A key file decides this atomically. A keychain is checked and then written, which is safe
+    /// under the store lock because `auto` names the entry after the store's directory; an entry
+    /// that several stores name must exist before they are created.
     pub(crate) fn store_new(&mut self, key: &Key) -> Result<bool> {
         match self {
             // The caller supplied the key, so there always is one.

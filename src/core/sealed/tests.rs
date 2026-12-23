@@ -280,3 +280,36 @@ fn importing_a_backup_leaves_a_different_key_as_it_is() {
     }
     assert_eq!(std::fs::read(&other).unwrap(), [9u8; 32]);
 }
+
+/// Of several stores created at once in one directory, one is created and stays readable with
+/// its own key; the others are refused and change nothing.
+#[test]
+fn one_directory_created_at_once_becomes_one_store() {
+    const CREATORS: u8 = 8;
+    for round in 0..40 {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("store");
+        let start = std::sync::Barrier::new(usize::from(CREATORS));
+        let created: Vec<u8> = std::thread::scope(|scope| {
+            let creating: Vec<_> = (1..=CREATORS)
+                .map(|n| {
+                    let (dir, start) = (&dir, &start);
+                    scope.spawn(move || {
+                        start.wait();
+                        let options = StoreOptions {
+                            mode: Some(Mode::Aes256Gcm),
+                            source: Some(KeySource::raw([n; 32])),
+                        };
+                        SealedStore::create(dir, options).ok().map(|_| n)
+                    })
+                })
+                .collect();
+            creating
+                .into_iter()
+                .filter_map(|store| store.join().unwrap())
+                .collect()
+        });
+        assert_eq!(created.len(), 1, "round {round}: created {created:?}");
+        SealedStore::open(&dir, Some(KeySource::raw([created[0]; 32]))).unwrap();
+    }
+}

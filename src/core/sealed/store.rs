@@ -9,6 +9,7 @@ use super::{
     failpoint, random_bytes, write_atomic, FORMAT_VERSION, MAX_BLOCK_BYTES, MAX_SEGMENTS,
     NONCE_CHUNK,
 };
+use crate::core::store_lock::StoreLock;
 use anyhow::{anyhow, bail, ensure, Result};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
@@ -341,7 +342,8 @@ impl SealedStore {
             Some(mode) => mode,
             None => default_mode()?,
         };
-        std::fs::create_dir_all(dir)?;
+        // Held until the table is written: one directory gets one key and one table.
+        let _lock = StoreLock::acquire(dir)?;
         ensure!(
             dir.join(KEYS_FILE).symlink_metadata().is_err(),
             "a store already exists in this directory"
@@ -666,6 +668,7 @@ impl SealedStore {
             inner.readers.is_empty() && inner.writers.is_empty(),
             "close all segment handles before migrating"
         );
+        let _lock = StoreLock::acquire(&self.shared.dir)?;
         let mut source = source.unwrap_or_else(|| KeySource::auto(&self.shared.dir, None));
         let master = source.load_or_create()?;
         let old = inner.table.clone();
@@ -806,7 +809,8 @@ impl SealedStore {
         let mut master = super::keys::new_key([0; 32]);
         master.copy_from_slice(&plain[..32]);
         Table::decode(&plain[32..], Some(&master))?;
-        std::fs::create_dir_all(dir)?;
+        // Held until the table is written: one directory gets one key and one table.
+        let _lock = StoreLock::acquire(dir)?;
         ensure!(
             dir.join(KEYS_FILE).symlink_metadata().is_err(),
             "a store already exists in this directory"
