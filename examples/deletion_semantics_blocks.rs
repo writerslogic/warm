@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Writes one plaintext store for one case of the raw-image deletion measurement, run by
-//! `scripts/deletion-semantics-raw-image.sh`:
+//! `scripts/deletion-semantics-blocks.sh`:
 //!
 //! `cargo run --release --example deletion_semantics_blocks -- <mount> <case>`
 //!
@@ -28,7 +28,7 @@ const BATCH: usize = 64;
 
 fn open(dir: &Path, scrub: bool) -> anyhow::Result<Memory> {
     let mut config = WarmConfig::unencrypted();
-    config.scrub_every_compaction = scrub; // option
+    config.scrub_every_compaction = scrub;
     let dir = Some(dir.display().to_string());
     Ok(Memory::new(Arc::new(WarmCore::new(
         4096,

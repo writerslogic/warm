@@ -1,25 +1,32 @@
 # What a delete leaves behind
 
-Five experiments on what remains after a record is forgotten, each with the command that runs it
-and what it printed. The programs assert nothing: their output is the result. The recorded output,
-with the commit and machine it came from, is in
-[`benchmarks/results/deletion_semantics_v1`](https://github.com/writerslogic/warm/tree/main/benchmarks/results/deletion_semantics_v1).
-Everything except timings and `gen-*` directory names is the same on every run.
+Experiments on what remains after a record is forgotten, each with the command that runs it
+and what it printed. The programs assert nothing: their output is the result. Release 0.8.2 and the
+code after it are recorded side by side, with the commit and machine, in
+[`benchmarks/results/deletion_semantics_v2`](https://github.com/writerslogic/warm/tree/main/benchmarks/results/deletion_semantics_v2).
+Experiments 1, 2, 3 and 5 print the same from both, apart from timings and `gen-*` directory names.
+[Experiment 6](#6-each-delete-call-on-the-raw-image) is where they differ.
 
 `forget` has three modes:
 
 | Mode | Options | When it returns |
 |---|---|---|
-| Default | `purge: true`, `synchronous: false` | The delete and a pending purge are durable. The next compaction or open overwrites the old data. |
-| Synchronous purge | `purge: true`, `synchronous: true` | The old data is already overwritten and unlinked. |
+| Default | `purge: true`, `synchronous: false` | The delete and a pending purge are durable. The next compaction, the next writable open or the 64th waiting purge overwrites the old data. |
+| Synchronous purge | `purge: true`, `synchronous: true` | The store's current files no longer hold the data: the old ones are overwritten and unlinked. |
 | Logical delete | `purge: false` | The record is out of every query. The journal keeps it until a later compaction. |
+
+These are the defaults of the engine and of every client but one: the JavaScript HTTP client's
+`forget` sends `purge: false` unless the call sets it.
+
+A synchronous purge overwrites the files the store has now. A file that an earlier compaction or
+checkpoint unlinked without overwriting is out of its reach;
+[scrub every compaction](#scrub-every-compaction) closes that.
 
 ## Limits
 
 - The stores are small and synthetic: 53 to 501 records.
 - The stores are plaintext, except in experiment 5.
-- The raw scan covers ext4 on a loop image, and no other filesystem or physical device.
-  It covers the logical delete and the synchronous purge, not the deferred scrub of a default `forget`.
+- The raw scans cover ext4 on a loop image, and no other filesystem or physical device.
 - Nothing here covers flash translation layers, copy-on-write snapshots or backups, beyond the one
   directory copy in experiment 1.
 - A scan finds bytes stored as they are. It does not find a term that is front-coded or compressed
@@ -168,3 +175,84 @@ text plus 28.
 
 With no key path configured, `master.key` is inside the store directory, so a copy of the directory
 includes the key. [Security](../security.md#encryption-at-rest) covers where else to keep it.
+
+## 6. Each delete call on the raw image
+
+**Question.** After each call that removes or rewrites data, are the deleted record's bytes still in
+the filesystem's blocks?
+
+```sh
+cargo build --release --locked --example deletion_semantics_blocks
+scripts/deletion-semantics-blocks.sh target/release/examples/deletion_semantics_blocks   # Linux; uses sudo
+```
+
+**Observed.** One plaintext store per ext4 image. In every case the record was on the image before
+the calls and a kept record was on it afterwards. "Present" means bytes of the deleted text were
+found. "Absent" means none were.
+
+| Calls after the record is written | 0.8.2 | Later code | Later code, scrub every compaction |
+|---|---|---|---|
+| Logical delete | present | present | not measured |
+| Logical delete, `compact()` | present | present | absent |
+| Logical delete, `compact_scrubbing()` | absent | absent | not measured |
+| Default `forget`, on return | present | present | not measured |
+| Default `forget`, `compact()` | absent | absent | not measured |
+| Default `forget`, `compact_scrubbing()` | absent | absent | not measured |
+| Default `forget`, close and reopen | absent | absent | not measured |
+| Default `forget`, 63 purges waiting | present | present | not measured |
+| Default `forget`, 64th purge | absent | absent | not measured |
+| Default `forget`, background compaction, `compact_scrubbing()` | **present** | absent | absent |
+| Synchronous purge | absent | absent | absent |
+| `compact()`, then synchronous purge | present | present | absent |
+| Close that writes a checkpoint, reopen, synchronous purge | present | present | absent |
+| Close, reopen, synchronous purge | present | present | absent |
+| Synchronous purge of another record, then of this one | present | present | absent |
+
+- The background compaction row was a defect: with a purge waiting, the compaction unlinked the
+  files without overwriting them. It now overwrites them. The row uses a store that first deletes 512
+  other records, so that the rewrite cannot simply reuse the freed blocks.
+- The `compact()`, then synchronous purge row uses the same 512 records. Without them both versions
+  read "absent", which is block reuse, not erasure: the case is inconclusive there, and so is the
+  background compaction case on 0.8.2.
+- "Absent" is what one run on one filesystem found. It cannot separate an overwritten block from a
+  freed block that something else was written to.
+
+## Scrub every compaction
+
+Off by default. It makes the store zero and sync every file it retires before unlinking it, at every
+compaction and checkpoint and when the text cache is replaced, so a later purge has no earlier copy
+it cannot reach.
+
+| Surface | Setting |
+|---|---|
+| Rust | `WarmConfig::scrub_every_compaction` |
+| Node | `scrubEveryCompaction` |
+| Python | `scrub_every_compaction` |
+| `warm-server`, `warm-mcp` | `--scrub-every-compaction` (`WARM_SCRUB_EVERY_COMPACTION`) |
+
+- It applies while the store is open with it set, and is not recorded in the store. Every process
+  that writes the store needs it, from the first write: a file retired without it stays in free
+  blocks.
+- It does not reach `warm-server`'s vector index, snapshots, copies or anything below the filesystem.
+- A file with another hard link, such as one made by `cp -al` or `rsync --link-dest`, cannot be
+  overwritten without changing the copy. A purge then fails and stays pending.
+
+**Cost.** Median of 7 rounds, plaintext stores, Intel Core Ultra 9 185H, Linux (WSL2), ext4 on a
+virtual disk ([recorded output](https://github.com/writerslogic/warm/blob/main/benchmarks/results/deletion_semantics_v2/new/cost.txt)).
+It writes as many zeros as the retired files hold, so it depends on the disk.
+
+| Records (store size) | `compact()` off | on | Close and reopen off | on |
+|---|---|---|---|---|
+| 10,000 (14 MB) | 123 ms | 143 ms | 165 ms | 177 ms |
+| 100,000 (135 MB) | 839 ms | 887 ms | 1,675 ms | 1,717 ms |
+
+At 100,000 records the difference is within the spread of the rounds.
+
+## The server vector index
+
+`warm-server` keeps the vectors it is given in `<tenant>/vindex/rows.log`, outside the engine store.
+It is not encrypted, also when the tenant's store is. A delete appends a removal frame. The earlier frame, with the record's ID and vector, stays in the
+file until index maintenance rewrites it, after a purge as before: neither `synchronous=true` nor
+`--scrub-every-compaction` reaches it, and the rewrite does not overwrite the old file. A vector can
+reveal what the text it was made from was about. Treat the index directory as holding deleted
+records until the disk it is on is destroyed or encrypted under a key you discard.

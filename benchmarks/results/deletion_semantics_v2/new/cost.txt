@@ -1,0 +1,10 @@
+commit 2084a7bba5023a97285277a3193685d363147a12
+Model name: Intel(R) Core(TM) Ultra 9 185H
+cores 22
+MemTotal: 28735640 kB
+Linux 6.18.33.2-microsoft-standard-WSL2
+ext4 on a WSL2 virtual disk; 7 rounds per cell
+records=10000 scrub_every_compaction=false store_bytes=14340894 compact_ms median=122.9 min=119.7 max=125.9 reopen_ms median=165.1 min=163.2 max=170.5
+records=10000 scrub_every_compaction=true store_bytes=14340894 compact_ms median=143.4 min=139.4 max=149.1 reopen_ms median=176.6 min=171.4 max=182.1
+records=100000 scrub_every_compaction=false store_bytes=135051023 compact_ms median=838.7 min=806.2 max=872.0 reopen_ms median=1674.6 min=1625.5 max=1681.8
+records=100000 scrub_every_compaction=true store_bytes=135051023 compact_ms median=887.3 min=828.1 max=955.2 reopen_ms median=1717.1 min=1641.9 max=1746.8

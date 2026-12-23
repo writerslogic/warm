@@ -40,7 +40,8 @@ against a copy of the whole directory. A passphrase scheme derives the key with 
 
 Covered: arena frame payloads, persisted index caches and the passage text segment
 (`documents.text`). Not covered: schema metadata, file names, sizes, topology, salts, access
-patterns, process memory, swap and crash dumps. A wrong passphrase fails at open with
+patterns, process memory, swap, crash dumps and `warm-server`'s vector index, which holds record IDs
+and vectors in plaintext under `<tenant>/vindex/` even when the tenant's store is encrypted. A wrong passphrase fails at open with
 `cannot decrypt arena frame at 0: wrong passphrase, or the store is corrupted`.
 
 ## Signing and audit

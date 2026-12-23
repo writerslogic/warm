@@ -213,7 +213,7 @@ New vector snapshots record a checksum of `rows-<epoch>.bin` in `CURRENT`; a mis
 ## What it does not provide
 
 - Single node: no replication, clustering or HA. A tenant store is owned by one process.
-- No encryption at rest (use an encrypted volume) and no audit or attestation features at this layer.
+- No encryption at rest at this layer: `<tenant>/vindex/` holds record IDs and vectors in plaintext even when the engine store is encrypted (use an encrypted volume). No audit or attestation features at this layer.
 - Keys are bearer tokens: use TLS (`--tls-cert`, or a terminating proxy) when the listener is not loopback or a unix socket.
 - The SDK's `zero_trust_key` vector masking is obfuscation, not encryption. The server sees masked vectors, learns every pairwise similarity, and stores text and metadata in plaintext.
 - No mutual TLS, no OIDC, no per-key rate limits; limits are per tenant.
