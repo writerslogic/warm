@@ -171,15 +171,17 @@ pub(crate) fn recorded_crc(header: &[u8]) -> u32 {
 pub(crate) const CRC_START: usize = 16;
 
 /// Whether every chunk of `store` is lexical-only and either every chunk or none holds word
-/// positions, the only chunks a checkpoint holds.
+/// positions, the only chunks a checkpoint holds; a store that omits its vectors
+/// ([`DocumentStore::omit_vectors`]) may hold encoded chunks too.
 pub(crate) fn representable(store: &DocumentStore) -> bool {
     (store.nonpositional_chunks == store.chunk_count || store.nonpositional_chunks == 0)
         && store.documents.values().all(|document| {
             !document.vector_record
                 && document.chunks.iter().all(|chunk| {
-                    chunk.vector_state == VectorState::Lexical
-                        && chunk.embedding.is_none()
-                        && chunk.vector.indices.is_empty()
+                    chunk.embedding.is_none()
+                        && (chunk.vector_state == VectorState::Lexical
+                            && chunk.vector.indices.is_empty()
+                            || store.omits_vectors && chunk.vector_state.is_encoded())
                 })
         })
 }

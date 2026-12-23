@@ -85,6 +85,7 @@ impl WarmCore {
     }
 
     fn governance_snapshot(&self, budget: &mut QueryBudget) -> Result<Snapshot> {
+        self.load_omitted_vectors()?;
         let _transaction = self.mutation_gate.read();
         let revision = self.revision();
         let atoms = self

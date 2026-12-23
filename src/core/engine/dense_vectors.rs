@@ -481,6 +481,7 @@ impl WarmCore {
 
     pub fn query_vector(&self, dense: &[f32], k: u32) -> Result<Vec<RetrievalResult>> {
         self.validate_dense(dense)?;
+        self.load_omitted_vectors()?;
         let wanted = k.min(10000) as usize;
         let mut results = Vec::new();
         if wanted > 0 {

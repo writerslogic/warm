@@ -1198,13 +1198,18 @@ impl Sim {
     }
 
     /// After a reopen or flush: a never-compacted journal keeps its whole history; a
-    /// compacted one restarts it at the end, as a due document checkpoint does.
+    /// compacted one restarts it at the end when it is reopened, where a due document
+    /// checkpoint may publish another generation.
     fn after_maintenance(&mut self, before: JournalPosition, reopened: bool) {
         let core = Arc::clone(self.core());
         let bounds = core.history_bounds().unwrap();
         assert_eq!(bounds.latest, core.journal_position(), "{}", self.ctx());
         if bounds.oldest.generation != self.epoch.generation {
-            assert!(self.tiny_checkpoint, "{bounds:?}; {}", self.ctx());
+            assert!(
+                self.tiny_checkpoint && reopened && !self.epoch.fresh,
+                "{bounds:?}; {}",
+                self.ctx()
+            );
             self.after_publication(false);
         } else if self.epoch.fresh || !reopened {
             assert_eq!(bounds.oldest, self.epoch.oldest, "{}", self.ctx());

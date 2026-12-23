@@ -260,7 +260,19 @@ impl WarmCore {
             .map(|image| Some(Arc::new(image)))
     }
 
-    fn load_checkpoint(&self, path: &Path) -> Result<ServingImage> {
+    pub(super) fn has_checkpoint_file(&self) -> bool {
+        self.arena.data_dir().join(FILE).symlink_metadata().is_ok()
+    }
+
+    pub(super) fn set_serving_image(&self, image: Arc<ServingImage>) {
+        *self.image.serving.write() = Some(image);
+    }
+
+    pub(super) fn take_serving_image(&self) -> Option<Arc<ServingImage>> {
+        self.image.serving.write().take()
+    }
+
+    pub(super) fn load_checkpoint(&self, path: &Path) -> Result<ServingImage> {
         self.load_checkpoint_as(path, false)
     }
 
@@ -406,11 +418,21 @@ impl WarmCore {
         generation: &str,
         order: Option<&documents::SlotOrder>,
     ) -> Result<Option<u64>> {
+        self.stream_image(store, &staging.join(FILE), generation, order)
+    }
+
+    pub(super) fn stream_image(
+        &self,
+        store: &DocumentStore,
+        destination: &Path,
+        generation: &str,
+        order: Option<&documents::SlotOrder>,
+    ) -> Result<Option<u64>> {
         documents::merge_checkpoint(
             store,
             Self::generation_crc(generation),
             self.dimensions,
-            &staging.join(FILE),
+            destination,
             order,
             self.arena.derived_tables(),
             self.store_bm25(),
@@ -452,7 +474,7 @@ impl WarmCore {
         };
         // Rounding the fractional threshold down is harmless: it only folds a byte early.
         let threshold = budget.max((fraction.max(0.0) * base_bytes as f64) as usize);
-        if resident < threshold || !self.takes_checkpoint() {
+        if resident < threshold || self.keeps_journal() || !self.takes_checkpoint() {
             return;
         }
         if let Err(error) = self.compact_without_reorder() {
@@ -464,7 +486,7 @@ impl WarmCore {
     /// Whether a compaction now would write a checkpoint: checkpoints enabled, only document
     /// state, no vector shards, and every chunk lexical-only.
     pub(super) fn takes_checkpoint(&self) -> bool {
-        if !self.writes_checkpoints() {
+        if !self.writes_checkpoints() || self.omits_vectors() {
             return false;
         }
         // One lock at a time: commits take the shards before the store.
@@ -472,10 +494,20 @@ impl WarmCore {
             && documents::checkpoint_representable(&self.documents.read())
     }
 
-    /// Writes a checkpoint when it is due: the engine fully opened, a compaction would write
-    /// one ([`Self::takes_checkpoint`]), and at least `document_checkpoint.min_journal_bytes` of
-    /// frames in the live generation (the frames a checkpoint would fold in).
+    /// Writes a checkpoint when one is due ([`Self::fold_if_due`]), or an image beside the
+    /// journal of a store that keeps it: folding ends the history the journal holds.
     pub(super) fn checkpoint_if_due(&self) -> Result<()> {
+        if self.keeps_journal() {
+            return self.write_journal_image_if_due(false);
+        }
+        self.fold_if_due()
+    }
+
+    /// Writes a checkpoint when the engine fully opened, a compaction would write one
+    /// ([`Self::takes_checkpoint`]), and at least `document_checkpoint.min_journal_bytes` of
+    /// frames are in the live generation (the frames a checkpoint would fold in). At close this
+    /// costs a compacted generation no history: it starts again at the next open.
+    pub(super) fn fold_if_due(&self) -> Result<()> {
         if self.read_only || !self.image.opened.load(Ordering::Acquire) {
             return Ok(());
         }
@@ -537,6 +569,10 @@ impl WarmCore {
     #[doc(hidden)]
     pub fn serves_from_checkpoint(&self) -> bool {
         self.image.serving.read().is_some()
+    }
+
+    pub(super) fn is_opened(&self) -> bool {
+        self.image.opened.load(Ordering::Acquire)
     }
 
     pub(super) fn mark_opened(&self) {

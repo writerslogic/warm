@@ -208,6 +208,7 @@ impl WarmCore {
             stem_memos: Default::default(),
             compaction: crate::core::sync::Mutex::new(()),
             history_floor: RwLock::new((String::new(), 0)),
+            journal_image: Default::default(),
             history_cache: Default::default(),
             persisted_indices: crate::core::sync::Mutex::new(Vec::new()),
             revision: std::sync::atomic::AtomicU64::new(
@@ -308,13 +309,17 @@ impl WarmCore {
             }
             image::Opened::Absent if read_only => core.load_from_log()?,
             image::Opened::Absent => {
-                core.discard_text_cache()?;
-                core.documents.write().attach_text_segment(
-                    &text_path,
-                    #[cfg(feature = "security")]
-                    core.encryption.clone(),
-                )?;
-                core.load_from_log()?;
+                if let Some(from) = core.open_journal_image() {
+                    core.load_from_log_after(from)?;
+                } else {
+                    core.discard_text_cache()?;
+                    core.documents.write().attach_text_segment(
+                        &text_path,
+                        #[cfg(feature = "security")]
+                        core.encryption.clone(),
+                    )?;
+                    core.load_from_log()?;
+                }
             }
         }
         if read_only {
@@ -338,6 +343,13 @@ impl WarmCore {
         let experience_stamp = super::super::experience::store::disk_stamp(&core.storage_path);
         core.open_experience()?;
         core.mark_opened();
+        // The history of a compacted generation starts at this open, so folding the frames a
+        // process that never closed left behind costs none.
+        if !read_only && core.keeps_journal() && core.has_checkpoint_file() {
+            if let Err(error) = core.fold_if_due() {
+                tracing::warn!(%error, "document checkpoint not written at open");
+            }
+        }
         if read_only {
             core.record_reader_position(experience_stamp);
         }

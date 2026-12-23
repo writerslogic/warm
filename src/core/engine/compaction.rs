@@ -493,6 +493,7 @@ impl WarmCore {
         };
         job.set_stage(CompactionStage::Snapshot);
         job.check_cancel()?;
+        self.load_omitted_vectors()?;
         if !self.overwrites_retired(scrub) {
             // A compaction that overwrites what it retires does so for leftovers too
             // (`scrub_unreferenced`); any other one just removes them.
@@ -702,6 +703,7 @@ impl WarmCore {
             }
         }
         *self.history_floor.write() = self.initial_history_floor();
+        self.journal_image.reset();
         if let Some(intent) = audit_intent {
             self.audit_pending.write().push_back(intent);
         }

@@ -6,6 +6,7 @@ use super::*;
 impl WarmCore {
     /// Returns true if the IVF index has been trained.
     pub fn ivf_trained(&self) -> bool {
+        self.try_load_omitted_vectors();
         self.shards.read().ivf_trained()
     }
 
@@ -19,6 +20,7 @@ impl WarmCore {
 
     /// Returns true if the NSG graph index has been trained.
     pub fn nsg_trained(&self) -> bool {
+        self.try_load_omitted_vectors();
         self.shards.read().nsg_trained()
     }
 
@@ -37,6 +39,7 @@ impl WarmCore {
         train: impl Fn(&[EntangledHVec], &[String]) -> Result<I>,
         install: impl Fn(&shard::Shard, Option<I>),
     ) -> Result<()> {
+        self.load_omitted_vectors()?;
         let (revision, snapshots) = {
             let _transaction = self.mutation_gate.read();
             let shards = self.shards.read();

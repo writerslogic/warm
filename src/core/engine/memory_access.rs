@@ -578,10 +578,10 @@ mod tests {
         Ok(())
     }
 
-    /// Facts are stored without hypervectors unless asked for, and then only a store without
-    /// them opens from a checkpoint.
+    /// Facts are stored without hypervectors unless asked for. A compacted store opens from a
+    /// checkpoint without them, and from an image beside its journal with them.
     #[test]
-    fn only_stores_without_text_vectors_open_from_a_checkpoint() -> Result<()> {
+    fn compacted_stores_open_without_replay_with_and_without_text_vectors() -> Result<()> {
         use crate::core::memory_api::{Memory, MemoryConfig, RecallOptions, RememberInput};
         for text_vectors in [false, true] {
             let directory = tempfile::tempdir()?;
@@ -607,7 +607,9 @@ mod tests {
             drop(memory);
             drop(core);
             let core = std::sync::Arc::new(open()?);
-            assert_eq!(core.documents.read().has_base(), !text_vectors);
+            assert!(core.serves_from_checkpoint());
+            assert_eq!(core.has_checkpoint_file(), !text_vectors);
+            assert_eq!(core.omits_vectors(), text_vectors);
             let found = Memory::new(core).recall("evidence", &RecallOptions::default())?;
             assert_eq!(found[0].id, "fact");
         }

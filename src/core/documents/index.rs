@@ -124,6 +124,8 @@ pub(crate) struct DocumentStore {
     pub(super) chunk_count: usize,
     pub(super) word_count: usize,
     pub(super) nonpositional_chunks: usize,
+    /// See [`Self::omit_vectors`].
+    pub(super) omits_vectors: bool,
     pub(super) multichunk_documents: BTreeSet<String>,
     pub(super) generation: u64,
     pub(super) dense_index: Option<Arc<DenseIndex>>,
@@ -674,6 +676,23 @@ impl DocumentStore {
     pub(crate) fn can_merge_checkpoint(&self) -> bool {
         self.merge_base()
             .is_some_and(|base| super::image::can_merge(base, self))
+    }
+
+    /// Lets an image be written of a store with encoded chunks, without their vectors. Only for
+    /// an image the journal stands behind.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn omit_vectors(&mut self) {
+        self.omits_vectors = true;
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn holds_vectors(&self) -> bool {
+        self.documents.values().any(|document| {
+            document
+                .chunks
+                .iter()
+                .any(|chunk| chunk.vector_state.is_encoded())
+        })
     }
 
     /// Bytes of the checkpoint under this store, for the fold schedule; 0 when there is none.

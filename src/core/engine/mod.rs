@@ -118,6 +118,7 @@ pub struct WarmCore {
     compaction: crate::core::sync::Mutex<()>,
     /// Generation and offset where retained history starts (see `history`).
     history_floor: RwLock<(String, usize)>,
+    journal_image: journal_image::JournalImage,
     /// Views built in this generation, shared by later views at the same position.
     history_cache: crate::core::sync::Mutex<history::ViewCache>,
     /// The index metadata (`indices.json`) last written by this process: identical metadata
@@ -215,7 +216,13 @@ impl Drop for WarmCore {
         if self.read_only {
             return;
         }
-        if let Err(error) = self.checkpoint_if_due() {
+        let closed = if self.keeps_journal() && !self.has_checkpoint_file() {
+            self.write_journal_image_if_due(true)
+                .and_then(|()| self.release_journal_image())
+        } else {
+            self.fold_if_due()
+        };
+        if let Err(error) = closed {
             tracing::warn!(%error, "document checkpoint not written at close");
         } else {
             self.release_text_cache();
@@ -230,6 +237,7 @@ mod construct;
 mod core_api;
 mod graph_api;
 mod indices;
+mod journal_image;
 mod meaning_api;
 mod provenance_api;
 mod reader;

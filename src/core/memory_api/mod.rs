@@ -72,6 +72,11 @@ pub(crate) fn ingest_time(version: &str, metadata: &serde_json::Value) -> Option
     stamp::Stamp::from_parts(version, metadata).map(|stamp| stamp.ingest)
 }
 
+/// Whether a stored document is a fact: it carries a stamp.
+pub(crate) fn is_fact(version: &str, metadata: &serde_json::Value) -> bool {
+    version.starts_with(stamp::VERSION_PREFIX) || metadata.get(stamp::KEY).is_some()
+}
+
 /// The id a turn gets when the caller names none: one per (session, position).
 pub fn default_turn_id(session_id: &str, position: u32) -> String {
     format!(
@@ -142,8 +147,8 @@ pub struct MemoryConfig {
     pub consolidation: ConsolidationSpec,
     pub on_id_conflict: IdConflict,
     /// Also store a hypervector of each fact's text, so `WarmCore::query` finds facts. Recall
-    /// never reads it, and a store holding one opens by replaying its journal instead of from a
-    /// checkpoint. Default: `false`.
+    /// never reads it, and the first such query after an open reads them all from the journal.
+    /// Default: `false`.
     pub text_vectors: bool,
 }
 

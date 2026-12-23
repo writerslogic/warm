@@ -346,6 +346,21 @@ impl WarmCore {
         })
     }
 
+    /// The live documents the journal holds, as its last frame leaves them. The caller holds
+    /// the write lease.
+    pub(super) fn journal_documents(&self) -> Result<BTreeMap<String, Arc<StoredDocument>>> {
+        let mut state = State::new(usize::MAX);
+        let mut offset = 0;
+        while offset < self.arena.stats().used_bytes {
+            let frame = self.history_frame(offset)?;
+            for mutation in &frame.mutations {
+                state.apply(mutation)?;
+            }
+            offset = frame.next;
+        }
+        Ok(state.documents)
+    }
+
     /// Releases the views kept for reuse; views already returned are unaffected.
     pub fn clear_history_cache(&self) {
         self.history_cache.lock().clear();

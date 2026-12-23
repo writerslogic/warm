@@ -24,16 +24,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 ### Changed
 
 - Facts written through the memory API and the MCP `remember` tool no longer store a hypervector of
-  their text. Recall, `hybridSearch` and every other document search never read it, and stores now
-  open from a checkpoint instead of replaying their journal. Vector queries by text
+  their text. Recall, `hybridSearch` and every other document search never read it. Vector queries by text
   (`WarmCore::query`) no longer find these facts unless `textVectors: true` is set in the memory
   configuration; `warm-mcp`, which has no such query, has no setting.
-  Such a store writes a checkpoint at a flush or close after 256 KiB of journal, and its retained
-  journal history (`queryHistory`, `POST /api/v1/history`) then starts there, as after any
-  compaction. `textVectors: true` keeps the previous behaviour. Superseded facts and
-  the memory API's own `history` and `knownAt` are unaffected. Existing facts keep theirs, and
-  a store holding any opens as before until they are rewritten. Rust code that builds `MemoryConfig`
-  with a struct literal needs the new field.
+  Existing facts keep theirs. Rust code that builds `MemoryConfig` with a struct literal needs the
+  new field.
+- Stores of memory facts open from an image of their documents instead of replaying their journal,
+  including stores written by earlier releases once they have been opened and flushed or closed. The
+  image is written beside the journal at a flush or close after 256 KiB of new journal, and takes
+  disk space in addition to it. The journal stays, so retained history (`queryHistory`,
+  `POST /api/v1/history`) still starts at the store's first write or last compaction. Text
+  hypervectors are read from the journal at the first call that needs them. Read-only opens still
+  replay the journal.
 - Recall over a whole store reads the facts that are superseded, expired or not yet valid off its
   index and excludes them, where one such fact used to make every recall list and check all facts.
 - Forgetting with a deferred purge syncs the purge ledger once per call instead of twice while

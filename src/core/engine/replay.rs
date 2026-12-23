@@ -34,8 +34,13 @@ impl WarmCore {
     }
 
     pub(super) fn load_from_log(&self) -> Result<()> {
+        self.load_from_log_after(0)
+    }
+
+    /// Replays the frames from offset `from`, the documents before it being installed.
+    pub(super) fn load_from_log_after(&self, from: usize) -> Result<()> {
         let shards = self.shards.write();
-        self.replay_committed(0, &shards, true)?;
+        self.replay_committed(from, &shards, true)?;
         self.rebuild_meaning_indices();
         Ok(())
     }
