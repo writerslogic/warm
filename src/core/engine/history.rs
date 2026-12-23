@@ -78,6 +78,7 @@ pub enum HistoryError {
     NotFrameBoundary { requested: JournalPosition },
     #[error("no journal frame is stamped at or before {time_ms} ms; query by position")]
     NoTimeAnchor { time_ms: Millis },
+    /// No longer returned: history starts from the checkpoint's documents.
     #[error("this generation begins with a document checkpoint; its history cannot be replayed")]
     CheckpointBase,
     #[error("the historical state exceeds the {limit}-byte limit")]
@@ -305,6 +306,9 @@ impl WarmCore {
             });
         }
         let mut state = State::new(options.max_state_bytes);
+        if let Some(base) = self.history_base()? {
+            state.start_from(&base, control)?;
+        }
         let mut offset = 0;
         while offset < target {
             check_control(control)?;
@@ -413,6 +417,15 @@ impl WarmCore {
         let mut bytes = 0;
         let mut offset = 0;
         let mut seen_start = start == 0;
+        if let Some(base) = self.history_base()? {
+            for info in base.document_infos() {
+                check_control(control)?;
+                let (info, _) = info?;
+                let entry = revision_bytes(&info.id, Some(&info.version));
+                grow(&mut bytes, max_state_bytes, entry, 0)?;
+                live.insert((RevisionKind::Document, info.id), (Some(info.version), 0));
+            }
+        }
         while offset < end {
             check_control(control)?;
             let frame = self.history_frame(offset)?;
@@ -563,9 +576,6 @@ impl WarmCore {
             let _transaction = self.mutation_gate.read();
             self.arena.checkpoint()
         };
-        if self.arena.data_dir().join(super::image::FILE).exists() {
-            return Err(HistoryError::CheckpointBase.into());
-        }
         let floor = {
             let floor = self.history_floor.read();
             anyhow::ensure!(
@@ -602,6 +612,23 @@ impl WarmCore {
         let compacted = pinned.generation.starts_with("gen-");
         let mut anchor: Option<(usize, Option<Millis>)> = (!compacted).then_some((0, None));
         let mut high_water: Option<Millis> = None;
+        if let Some(base) = self.history_base()? {
+            for info in base.document_infos() {
+                check_control(control)?;
+                let (info, _) = info?;
+                high_water = high_water.max(crate::core::memory_api::ingest_time(
+                    &info.version,
+                    &info.metadata,
+                ));
+            }
+            match high_water {
+                Some(stamp) if stamp > time_ms => {
+                    return Err(HistoryError::NoTimeAnchor { time_ms }.into());
+                }
+                Some(stamp) => anchor = Some((0, Some(stamp))),
+                None => {}
+            }
+        }
         let mut offset = 0;
         while offset < pinned.end {
             check_control(control)?;
@@ -856,6 +883,27 @@ impl State {
             for child in children {
                 self.remove_vector(&child)?;
             }
+        }
+        Ok(())
+    }
+
+    /// Installs the documents of the checkpoint the generation begins with. Their size is
+    /// bounded from below first, so a state far over the limit is refused before it is built.
+    fn start_from(
+        &mut self,
+        base: &documents::ServingImage,
+        control: Option<&HistoryControl>,
+    ) -> Result<()> {
+        let mut least = 0;
+        for info in base.document_infos() {
+            check_control(control)?;
+            let (info, text) = info?;
+            let size = 256 + info.id.len() + info.version.len() + 128 * info.chunk_count + text;
+            grow(&mut least, self.limit, size, 0)?;
+        }
+        for document in base.hydrate(None)?.shared_values() {
+            check_control(control)?;
+            self.put_document(document)?;
         }
         Ok(())
     }

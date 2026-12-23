@@ -237,7 +237,35 @@ impl WarmCore {
         crc32fast::hash(name.as_bytes())
     }
 
+    /// The documents the live generation's checkpoint holds, for history: the state before its
+    /// first frame. The caller holds the compaction lock, so the generation stays.
+    pub(super) fn history_base(&self) -> Result<Option<Arc<ServingImage>>> {
+        let path = self.arena.data_dir().join(FILE);
+        if path.symlink_metadata().is_err() {
+            return Ok(None);
+        }
+        let live = (
+            Self::generation_crc(&self.arena.checkpoint().0),
+            self.dimensions as u64,
+        );
+        // The store may still be served from the generation the live one replaced.
+        if let Some(image) = self.image.serving.read().as_ref() {
+            if image.bound_to() == live {
+                return Ok(Some(Arc::clone(image)));
+            }
+        }
+        // A reader does not hold off the writer's scrub, so it checks a copy.
+        self.load_checkpoint_as(&path, self.read_only)
+            .with_context(|| format!("document checkpoint {}", path.display()))
+            .map(|image| Some(Arc::new(image)))
+    }
+
     fn load_checkpoint(&self, path: &Path) -> Result<ServingImage> {
+        self.load_checkpoint_as(path, false)
+    }
+
+    /// `copied` reads a plaintext checkpoint into memory instead of mapping it.
+    fn load_checkpoint_as(&self, path: &Path, copied: bool) -> Result<ServingImage> {
         let mut file = std::fs::File::open(path)?;
         let mut outer = [0u8; SEALED_HEADER];
         file.read_exact(&mut outer)?;
@@ -279,7 +307,13 @@ impl WarmCore {
             // copies the image out at open (`hydrate_documents`) and `open_engine` then checks
             // that `CURRENT` still names this generation: a scrub starts only after it changes,
             // so an unchanged pointer proves the copy read unscrubbed bytes.
-            Backing::Mapped(unsafe { memmap2::Mmap::map(&file)? })
+            if copied {
+                let mut bytes = outer.to_vec();
+                file.read_to_end(&mut bytes)?;
+                Backing::Owned(bytes)
+            } else {
+                Backing::Mapped(unsafe { memmap2::Mmap::map(&file)? })
+            }
         };
         ensure!(
             bytes.len() >= documents::CHECKPOINT_HEADER_LEN

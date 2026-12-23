@@ -1607,6 +1607,27 @@ impl ServingImage {
         (at < self.docs && self.id(at) == id).then_some(at)
     }
 
+    /// The generation and dimensions the checkpoint names, as [`binding`] reads them.
+    pub(crate) fn bound_to(&self) -> (u32, u64) {
+        binding(&self.bytes)
+    }
+
+    /// Every document's id, version, metadata and retained text length, in id order.
+    pub(crate) fn document_infos(
+        &self,
+    ) -> impl Iterator<Item = Result<(super::DocumentInfo, usize)>> + '_ {
+        (0..self.docs).map(|ordinal| {
+            let record = self.record(ordinal)?;
+            let text = record
+                .chunks
+                .iter()
+                .filter_map(|chunk| chunk.text.as_ref())
+                .map(RecordText::len)
+                .sum();
+            Ok((self.info(ordinal, record), text))
+        })
+    }
+
     pub(super) fn document_info(&self, ordinal: usize) -> Result<super::DocumentInfo> {
         Ok(self.info(ordinal, self.record(ordinal)?))
     }
@@ -1855,7 +1876,6 @@ impl ServingImage {
     /// The live store this checkpoint holds, chunk text moved to `text` when given: the same
     /// documents, slots (free ones included), posting bytes and counts, with each chunk's terms
     /// read back from the postings.
-    #[cfg(test)]
     pub(crate) fn hydrate(&self, text: Option<Arc<TextSegment>>) -> Result<DocumentStore> {
         self.hydrate_excluding(text, &[])
     }

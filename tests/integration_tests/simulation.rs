@@ -265,7 +265,6 @@ struct Epoch {
     generation: String,
     /// Never compacted: history starts at offset 0 and survives reopen.
     fresh: bool,
-    checkpointed: bool,
     oldest: JournalPosition,
     recorded: Vec<(JournalPosition, Snapshot, usize)>,
     /// Bounds of the running maximum carried in by a compaction's synthetic prefix. They
@@ -359,19 +358,6 @@ struct Sim {
     stats: BTreeMap<String, usize>,
 }
 
-/// The memory API over a simulated store. Facts without text vectors let a compaction write a
-/// document checkpoint, whose generation has no replayable history, so only the seeds that
-/// expect checkpoints store facts that way and the others check history.
-fn sim_memory(core: &Arc<WarmCore>, checkpoints: bool, clock: &Arc<ManualClock>) -> Memory {
-    let config = MemoryConfig {
-        text_vectors: !checkpoints,
-        ..Default::default()
-    };
-    Memory::with_config(Arc::clone(core), config)
-        .unwrap()
-        .with_clock(clock.clone())
-}
-
 impl Sim {
     fn new(seed: u64) -> Self {
         let dir = tempfile::tempdir().unwrap();
@@ -386,7 +372,7 @@ impl Sim {
             WarmCore::new(DIM, Some(path.display().to_string()), Some(config.clone())).unwrap(),
         );
         let clock = Arc::new(ManualClock::new(T0));
-        let memory = sim_memory(&core, tiny_checkpoint, &clock);
+        let memory = Memory::new(Arc::clone(&core)).with_clock(clock.clone());
         let start = core.journal_position();
         assert_eq!(start.offset, 0);
         let mut sim = Self {
@@ -408,7 +394,6 @@ impl Sim {
             epoch: Epoch {
                 generation: start.generation.clone(),
                 fresh: true,
-                checkpointed: false,
                 oldest: start.clone(),
                 recorded: Vec::new(),
                 base: (None, None),
@@ -1103,39 +1088,7 @@ impl Sim {
         let core = Arc::clone(self.core());
         let live_max = self.model.facts.values().map(|f| f.ingest).max();
         let hi = if uncertain { self.max_stamp } else { live_max };
-        let bounds = match core.history_bounds() {
-            Ok(bounds) => bounds,
-            Err(e) => {
-                // A compaction of a store with no vector state (here: no documents, perhaps
-                // only at a background snapshot) writes a document checkpoint, and such a
-                // generation has no replayable history (TIME-TRAVEL.md).
-                assert!(
-                    self.tiny_checkpoint || uncertain || self.model.texts().is_empty(),
-                    "bounds: {e:#}; {}",
-                    self.ctx()
-                );
-                assert_eq!(
-                    history_error(e),
-                    HistoryError::CheckpointBase,
-                    "{}",
-                    self.ctx()
-                );
-                let at = core.journal_position();
-                assert_ne!(at.generation, self.epoch.generation, "{}", self.ctx());
-                self.count("checkpoint generation");
-                self.epoch = Epoch {
-                    generation: at.generation.clone(),
-                    fresh: false,
-                    checkpointed: true,
-                    oldest: at,
-                    recorded: Vec::new(),
-                    base: (live_max, hi.max(live_max)),
-                    unmodeled_tail: false,
-                    anchors: Vec::new(),
-                };
-                return;
-            }
-        };
+        let bounds = core.history_bounds().unwrap();
         assert_ne!(
             bounds.oldest.generation,
             self.epoch.generation,
@@ -1167,7 +1120,6 @@ impl Sim {
         self.epoch = Epoch {
             generation: bounds.oldest.generation.clone(),
             fresh: false,
-            checkpointed: false,
             oldest: bounds.oldest.clone(),
             recorded: Vec::new(),
             base: (live_max, hi.max(live_max)),
@@ -1193,7 +1145,7 @@ impl Sim {
             )
             .unwrap_or_else(|e| panic!("reopen: {e:#}; {}", self.ctx())),
         );
-        self.memory = Some(sim_memory(&core, self.tiny_checkpoint, &self.clock));
+        self.memory = Some(Memory::new(Arc::clone(&core)).with_clock(self.clock.clone()));
         self.core = Some(core);
         assert_eq!(
             hash,
@@ -1226,7 +1178,7 @@ impl Sim {
         );
         self._dir = copy;
         self.path = target;
-        self.memory = Some(sim_memory(&core, self.tiny_checkpoint, &self.clock));
+        self.memory = Some(Memory::new(Arc::clone(&core)).with_clock(self.clock.clone()));
         self.core = Some(core);
         assert_eq!(
             hash,
@@ -1246,67 +1198,39 @@ impl Sim {
     }
 
     /// After a reopen or flush: a never-compacted journal keeps its whole history; a
-    /// compacted one restarts it at the end; a document checkpoint ends replayable history.
+    /// compacted one restarts it at the end, as a due document checkpoint does.
     fn after_maintenance(&mut self, before: JournalPosition, reopened: bool) {
         let core = Arc::clone(self.core());
-        match core.history_bounds() {
-            Err(e) => {
-                assert!(
-                    self.tiny_checkpoint || self.epoch.checkpointed,
-                    "{e:#}; {}",
-                    self.ctx()
-                );
-                assert_eq!(
-                    history_error(e),
-                    HistoryError::CheckpointBase,
-                    "{}",
-                    self.ctx()
-                );
-                assert_eq!(
-                    history_error(core.history_view(&core.journal_position()).err().unwrap()),
-                    HistoryError::CheckpointBase
-                );
-                assert!(core.resolve_history_time(self.now).is_err());
-                self.epoch.checkpointed = true;
-                self.epoch.recorded.clear();
-            }
-            Ok(bounds) => {
-                assert_eq!(bounds.latest, core.journal_position(), "{}", self.ctx());
-                if bounds.oldest.generation != self.epoch.generation {
-                    assert!(self.tiny_checkpoint, "{bounds:?}; {}", self.ctx());
-                    self.after_publication(false);
-                } else if self.epoch.checkpointed {
-                    panic!(
-                        "a checkpointed generation became replayable; {}",
+        let bounds = core.history_bounds().unwrap();
+        assert_eq!(bounds.latest, core.journal_position(), "{}", self.ctx());
+        if bounds.oldest.generation != self.epoch.generation {
+            assert!(self.tiny_checkpoint, "{bounds:?}; {}", self.ctx());
+            self.after_publication(false);
+        } else if self.epoch.fresh || !reopened {
+            assert_eq!(bounds.oldest, self.epoch.oldest, "{}", self.ctx());
+        } else {
+            assert_eq!(bounds.oldest, before, "{}", self.ctx());
+            if bounds.oldest != self.epoch.oldest {
+                // The first record is the end of the journal at a publication, which
+                // is where the history now starts when nothing was written since.
+                let first = self.epoch.recorded[0].0.clone();
+                if first != bounds.oldest {
+                    assert!(
+                        matches!(
+                            history_error(core.history_view(&first).err().unwrap()),
+                            HistoryError::BeforeRetained { .. }
+                        ),
+                        "{}",
                         self.ctx()
                     );
-                } else if self.epoch.fresh || !reopened {
-                    assert_eq!(bounds.oldest, self.epoch.oldest, "{}", self.ctx());
-                } else {
-                    assert_eq!(bounds.oldest, before, "{}", self.ctx());
-                    if bounds.oldest != self.epoch.oldest {
-                        // The first record is the end of the journal at a publication, which
-                        // is where the history now starts when nothing was written since.
-                        let first = self.epoch.recorded[0].0.clone();
-                        if first != bounds.oldest {
-                            assert!(
-                                matches!(
-                                    history_error(core.history_view(&first).err().unwrap()),
-                                    HistoryError::BeforeRetained { .. }
-                                ),
-                                "{}",
-                                self.ctx()
-                            );
-                        }
-                        self.epoch.oldest = bounds.oldest.clone();
-                        self.epoch
-                            .recorded
-                            .retain(|(at, _, _)| *at == bounds.oldest);
-                        let oldest = bounds.oldest.offset;
-                        for a in &mut self.epoch.anchors {
-                            a.retained = !a.inner && a.after.offset >= oldest;
-                        }
-                    }
+                }
+                self.epoch.oldest = bounds.oldest.clone();
+                self.epoch
+                    .recorded
+                    .retain(|(at, _, _)| *at == bounds.oldest);
+                let oldest = bounds.oldest.offset;
+                for a in &mut self.epoch.anchors {
+                    a.retained = !a.inner && a.after.offset >= oldest;
                 }
             }
         }
@@ -1431,9 +1355,7 @@ impl Sim {
                 self.ctx()
             );
         }
-        if !self.epoch.checkpointed {
-            self.check_time_resolution();
-        }
+        self.check_time_resolution();
     }
 
     fn check_time_resolution(&mut self) {
@@ -1531,9 +1453,6 @@ impl Sim {
 
     /// Every recorded position of the live generation replays to the state recorded there.
     fn check_views(&mut self) {
-        if self.epoch.checkpointed {
-            return;
-        }
         let core = Arc::clone(self.core());
         let bounds = core.history_bounds().unwrap();
         assert_eq!(bounds.oldest, self.epoch.oldest, "{}", self.ctx());
@@ -1779,7 +1698,7 @@ fn a_tail_write_after_the_snapshot_resolves_past_the_prefix() {
     sim.core().compact().unwrap();
     sim.remember_new_fact();
     sim.after_publication(true);
-    assert!(sim.epoch.unmodeled_tail && !sim.epoch.checkpointed);
+    assert!(sim.epoch.unmodeled_tail);
     assert_eq!(sim.epoch.base.0, sim.epoch.base.1);
     for _ in 0..40 {
         sim.check_time_resolution();

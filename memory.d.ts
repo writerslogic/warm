@@ -70,8 +70,8 @@ export interface MemoryConfig {
   onIdConflict?: 'reject' | 'replace'
   /**
    * Also store a hypervector of each fact's text, so vector queries over the store find facts.
-   * Recall never reads it. A store holding one opens by replaying its journal and keeps the
-   * history `queryHistory` reads, which a store that opens from a checkpoint does not. Default false.
+   * Recall never reads it, and a store holding one opens by replaying its journal instead of from
+   * a checkpoint. Default false.
    */
   textVectors?: boolean
 }

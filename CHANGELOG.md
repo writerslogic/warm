@@ -27,10 +27,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   their text. Recall, `hybridSearch` and every other document search never read it, and stores now
   open from a checkpoint instead of replaying their journal. Vector queries by text
   (`WarmCore::query`) no longer find these facts unless `textVectors: true` is set in the memory
-  configuration; `warm-mcp`, which has no such query, has no setting. The generation such a store
-  opens from has no retained journal history: `queryHistory` and `POST /api/v1/history` report it
-  as unavailable once the store has written a checkpoint (at a flush or close after 256 KiB of
-  journal, or a compaction). `textVectors: true` keeps the previous behaviour. Superseded facts and
+  configuration; `warm-mcp`, which has no such query, has no setting.
+  Such a store writes a checkpoint at a flush or close after 256 KiB of journal, and its retained
+  journal history (`queryHistory`, `POST /api/v1/history`) then starts there, as after any
+  compaction. `textVectors: true` keeps the previous behaviour. Superseded facts and
   the memory API's own `history` and `knownAt` are unaffected. Existing facts keep theirs, and
   a store holding any opens as before until they are rewritten. Rust code that builds `MemoryConfig`
   with a struct literal needs the new field.
@@ -41,6 +41,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Fixed
 
+- Retained journal history was unavailable for a store that had written a document checkpoint. It
+  now starts from the checkpoint's documents, as it does after any other compaction.
 - Stores created at the same moment with one new master key file could each write their own key, and
   every store but the last writer's could then not be opened. The first key written is now kept and
   the others use it.

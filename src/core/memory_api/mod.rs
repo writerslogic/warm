@@ -142,9 +142,8 @@ pub struct MemoryConfig {
     pub consolidation: ConsolidationSpec,
     pub on_id_conflict: IdConflict,
     /// Also store a hypervector of each fact's text, so `WarmCore::query` finds facts. Recall
-    /// never reads it. A store holding one opens by replaying its journal and keeps the history
-    /// `WarmCore::query_history` reads; a store without any opens from a checkpoint, which has
-    /// none. Default: `false`.
+    /// never reads it, and a store holding one opens by replaying its journal instead of from a
+    /// checkpoint. Default: `false`.
     pub text_vectors: bool,
 }
 
