@@ -415,6 +415,12 @@ impl WarmCore {
             .rebuild_canonical(&self.storage_path.join("documents.text"))
     }
 
+    /// Whether files a compaction retires are zeroed and synced before they are unlinked: a
+    /// scrubbing compaction, and any compaction while a purge waits.
+    fn overwrites_retired(&self, scrub: bool) -> bool {
+        scrub || self.purge.status().pending > 0
+    }
+
     /// Compacts the documents, then writes the experience checkpoint in the same step.
     pub(super) fn compact_impl(
         &self,
@@ -443,9 +449,9 @@ impl WarmCore {
         };
         job.set_stage(CompactionStage::Snapshot);
         job.check_cancel()?;
-        if !scrub {
-            // A scrubbing compaction overwrites leftovers before unlinking them
-            // (`scrub_unreferenced`); any other compaction just removes them.
+        if !self.overwrites_retired(scrub) {
+            // A compaction that overwrites what it retires does so for leftovers too
+            // (`scrub_unreferenced`); any other one just removes them.
             match self.arena.remove_unreferenced_generations() {
                 Ok(bytes) => job
                     .stale_bytes
@@ -620,7 +626,11 @@ impl WarmCore {
         staging.disarm();
         // Built views must not keep the state a purge removes resident.
         self.history_cache.lock().clear();
-        let replaced = self.arena.replace_with_compacted(prepared, scrub);
+        // Asked under the writers' lease: a delete whose purge is still waiting marked it
+        // before it could commit, so the generation replaced here is never one it needs.
+        let replaced = self
+            .arena
+            .replace_with_compacted(prepared, self.overwrites_retired(scrub));
         if self.arena.checkpoint().0 == staged_name {
             job.published
                 .store(true, std::sync::atomic::Ordering::Release);

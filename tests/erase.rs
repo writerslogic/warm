@@ -483,3 +483,54 @@ fn deleted_turn_metadata_is_scrubbed() {
         );
     }
 }
+
+/// Every file of the store, held open so that what a call wrote to a file it then unlinked
+/// can still be read.
+#[cfg(unix)]
+struct Held(Vec<std::fs::File>);
+
+#[cfg(unix)]
+impl Held {
+    fn open(dir: &Path) -> Self {
+        Self(
+            files(dir)
+                .iter()
+                .map(|path| std::fs::File::open(path).unwrap())
+                .collect(),
+        )
+    }
+
+    /// Whether any held file, unlinked or not, contains the start of `needle`.
+    fn contains(&self, needle: &str) -> bool {
+        use std::os::unix::fs::FileExt;
+        let fragment = &needle.as_bytes()[..needle.len().min(10)];
+        self.0.iter().any(|file| {
+            let mut bytes = vec![0; file.metadata().unwrap().len() as usize];
+            file.read_exact_at(&mut bytes, 0).unwrap();
+            bytes.windows(fragment.len()).any(|w| w == fragment)
+        })
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_background_compaction_overwrites_what_a_waiting_purge_covers() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = open(dir.path()).unwrap();
+    seed(&memory, 4);
+    memory
+        .forget(&ids(&[0]), &ForgetOptions::default())
+        .unwrap();
+    let held = Held::open(dir.path());
+    assert!(held.contains(&token(0)), "the journal keeps the frame");
+
+    memory
+        .core()
+        .start_compaction(Default::default())
+        .unwrap()
+        .wait();
+    assert!(
+        !held.contains(&token(0)),
+        "the replaced generation was unlinked without being overwritten"
+    );
+}

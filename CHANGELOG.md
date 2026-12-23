@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
 ## [Unreleased]
 
+### Fixed
+
+- A background compaction that ran while a deferred purge was waiting unlinked the old files
+  without overwriting them, and the later scrub could no longer reach the deleted text in them.
+  Any compaction now overwrites what it replaces while a purge waits.
+
 ### Added
 
 - Conversation turns in the memory API: a fact can carry `turn` (session, position, speaker role),
