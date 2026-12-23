@@ -959,60 +959,6 @@
         "5e5b5b9d"
       ]
     },
-    "v6-memory-lineage": {
-      "audit.effects.bin": [
-        8,
-        "67d6da0f"
-      ],
-      "documents.text": [
-        168,
-        "6624a797"
-      ],
-      "golden.json": [
-        1457,
-        "fe3a441c"
-      ],
-      "indices.json": [
-        155,
-        "8499171e"
-      ],
-      "store.json": [
-        225,
-        "ac3e9ec6"
-      ],
-      "store.json.crc32": [
-        9,
-        "b156d7e3"
-      ],
-      "vectors_data.bin/CURRENT": [
-        30,
-        "b10e77f2"
-      ],
-      "vectors_data.bin/format.json": [
-        98,
-        "15e54d5a"
-      ],
-      "vectors_data.bin/format.json.crc32": [
-        9,
-        "c12182eb"
-      ],
-      "vectors_data.bin/gen-153178-1797972231616839641/committed_end": [
-        20,
-        "2144df1c"
-      ],
-      "vectors_data.bin/gen-153178-1797972231616839641/format.json": [
-        98,
-        "15e54d5a"
-      ],
-      "vectors_data.bin/gen-153178-1797972231616839641/format.json.crc32": [
-        9,
-        "c12182eb"
-      ],
-      "vectors_data.bin/gen-153178-1797972231616839641/seg_0.bin": [
-        1624,
-        "8b6bf4b8"
-      ]
-    },
     "v6-memory-turns": {
       "audit.effects.bin": [
         8,
