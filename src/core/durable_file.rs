@@ -428,7 +428,6 @@ fn write_file(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-#[cfg(feature = "security")]
 pub(crate) fn create_identity_parent(path: &Path) -> Result<()> {
     let mut missing = Vec::new();
     for dir in path.ancestors().filter(|p| !p.as_os_str().is_empty()) {

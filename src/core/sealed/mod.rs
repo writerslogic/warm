@@ -25,12 +25,6 @@ mod segment;
 mod store;
 
 pub use keys::KeySource;
-
-/// A fresh random master key, for callers outside the container.
-#[cfg(feature = "security")]
-pub(crate) fn fresh_key() -> anyhow::Result<keys::Key> {
-    keys::random_key()
-}
 pub use segment::{SegmentReader, SegmentWriter};
 pub use store::{default_mode, Mode, SealedStore, StoreOptions};
 
@@ -72,7 +66,25 @@ pub(crate) fn arm_failpoint(name: Option<&'static str>) {
     FAIL_AT.with(|f| *f.borrow_mut() = name);
 }
 
-/// Durable write of `bytes` to `path`: temp file, fsync, rename, fsync of the directory.
+/// Durable creation of `path` holding `bytes`, readable by its owner only. Returns false, and
+/// changes nothing, if `path` exists: of several processes creating it at once, one succeeds
+/// and the others find its complete file.
+pub(crate) fn create_private(
+    path: &std::path::Path,
+    bytes: &[u8],
+    points: [&'static str; 2],
+) -> anyhow::Result<bool> {
+    if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        super::durable_file::create_identity_parent(dir)?;
+    }
+    failpoint(points[0])?;
+    let created = super::durable_file::atomic_create_regular(path, bytes)?;
+    failpoint(points[1])?;
+    Ok(created)
+}
+
+/// Durable write of `bytes` to `path`, replacing what is there: temp file, fsync, rename, fsync
+/// of the directory. The temp file's name is fixed, so `path` must have one writer at a time.
 pub(crate) fn write_atomic(
     path: &std::path::Path,
     bytes: &[u8],

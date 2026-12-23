@@ -253,3 +253,30 @@ fn plaintext_store_opens_and_migrates() {
         .windows(marker.len())
         .any(|w| w == marker));
 }
+
+/// A restore never replaces a key: one that is not the backup's is refused and kept, in a key
+/// file and as the caller's own.
+#[test]
+fn importing_a_backup_leaves_a_different_key_as_it_is() {
+    let root = tempfile::tempdir().unwrap();
+    let store = encrypted(root.path());
+    fill(&store, 1);
+    let backup = root.path().join("backup.bin");
+    store.export_backup(&backup, "backup passphrase").unwrap();
+    let other = root.path().join("other.key");
+    std::fs::write(&other, [9u8; 32]).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&other, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    for source in [KeySource::file(other.clone()), KeySource::raw([9u8; 32])] {
+        let into = root.path().join("restored");
+        let error = SealedStore::import_backup(&backup, "backup passphrase", &into, source)
+            .err()
+            .expect("a different key must be refused");
+        assert!(error.to_string().contains("different key"), "{error}");
+        assert!(!into.join("keys.tbl").exists());
+    }
+    assert_eq!(std::fs::read(&other).unwrap(), [9u8; 32]);
+}

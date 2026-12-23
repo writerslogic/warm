@@ -352,14 +352,7 @@ impl SealedStore {
                 "encryption requires the `security` feature"
             );
             let mut source = options.source.unwrap_or_else(|| KeySource::auto(dir, None));
-            let master = match source.load()? {
-                Some(key) => key,
-                None => {
-                    let key = random_key()?;
-                    source.store_new(&key)?;
-                    key
-                }
-            };
+            let master = source.load_or_create()?;
             (Some(master), Some(source))
         } else {
             (None, None)
@@ -674,14 +667,7 @@ impl SealedStore {
             "close all segment handles before migrating"
         );
         let mut source = source.unwrap_or_else(|| KeySource::auto(&self.shared.dir, None));
-        let master = match source.load()? {
-            Some(key) => key,
-            None => {
-                let key = random_key()?;
-                source.store_new(&key)?;
-                key
-            }
-        };
+        let master = source.load_or_create()?;
         let old = inner.table.clone();
         let mut next = Table {
             mode: Mode::Aes256Gcm,
@@ -825,12 +811,14 @@ impl SealedStore {
             dir.join(KEYS_FILE).symlink_metadata().is_err(),
             "a store already exists in this directory"
         );
-        match source.load()? {
-            Some(existing) => ensure!(
+        if !source.store_new(&master)? {
+            let existing = source
+                .load()?
+                .ok_or_else(|| anyhow!("the key provider lost its key"))?;
+            ensure!(
                 bool::from(subtle::ConstantTimeEq::ct_eq(&existing[..], &master[..])),
                 "the key provider holds a different key"
-            ),
-            None => source.store_new(&master)?,
+            );
         }
         write_atomic(
             &dir.join(KEYS_FILE),

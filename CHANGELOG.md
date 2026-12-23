@@ -23,6 +23,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Fixed
 
+- Stores created at the same moment with one new master key file could each write their own key, and
+  every store but the last writer's could then not be opened. The first key written is now kept and
+  the others use it. A key that a system keychain holds is still checked and then written, so
+  create its first store before starting others.
 - A background compaction that ran while a deferred purge was waiting unlinked the old files
   without overwriting them, and the later scrub could no longer reach the deleted text in them.
   Any compaction now overwrites what it replaces or abandons while a purge waits. If the purge
