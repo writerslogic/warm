@@ -25,9 +25,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 - Stores created at the same moment with one new master key file could each write their own key, and
   every store but the last writer's could then not be opened. The first key written is now kept and
-  the others use it. In Rust, `SealedStore::create`, `import_backup` and `migrate_to_encrypted` now
-  hold the directory's store lock, so two of them on one directory cannot replace each other's key
-  table.
+  the others use it.
+- Rust `SealedStore`: a store open twice at once reused nonces under one data key, which exposes the
+  XOR of the two plaintexts, and could leave segments that did not open. Two stores created at once
+  in one directory could replace each other's key table. A store now holds its directory's lock
+  until it and its segment handles are dropped, and a second open or create fails with
+  `StoreLockedError`. Opening therefore needs write access to the directory. WARM's own stores do
+  not use `SealedStore`.
 - A background compaction that ran while a deferred purge was waiting unlinked the old files
   without overwriting them, and the later scrub could no longer reach the deleted text in them.
   Any compaction now overwrites what it replaces or abandons while a purge waits. If the purge

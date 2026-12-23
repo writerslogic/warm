@@ -313,3 +313,49 @@ fn one_directory_created_at_once_becomes_one_store() {
         SealedStore::open(&dir, Some(KeySource::raw([created[0]; 32]))).unwrap();
     }
 }
+
+/// A second handle would hand out the same segment ids and nonce counters as the first, so a
+/// store has one owner until its last segment handle is gone.
+#[test]
+fn an_open_store_refuses_a_second_owner() {
+    let refused = |root: &Path| {
+        let error = reopen(root).err().expect("a second owner must be refused");
+        assert!(
+            error.is::<crate::core::error::StoreLockedError>(),
+            "{error:#}"
+        );
+    };
+    let root = tempfile::tempdir().unwrap();
+    let store = encrypted(root.path());
+    let id = fill(&store, 2);
+    refused(root.path());
+    drop(store);
+
+    let store = reopen(root.path()).unwrap();
+    refused(root.path());
+    let mut writer = store.open_segment_writer(id).unwrap();
+    drop(store);
+    refused(root.path());
+    writer.append_block(&[3; 100]).unwrap();
+    writer.commit().unwrap();
+    drop(writer);
+
+    let store = reopen(root.path()).unwrap();
+    let reader = store.open_segment_reader(id).unwrap();
+    drop(store);
+    refused(root.path());
+    assert_eq!(reader.block_count(), 3);
+    drop(reader);
+    reopen(root.path()).unwrap();
+}
+
+#[test]
+fn opening_a_missing_store_creates_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    assert!(reopen(root.path()).is_err());
+    let dir = root.path().join("store");
+    assert!(!dir.exists());
+    std::fs::create_dir(&dir).unwrap();
+    assert!(reopen(root.path()).is_err());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+}

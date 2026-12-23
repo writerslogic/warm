@@ -10,7 +10,7 @@ use super::{
     NONCE_CHUNK,
 };
 use crate::core::store_lock::StoreLock;
-use anyhow::{anyhow, bail, ensure, Result};
+use anyhow::{anyhow, bail, ensure, Context, Result};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -60,7 +60,9 @@ pub fn default_mode() -> Result<Mode> {
 pub struct StoreOptions {
     /// `None` takes [`default_mode`].
     pub mode: Option<Mode>,
-    /// Master key provider for encrypted stores; `None` uses `<dir>/master.key`.
+    /// Master key provider for encrypted stores; `None` uses `<dir>/master.key`. Give each store
+    /// its own: purging a segment and rotating replace the provider's key, and another store
+    /// under it could then not be opened.
     pub source: Option<KeySource>,
 }
 
@@ -252,6 +254,9 @@ struct Inner {
 pub(crate) struct Shared {
     dir: PathBuf,
     inner: Mutex<Inner>,
+    /// Here rather than in `SealedStore` because segment handles outlive the store and still
+    /// reserve nonces: a second owner would hand out the same counters under the same data key.
+    _lock: StoreLock,
 }
 
 impl Shared {
@@ -324,6 +329,8 @@ impl NonceSource for LocalNonces {
     }
 }
 
+/// A store has one owner: while it or any of its segment handles is alive, in this process or
+/// another, opening its directory fails with [`StoreLockedError`](crate::core::error::StoreLockedError).
 pub struct SealedStore {
     shared: Arc<Shared>,
 }
@@ -342,8 +349,7 @@ impl SealedStore {
             Some(mode) => mode,
             None => default_mode()?,
         };
-        // Held until the table is written: one directory gets one key and one table.
-        let _lock = StoreLock::acquire(dir)?;
+        let lock = StoreLock::acquire(dir)?;
         ensure!(
             dir.join(KEYS_FILE).symlink_metadata().is_err(),
             "a store already exists in this directory"
@@ -378,6 +384,7 @@ impl SealedStore {
                 writers: HashSet::new(),
                 poisoned: false,
             }),
+            _lock: lock,
         });
         shared.persist(&table, shared.lock().master.as_ref())?;
         Ok(Self { shared })
@@ -386,6 +393,14 @@ impl SealedStore {
     /// Opens an existing store. Passing `source` requires the store to be encrypted, which
     /// guards against a table downgraded to plaintext.
     pub fn open(dir: &Path, source: Option<KeySource>) -> Result<Self> {
+        // Taking the lock creates the directory and the lock file; a missing store gets neither.
+        dir.join(KEYS_FILE)
+            .symlink_metadata()
+            .with_context(|| format!("no sealed store in {}", dir.display()))?;
+        Self::open_locked(dir, source, StoreLock::acquire(dir)?)
+    }
+
+    fn open_locked(dir: &Path, source: Option<KeySource>, lock: StoreLock) -> Result<Self> {
         let bytes = read_table_file(&dir.join(KEYS_FILE))?;
         let (table, master, source) = match Table::peek_mode(&bytes)? {
             Mode::Plain => {
@@ -427,6 +442,7 @@ impl SealedStore {
                     writers: HashSet::new(),
                     poisoned: false,
                 }),
+                _lock: lock,
             }),
         };
         store.collect_orphans()?;
@@ -668,7 +684,6 @@ impl SealedStore {
             inner.readers.is_empty() && inner.writers.is_empty(),
             "close all segment handles before migrating"
         );
-        let _lock = StoreLock::acquire(&self.shared.dir)?;
         let mut source = source.unwrap_or_else(|| KeySource::auto(&self.shared.dir, None));
         let master = source.load_or_create()?;
         let old = inner.table.clone();
@@ -809,8 +824,7 @@ impl SealedStore {
         let mut master = super::keys::new_key([0; 32]);
         master.copy_from_slice(&plain[..32]);
         Table::decode(&plain[32..], Some(&master))?;
-        // Held until the table is written: one directory gets one key and one table.
-        let _lock = StoreLock::acquire(dir)?;
+        let lock = StoreLock::acquire(dir)?;
         ensure!(
             dir.join(KEYS_FILE).symlink_metadata().is_err(),
             "a store already exists in this directory"
@@ -830,6 +844,6 @@ impl SealedStore {
             false,
             ["table.before_rename", "table.after_rename"],
         )?;
-        Self::open(dir, Some(source))
+        Self::open_locked(dir, Some(source), lock)
     }
 }

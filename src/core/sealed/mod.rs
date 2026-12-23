@@ -14,7 +14,8 @@
 //! high-water mark `nonce_hwm`; a writer reserves a chunk by raising the mark durably before
 //! it uses any counter in the chunk, and a reopened segment resumes at the mark. A counter
 //! is therefore never reused, including after a crash that lost uncommitted blocks, and a
-//! rewritten block is a new record with a new counter.
+//! rewritten block is a new record with a new counter. This needs a single owner, so an open
+//! store holds its directory's lock until its last segment handle is dropped.
 //!
 //! Plaintext mode uses the same container with a null cipher whose "tag" is a CRC32. It
 //! detects corruption and offers no authenticity or confidentiality; it is an explicit
