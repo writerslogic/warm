@@ -166,6 +166,9 @@ pub struct WarmCore {
     signing: Option<super::security::SigningManager>,
     #[cfg(feature = "security")]
     encryption: Option<std::sync::Arc<super::security::EncryptionManager>>,
+    /// The master key file of a store encrypted under one, for [`Self::master_key_within`].
+    #[cfg(feature = "security")]
+    master_key_path: Option<std::path::PathBuf>,
     #[cfg(feature = "provenance")]
     agents: parking_lot::RwLock<super::provenance::access::AgentRegistry>,
     #[cfg(feature = "provenance")]

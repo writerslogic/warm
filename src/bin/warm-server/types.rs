@@ -147,6 +147,10 @@ pub struct Stats {
     pub vector_index: VectorIndexBody,
     pub used_bytes: f64,
     pub capacity_bytes: f64,
+    /// Present for a tenant encrypted under a master key: whether the key is inside the data
+    /// directory, so that a copy of the data opens.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key_beside_data: Option<bool>,
 }
 
 #[derive(Serialize, JsonSchema)]

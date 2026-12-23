@@ -390,6 +390,10 @@ impl AppState {
         self.cfg.data_dir.join("snapshots").join(tenant_hex(name))
     }
 
+    pub fn tenant_dir(&self, name: &str) -> PathBuf {
+        self.cfg.data_dir.join("tenants").join(tenant_hex(name))
+    }
+
     pub fn staging_root(&self) -> PathBuf {
         self.cfg.data_dir.join("staging")
     }
@@ -438,6 +442,15 @@ impl AppState {
         )
     }
 
+    /// Where `--master-key-dir` keeps the key of the store at `dir`, a tenant's directory
+    /// (named by the tenant in hex).
+    pub fn key_file(&self, dir: &Path) -> Option<PathBuf> {
+        let keys = self.cfg.master_key_dir.as_ref()?;
+        let mut name = dir.file_name()?.to_os_string();
+        name.push(".key");
+        Some(keys.join(name))
+    }
+
     fn open_core(&self, dir: &Path) -> Result<Open> {
         let space = EmbeddingSpace {
             model: self.cfg.embedding_model.clone(),
@@ -461,10 +474,12 @@ impl AppState {
             }
             None => space,
         };
-        let config = WarmConfig {
+        let mut config = WarmConfig {
             embedding_space: Some(space),
+            scrub_every_compaction: self.cfg.scrub_every_compaction,
             ..WarmConfig::default()
         };
+        config.security.master_key_file = self.key_file(dir).map(|path| path.display().to_string());
         let core = WarmCore::new(self.cfg.dim, Some(dir.display().to_string()), Some(config))?;
         // One interner per open tenant would add up to tens of MB each; free it per batch.
         core.set_keep_ingest_interner(false);

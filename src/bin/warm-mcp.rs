@@ -196,6 +196,16 @@ async fn main() -> Result<()> {
         Some(dir) => StoreRoot::Single(dir.clone()),
         None => StoreRoot::Namespaced(cli.resolved_data_dir()?),
     };
+    let master_key_dir = match &cli.master_key_dir {
+        Some(keys) => {
+            let (StoreRoot::Single(data) | StoreRoot::Namespaced(data)) = &root;
+            Some(
+                writerslogic_warm::core::admin::prepare_key_directory(keys, data)
+                    .context("--master-key-dir")?,
+            )
+        }
+        None => None,
+    };
     #[cfg(feature = "local-models")]
     let (stages, embedding_dim) = load_stages(&cli)?;
     let backend = Arc::new(WarmBackend::new(
@@ -205,6 +215,8 @@ async fn main() -> Result<()> {
             max_stores: cli.max_stores,
             encrypt: cli.encrypt.then(|| cli.passphrase_env.clone()),
             plaintext: false,
+            master_key_dir,
+            scrub_every_compaction: cli.scrub_every_compaction,
             read_only: cli.read_only,
             #[cfg(feature = "local-models")]
             stages,

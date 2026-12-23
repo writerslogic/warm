@@ -3149,6 +3149,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "keyBesideData": {
+            "description": "Present for a tenant encrypted under a master key: whether the key is inside the data\ndirectory, so that a copy of the data opens.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "tenant": {
             "type": "string"
           },

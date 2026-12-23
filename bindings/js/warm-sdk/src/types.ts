@@ -119,6 +119,8 @@ export interface Stats {
   vectorIndex: VectorIndexStatus
   usedBytes: number
   capacityBytes: number
+  /** Present for a tenant encrypted under a master key: the key is inside the data directory. */
+  keyBesideData?: boolean
 }
 export interface Maintained { documentIndexTrained: boolean; vectorIndex: VectorIndexStatus }
 

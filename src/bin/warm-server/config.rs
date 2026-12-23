@@ -247,6 +247,14 @@ pub struct Config {
     /// Compact every open tenant store this often. 0 disables scheduled compaction.
     #[arg(long, env = writerslogic_warm::compatibility::env_name("WARM_COMPACTION_INTERVAL_SECONDS", "HMS_COMPACTION_INTERVAL_SECONDS"), default_value_t = 0)]
     pub compaction_interval_seconds: u64,
+    /// Zero and sync every file a store retires before unlinking it, at every compaction and
+    /// checkpoint. Off by default: it writes as many zeros as the retired files hold.
+    #[arg(long, env = writerslogic_warm::compatibility::env_name("WARM_SCRUB_EVERY_COMPACTION", "HMS_SCRUB_EVERY_COMPACTION"))]
+    pub scrub_every_compaction: bool,
+    /// Keep each tenant's master key at `<DIR>/<hex tenant name>.key`, outside the data
+    /// directory, instead of `master.key` in the tenant's store.
+    #[arg(long, env = writerslogic_warm::compatibility::env_name("WARM_MASTER_KEY_DIR", "HMS_MASTER_KEY_DIR"))]
+    pub master_key_dir: Option<PathBuf>,
 
     /// Log line format on stderr.
     #[arg(long, env = writerslogic_warm::compatibility::env_name("WARM_LOG_FORMAT", "HMS_LOG_FORMAT"), value_enum, default_value_t = LogFormat::Json)]

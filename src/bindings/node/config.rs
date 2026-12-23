@@ -43,6 +43,9 @@ pub struct WarmConfigJs {
     pub signing_enabled: Option<bool>,
     pub signing_key_path: Option<String>,
     pub master_key_path: Option<String>,
+    /// Zero and sync every file the engine store retires before unlinking it, at every
+    /// compaction and checkpoint. Off by default.
+    pub scrub_every_compaction: Option<bool>,
     /// Set false for a plaintext store or true to require encryption. Omit to use the store's recorded mode or the creation default.
     pub encryption_enabled: Option<bool>,
     pub encryption_passphrase: Option<String>,
@@ -96,6 +99,7 @@ impl WarmConfigJs {
             vector_records: self.vector_records.unwrap_or(false),
             vector_candidates,
             vector_high_recall: self.vector_high_recall.unwrap_or(false),
+            scrub_every_compaction: self.scrub_every_compaction.unwrap_or(false),
             ..WarmConfig::default()
         };
         if self.embedding_model.is_some()

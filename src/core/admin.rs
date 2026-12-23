@@ -176,7 +176,50 @@ pub fn verify_store(
     path: impl AsRef<Path>,
     encryption_passphrase_env: Option<String>,
 ) -> Result<StoreInspection> {
-    let store = path.as_ref();
+    verify_store_with(path.as_ref(), encryption_passphrase_env, None)
+}
+
+/// Creates the directory holding master keys kept outside the stores, private to the owner,
+/// and returns it resolved. A directory inside `data_root` is refused: a copy of the data
+/// would then carry the keys.
+pub fn prepare_key_directory(keys: &Path, data_root: &Path) -> Result<std::path::PathBuf> {
+    ensure!(
+        !keys.as_os_str().is_empty(),
+        "the master key directory is empty"
+    );
+    std::fs::create_dir_all(data_root)
+        .with_context(|| format!("creating {}", data_root.display()))?;
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder
+        .create(keys)
+        .with_context(|| format!("creating the master key directory {}", keys.display()))?;
+    let resolved = keys.canonicalize()?;
+    ensure!(
+        !resolved.starts_with(data_root.canonicalize()?),
+        "the master key directory {} is inside the data directory {}",
+        keys.display(),
+        data_root.display()
+    );
+    Ok(resolved)
+}
+
+/// [`verify_store`] for a store encrypted under a master key kept in `master_key_file`,
+/// outside the store directory.
+pub fn verify_store_with_key_file(
+    path: impl AsRef<Path>,
+    master_key_file: &str,
+) -> Result<StoreInspection> {
+    verify_store_with(path.as_ref(), None, Some(master_key_file))
+}
+
+fn verify_store_with(
+    store: &Path,
+    encryption_passphrase_env: Option<String>,
+    master_key_file: Option<&str>,
+) -> Result<StoreInspection> {
     let mut inspection = inspect_store(store, true)?;
     let arena_path = store.join(ARENA_DIRECTORY);
     inspection.manifests_verified = super::durable_file::verify_manifests(store, &arena_path)?;
@@ -192,6 +235,7 @@ pub fn verify_store(
             .context("store.json lacks dimensions")?,
     )?;
     let mut config = WarmConfig::default();
+    config.security.master_key_file = master_key_file.map(str::to_owned);
     if let Some(name) = schema["text_encoder"].as_str() {
         config.text_encoder = name
             .parse()

@@ -15,6 +15,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   reach. `--scrub-every-compaction` on `warm-server` and `warm-mcp`, `scrubEveryCompaction` in Node,
   `scrub_every_compaction` in Python. Rust code that builds `WarmConfig` with a struct literal needs
   the new field.
+- `--master-key-dir` (`WARM_MASTER_KEY_DIR`) on `warm-server` and `warm-mcp` keeps each tenant's or
+  namespace's master key outside the data. A store encrypted under a master key now reports whether
+  the key is inside its directory: `keyBesideData` in `security_status`, Node `securityStatus`, the
+  new native Python `security_status()` and `GET /api/v1/stats`, and `key_beside_data` in the MCP
+  `stats` tool. `verify_store_with_key_file` verifies a store whose key is elsewhere.
 
 ### Fixed
 

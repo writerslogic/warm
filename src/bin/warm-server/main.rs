@@ -136,7 +136,7 @@ fn run_server(config: Config) -> Result<()> {
         .block_on(serve_main(config))
 }
 
-async fn serve_main(config: Config) -> Result<()> {
+async fn serve_main(mut config: Config) -> Result<()> {
     let legacy_key = match writerslogic_warm::compatibility::var("WARM_API_KEY") {
         Ok(k) if k.is_empty() => anyhow::bail!("WARM_API_KEY is set but empty"),
         Ok(k) => Some(k),
@@ -156,6 +156,12 @@ async fn serve_main(config: Config) -> Result<()> {
     });
     log::init(config.log_format, config.log_level);
     std::fs::create_dir_all(&config.data_dir).context("cannot create --data-dir")?;
+    if let Some(keys) = config.master_key_dir.take() {
+        config.master_key_dir = Some(
+            writerslogic_warm::core::admin::prepare_key_directory(&keys, &config.data_dir)
+                .context("--master-key-dir")?,
+        );
+    }
     #[cfg(feature = "local-models")]
     let stages = load_stages(&config.models)?;
     tenants::load_memory_config(config.memory_config.as_deref())?;

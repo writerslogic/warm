@@ -107,6 +107,15 @@ impl WarmCore {
         };
 
         #[cfg(feature = "security")]
+        let master_key_path = (resolved.protection == super::super::schema::Protection::MasterKey)
+            .then(|| {
+                super::super::security::master_key_path(
+                    &base_path,
+                    config.security.master_key_file.as_deref(),
+                )
+            })
+            .transpose()?;
+        #[cfg(feature = "security")]
         let encryption = if resolved.protection == super::super::schema::Protection::MasterKey {
             Some(std::sync::Arc::new(
                 super::super::security::EncryptionManager::open_master(
@@ -253,6 +262,8 @@ impl WarmCore {
             signing,
             #[cfg(feature = "security")]
             encryption,
+            #[cfg(feature = "security")]
+            master_key_path,
             #[cfg(feature = "provenance")]
             agents: parking_lot::RwLock::new(
                 super::super::provenance::access::AgentRegistry::default(),

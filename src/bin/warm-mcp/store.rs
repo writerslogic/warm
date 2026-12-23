@@ -52,6 +52,9 @@ pub struct StoreOptions {
     /// Opt out of the encrypted default for a new store (`WARM_ENCRYPTION=off` does the same
     /// for the process).
     pub plaintext: bool,
+    /// Directory of master keys kept outside the stores.
+    pub master_key_dir: Option<PathBuf>,
+    pub scrub_every_compaction: bool,
     /// Open every store read-only (`WarmCore::open_read_only`): no store lock is taken, so a
     /// writer elsewhere keeps running, and each call first picks up what it committed.
     pub read_only: bool,
@@ -332,6 +335,15 @@ impl WarmBackend {
             config.embedding_space = Some(embedder.space());
         }
         config.security.plaintext = self.options.plaintext;
+        config.scrub_every_compaction = self.options.scrub_every_compaction;
+        if let Some(keys) = &self.options.master_key_dir {
+            let name = match &self.options.root {
+                StoreRoot::Single(_) => "store".into(),
+                StoreRoot::Namespaced(_) => dir.file_name().unwrap_or_default().to_string_lossy(),
+            };
+            config.security.master_key_file =
+                Some(keys.join(format!("{name}.key")).display().to_string());
+        }
         if let Some(env) = &self.options.encrypt {
             config.security.encryption_enabled = true;
             config.security.encryption_passphrase_env = Some(env.clone());
@@ -1283,7 +1295,7 @@ impl WarmBackend {
     pub fn stats(&self, namespace: &str) -> Res<Value> {
         let store = self.store(namespace)?;
         let security = store.core.security_status();
-        Ok(json!({
+        let mut stats = json!({
             "namespace": namespace,
             "store_path": store.dir.display().to_string(),
             "memories": store.core.document_count(),
@@ -1301,7 +1313,14 @@ impl WarmBackend {
                 "max_export_bytes": self.limits.max_export_bytes,
             },
             "server_version": env!("CARGO_PKG_VERSION"),
-        }))
+        });
+        if let Some(beside) = store.core.key_beside_data() {
+            let (StoreRoot::Single(root) | StoreRoot::Namespaced(root)) = &self.options.root;
+            // Inside the store root counts too: a copy of it then opens the namespace.
+            stats["key_beside_data"] =
+                (beside || store.core.master_key_within(root) == Some(true)).into();
+        }
+        Ok(stats)
     }
 }
 
@@ -1322,6 +1341,8 @@ mod tests {
                 max_stores: 2,
                 encrypt: None,
                 plaintext: true,
+                master_key_dir: None,
+                scrub_every_compaction: false,
                 read_only,
                 #[cfg(feature = "local-models")]
                 stages: None,
@@ -1330,6 +1351,45 @@ mod tests {
             },
             test_limits(),
         )
+    }
+
+    #[cfg(feature = "security")]
+    #[test]
+    fn a_namespace_key_kept_outside_the_root_is_used_and_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let keys = tempfile::tempdir().unwrap();
+        let backend = |key_dir: Option<&Path>| {
+            let options = StoreOptions {
+                root: StoreRoot::Namespaced(dir.path().to_path_buf()),
+                dim: 256,
+                max_stores: 2,
+                encrypt: None,
+                plaintext: false,
+                master_key_dir: key_dir.map(Path::to_path_buf),
+                scrub_every_compaction: false,
+                read_only: false,
+                #[cfg(feature = "local-models")]
+                stages: None,
+                #[cfg(feature = "local-models")]
+                embedding_dim: None,
+            };
+            WarmBackend::new(options, test_limits())
+        };
+        let outside = backend(Some(keys.path()));
+        put(&outside, "a", "alpha canary", &[]);
+        assert_eq!(outside.stats("t").unwrap()["key_beside_data"], false);
+        assert!(keys.path().join("t.key").is_file());
+        assert!(!dir.path().join("stores/t/master.key").exists());
+        drop(outside);
+        let reopened = backend(Some(keys.path()));
+        assert_eq!(reopened.stats("t").unwrap()["memories"], 1);
+        drop(reopened);
+
+        assert!(backend(None).stats("t").is_err());
+        assert!(!dir.path().join("stores/t/master.key").exists());
+
+        let beside = backend(None);
+        assert_eq!(beside.stats("u").unwrap()["key_beside_data"], true);
     }
 
     fn put(b: &WarmBackend, id: &str, text: &str, tags: &[&str]) -> RememberOut {

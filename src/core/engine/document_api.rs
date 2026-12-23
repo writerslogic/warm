@@ -21,7 +21,7 @@ use crate::core::types::MemorizeBatchItem;
 
 impl WarmCore {
     pub fn security_status(&self) -> serde_json::Value {
-        serde_json::json!({
+        let mut status = serde_json::json!({
             "securityCompiled": cfg!(feature = "security"),
             "encryptionActive": self.config.security.encryption_enabled,
             "signingActive": self.config.security.signing_enabled,
@@ -30,7 +30,50 @@ impl WarmCore {
             "epsilon": self.config.privacy.epsilon,
             "privacyMechanism": "clipped-full-domain-laplace-top-k",
             "embeddingSpace": self.config.embedding_space,
-        })
+        });
+        if let Some(beside) = self.key_beside_data() {
+            status["keyBesideData"] = beside.into();
+        }
+        status
+    }
+
+    /// Whether the master key file is inside the store directory, so that a copy of the
+    /// directory opens: the key in use resolves to a path inside it, or it holds a
+    /// `master.key`. `None` for a store not encrypted under a master key (plaintext, or a
+    /// passphrase).
+    pub fn key_beside_data(&self) -> Option<bool> {
+        #[cfg(feature = "security")]
+        {
+            let inside = self.master_key_within(&self.storage_path)?;
+            Some(
+                inside
+                    || self
+                        .storage_path
+                        .join(crate::core::security::MASTER_KEY_FILE)
+                        .symlink_metadata()
+                        .is_ok(),
+            )
+        }
+        #[cfg(not(feature = "security"))]
+        None
+    }
+
+    /// Whether the master key in use, symlinks resolved, is inside `directory`. `None` for a
+    /// store not encrypted under a master key.
+    pub fn master_key_within(&self, directory: &std::path::Path) -> Option<bool> {
+        #[cfg(feature = "security")]
+        {
+            let key = self.master_key_path.as_ref()?;
+            let resolve = |path: &std::path::Path| {
+                std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+            };
+            Some(resolve(key).starts_with(resolve(directory)))
+        }
+        #[cfg(not(feature = "security"))]
+        {
+            let _ = directory;
+            None
+        }
     }
 
     /// The store's dense embedding space, when one is configured: the dimension caller-supplied
