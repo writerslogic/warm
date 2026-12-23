@@ -151,7 +151,7 @@ const preview = await warm.memory.forget(
 )
 ```
 
-Forget scopes are discriminated by `kind`: `ids`, `subject`, `entity`, `ingestedBefore`, `eventBefore`, or `matching`. The time scopes take `time`; matching takes an exact metadata `filter`. Explicit `forget` defaults to `dryRun: false`, `includeChain: false`, and `purge: false`. `includeDerived`, `includePredecessors` and `residualCheck` are off unless set, and reach derived facts, older versions and unlinked copies; the report then lists `revived`, `derivedKept` and `residual`. `applyForgetting` defaults to a dry run. `consolidate` defaults to `dryRun: true` and `allowDestructive: false`. Policies execute on the server; the default policies select no destructive work.
+Forget scopes are discriminated by `kind`: `ids`, `subject`, `entity`, `ingestedBefore`, `eventBefore`, or `matching`. The time scopes take `time`; matching takes an exact metadata `filter`. Explicit `forget` defaults to `dryRun: false`, `includeChain: false`, and `purge: false`. `applyForgetting` defaults to a dry run. `consolidate` defaults to `dryRun: true` and `allowDestructive: false`. Policies execute on the server; the default policies select no destructive work.
 
 ## Validation and errors
 

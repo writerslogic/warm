@@ -9,23 +9,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Added
 
-- Lineage-aware forget. `remember` takes `derivedFrom`, consolidation records it, and `forget`
-  can follow it (`includeDerived`), remove superseded predecessors (`includePredecessors`) and
-  list surviving facts that still hold distinctive terms of the removed text (`residualCheck`).
-  Reports add `revived`, `derivedKept` and `residual`; the first two appear whenever they apply,
-  also without the new options. The MCP `remember` takes `derived_from`, which needs a memory
-  with text, and `forget` takes `include_derived`, `include_predecessors` and `residual_check`.
-  A forget that fits one transaction now commits once. A larger one commits in steps and leaves
-  no fact naming a removed id after any of them; repeating the call after an interruption removes
-  the rest. Repeating a forget also finishes a purge that failed, and a residual check that
-  cannot read the store is reported as incomplete without stopping the removal. Limits:
-  facts already detached from a source by an interrupted wide forget are not reached by a later
-  `includeDerived` forget of it; lineage that does not fit a fact's metadata is shortened; a
-  large forget is refused, before it writes anything, if older facts could not be kept
-  superseded; and under continuous writes a large forget can fail as concurrent with nothing
-  reported removed (`docs/concepts.md`).
-  Struct literals of `RememberInput`, `FactRecord`, `ForgetOptions` and `ForgetReport` need the
-  new fields.
 - Conversation turns in the memory API: a fact can carry `turn` (session, position, speaker role),
   `remember_conversation` stores consecutive turns in one retry-safe transaction, and recall returns
   each turn with its neighbours. Rust, HTTP, Node, Python and the JavaScript and Python clients.
