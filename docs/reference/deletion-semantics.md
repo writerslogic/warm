@@ -68,7 +68,10 @@ the first three cases the summary supersedes the source.
 | The subject the source and summary share | source, summary | profile note |
 
 `purged: true` covers the records that were forgotten, not the value they contained. WARM follows
-recorded supersession links and subjects. It does not look for other records that repeat the value.
+recorded supersession links, subjects and, with `includeDerived`, the `derivedFrom` lineage a
+caller recorded. It does not delete other records that repeat the value; `residualCheck` lists
+those that share distinctive terms (see [lineage and forgetting](../concepts.md#lineage-and-forgetting)).
+The runs above record no lineage.
 
 ## 3. A store without text
 
