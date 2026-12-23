@@ -11,6 +11,7 @@
 //! "supersededBy":[id],"entities":[s],"hash":hex,"turn":{"s":sessionId,"p":position,"r":role}}`.
 //! Readers ignore unknown fields, so later versions may add fields without breaking this one.
 
+use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use super::types::{Millis, Turn, TurnRole};
@@ -46,6 +47,49 @@ pub(crate) struct Stamp {
     pub hash: Option<String>,
     /// Where a conversation turn sits; absent on any other fact.
     pub turn: Option<Turn>,
+}
+
+/// The compact stamp as this build writes it, parsed without building a [`Value`].
+#[derive(Deserialize)]
+struct Compact {
+    ingest: Millis,
+    event: Option<Millis>,
+    from: Option<Millis>,
+    to: Option<Millis>,
+    subject: Option<String>,
+    #[serde(default)]
+    supersedes: Vec<String>,
+    #[serde(default, rename = "supersededBy")]
+    superseded_by: Vec<String>,
+    #[serde(default)]
+    entities: Vec<String>,
+    hash: Option<String>,
+    turn: Option<Map<String, Value>>,
+}
+
+impl From<Compact> for Stamp {
+    fn from(compact: Compact) -> Self {
+        Self {
+            ingest: compact.ingest,
+            event: compact.event,
+            valid_from: compact.from,
+            valid_to: compact.to,
+            subject: compact.subject,
+            supersedes: compact.supersedes,
+            superseded_by: compact.superseded_by,
+            entities: compact.entities,
+            hash: compact.hash,
+            turn: compact.turn.as_ref().and_then(turn_from),
+        }
+    }
+}
+
+fn turn_from(turn: &Map<String, Value>) -> Option<Turn> {
+    Some(Turn {
+        session_id: turn.get("s")?.as_str()?.to_owned(),
+        position: u32::try_from(turn.get("p")?.as_u64()?).ok()?,
+        role: TurnRole::from_name(turn.get("r")?.as_str()?)?,
+    })
 }
 
 impl Stamp {
@@ -99,6 +143,12 @@ impl Stamp {
     /// when present, else the `_mem` metadata object.
     pub(crate) fn from_parts(version: &str, metadata: &Value) -> Option<Self> {
         match version.strip_prefix(VERSION_PREFIX) {
+            // A derived struct also reads an array, which is no stamp.
+            Some(json) if json.starts_with('{') => match serde_json::from_str::<Compact>(json) {
+                Ok(compact) => Some(compact.into()),
+                // A field of an unexpected type: read what the lenient path can.
+                Err(_) => Self::from_value(&serde_json::from_str(json).ok()?),
+            },
             Some(json) => Self::from_value(&serde_json::from_str(json).ok()?),
             None => Self::from_metadata(metadata),
         }
@@ -149,13 +199,10 @@ impl Stamp {
             superseded_by: strings("supersededBy"),
             entities: strings("entities"),
             hash: map.get("hash").and_then(Value::as_str).map(str::to_owned),
-            turn: map.get("turn").and_then(|turn| {
-                Some(Turn {
-                    session_id: turn.get("s")?.as_str()?.to_owned(),
-                    position: u32::try_from(turn.get("p")?.as_u64()?).ok()?,
-                    role: TurnRole::from_name(turn.get("r")?.as_str()?)?,
-                })
-            }),
+            turn: map
+                .get("turn")
+                .and_then(Value::as_object)
+                .and_then(turn_from),
         })
     }
 }
@@ -217,6 +264,38 @@ mod tests {
         assert_eq!(Stamp::from_metadata(&metadata), Some(stamp));
         assert_eq!(Stamp::from_metadata(&json!({"other": 1})), None);
         assert_eq!(Stamp::from_metadata(&json!({ KEY: {"v": 1} })), None);
+    }
+
+    /// The direct parse of a compact stamp reads what the general one does, whatever the fields.
+    #[test]
+    fn compact_stamps_parse_as_the_general_form_does() {
+        let full = r#"{"v":1,"ingest":5,"event":-1,"from":2,"to":9,"subject":"s\u00e9\n","supersedes":["a"],"supersededBy":["b"],"entities":["e","f"],"hash":"h","turn":{"s":"t","p":3,"r":"tool"},"later":[{}]}"#;
+        for json in [
+            full,
+            r#"{"v":1,"ingest":5}"#,
+            r#"{"v":1}"#,
+            r#"{"ingest":"5"}"#,
+            r#"{"ingest":5.5}"#,
+            r#"{"ingest":18446744073709551615}"#,
+            r#"{"ingest":5,"event":null,"subject":null,"supersedes":null,"turn":null}"#,
+            r#"{"ingest":5,"event":"x","subject":7,"hash":[]}"#,
+            r#"{"ingest":5,"entities":["a",1,"b"]}"#,
+            r#"{"ingest":5,"ingest":6,"subject":"twice"}"#,
+            r#"{"ingest":5,"turn":{"s":"t","p":3,"r":"nobody"}}"#,
+            r#"{"ingest":5,"turn":{"s":"t","p":4294967296,"r":"user"}}"#,
+            r#"{"ingest":5,"turn":{"s":"t"}}"#,
+            r#"{"ingest":5,"turn":["t",3,"user"]}"#,
+            r#"[5,1,2,3,"s",[],[],[],"h",null]"#,
+            "5",
+            "{",
+            "",
+        ] {
+            let general = serde_json::from_str(json)
+                .ok()
+                .and_then(|value| Stamp::from_value(&value));
+            let version = format!("{VERSION_PREFIX}{json}");
+            assert_eq!(Stamp::from_parts(&version, &Value::Null), general, "{json}");
+        }
     }
 
     #[test]
