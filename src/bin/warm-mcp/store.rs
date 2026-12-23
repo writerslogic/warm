@@ -768,17 +768,25 @@ impl WarmBackend {
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect();
         let (input, version) = document(&id, &req, turn, created, now)?;
-        store.core.memorize_document(input).map_err(|error| {
-            Self::committed_write(
-                error,
-                json!({
-                    "id": id,
-                    "version": version,
-                    "created": existing.is_none(),
-                    "namespace": namespace,
-                }),
-            )
-        })?;
+        // No tool reads text hypervectors, and without them the store opens from a checkpoint.
+        let options = writerslogic_warm::core::documents::IngestOptions {
+            encode: writerslogic_warm::core::documents::EncodeMode::Lexical,
+            ..Default::default()
+        };
+        store
+            .core
+            .memorize_document_with(input, &options)
+            .map_err(|error| {
+                Self::committed_write(
+                    error,
+                    json!({
+                        "id": id,
+                        "version": version,
+                        "created": existing.is_none(),
+                        "namespace": namespace,
+                    }),
+                )
+            })?;
         Ok(RememberOut {
             id,
             version,

@@ -23,7 +23,8 @@ use serde_json::{json, Value};
 use writerslogic_warm::core::admin::migrate_store;
 use writerslogic_warm::core::format::{self, verify_path, Verdict, VerifyOptions};
 use writerslogic_warm::core::memory_api::{
-    Clock, ForgetOptions, ForgetScope, Memory, RecallOptions, RememberInput, Turn, TurnRole,
+    Clock, ForgetOptions, ForgetScope, Memory, MemoryConfig, RecallOptions, RememberInput, Turn,
+    TurnRole,
 };
 use writerslogic_warm::core::WarmConfig;
 use writerslogic_warm::{DocumentInput, EntangledHVec, WarmCore};
@@ -376,7 +377,13 @@ impl Clock for Tick {
 }
 
 fn memory_facts(core: Arc<WarmCore>) -> Result<Value> {
-    let memory = Memory::new(core).with_clock(Arc::new(Tick(AtomicI64::new(1_760_000_000_000))));
+    // The committed golden holds facts with text hypervectors.
+    let config = MemoryConfig {
+        text_vectors: true,
+        ..Default::default()
+    };
+    let memory = Memory::with_config(core, config)?
+        .with_clock(Arc::new(Tick(AtomicI64::new(1_760_000_000_000))));
     let fact = |id: &str, text: &str| RememberInput {
         id: Some(id.into()),
         text: text.into(),

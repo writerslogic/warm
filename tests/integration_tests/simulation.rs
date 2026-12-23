@@ -359,6 +359,19 @@ struct Sim {
     stats: BTreeMap<String, usize>,
 }
 
+/// The memory API over a simulated store. Facts without text vectors let a compaction write a
+/// document checkpoint, whose generation has no replayable history, so only the seeds that
+/// expect checkpoints store facts that way and the others check history.
+fn sim_memory(core: &Arc<WarmCore>, checkpoints: bool, clock: &Arc<ManualClock>) -> Memory {
+    let config = MemoryConfig {
+        text_vectors: !checkpoints,
+        ..Default::default()
+    };
+    Memory::with_config(Arc::clone(core), config)
+        .unwrap()
+        .with_clock(clock.clone())
+}
+
 impl Sim {
     fn new(seed: u64) -> Self {
         let dir = tempfile::tempdir().unwrap();
@@ -373,7 +386,7 @@ impl Sim {
             WarmCore::new(DIM, Some(path.display().to_string()), Some(config.clone())).unwrap(),
         );
         let clock = Arc::new(ManualClock::new(T0));
-        let memory = Memory::new(Arc::clone(&core)).with_clock(clock.clone());
+        let memory = sim_memory(&core, tiny_checkpoint, &clock);
         let start = core.journal_position();
         assert_eq!(start.offset, 0);
         let mut sim = Self {
@@ -1180,7 +1193,7 @@ impl Sim {
             )
             .unwrap_or_else(|e| panic!("reopen: {e:#}; {}", self.ctx())),
         );
-        self.memory = Some(Memory::new(Arc::clone(&core)).with_clock(self.clock.clone()));
+        self.memory = Some(sim_memory(&core, self.tiny_checkpoint, &self.clock));
         self.core = Some(core);
         assert_eq!(
             hash,
@@ -1213,7 +1226,7 @@ impl Sim {
         );
         self._dir = copy;
         self.path = target;
-        self.memory = Some(Memory::new(Arc::clone(&core)).with_clock(self.clock.clone()));
+        self.memory = Some(sim_memory(&core, self.tiny_checkpoint, &self.clock));
         self.core = Some(core);
         assert_eq!(
             hash,

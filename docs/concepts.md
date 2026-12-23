@@ -20,8 +20,9 @@ Search is conventional hybrid retrieval:
 No embedding model is needed for lexical search. WARM does not generate embeddings unless you
 enable `local-embed` or `local-models`.
 
-The document pipeline does not rank with hypervectors. Each chunk carries a sparse hypervector
-that is serialised with it, but `src/core/documents/search.rs` does not read it.
+The document pipeline does not rank with hypervectors. By default each ingested chunk carries a
+sparse hypervector that is serialised with it, but `src/core/documents/search.rs` does not read it.
+The memory API stores facts without one unless `textVectors` is set in its configuration.
 
 ## Memory API
 

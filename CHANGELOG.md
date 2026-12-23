@@ -21,6 +21,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   new native Python `security_status()` and `GET /api/v1/stats`, and `key_beside_data` in the MCP
   `stats` tool. `verify_store_with_key_file` verifies a store whose key is elsewhere.
 
+### Changed
+
+- Facts written through the memory API and the MCP `remember` tool no longer store a hypervector of
+  their text. Recall, `hybridSearch` and every other document search never read it, and stores now
+  open from a checkpoint instead of replaying their journal. Vector queries by text
+  (`WarmCore::query`) no longer find these facts unless `textVectors: true` is set in the memory
+  configuration; `warm-mcp`, which has no such query, has no setting. The generation such a store
+  opens from has no retained journal history: `queryHistory` and `POST /api/v1/history` report it
+  as unavailable once the store has written a checkpoint (at a flush or close after 256 KiB of
+  journal, or a compaction). `textVectors: true` keeps the previous behaviour. Superseded facts and
+  the memory API's own `history` and `knownAt` are unaffected. Existing facts keep theirs, and
+  a store holding any opens as before until they are rewritten. Rust code that builds `MemoryConfig`
+  with a struct literal needs the new field.
+- Recall over a whole store reads the facts that are superseded, expired or not yet valid off its
+  index and excludes them, where one such fact used to make every recall list and check all facts.
+- Forgetting with a deferred purge syncs the purge ledger once per call instead of twice while
+  earlier purges wait.
+
 ### Fixed
 
 - Stores created at the same moment with one new master key file could each write their own key, and

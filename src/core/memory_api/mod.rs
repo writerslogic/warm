@@ -141,6 +141,11 @@ pub struct MemoryConfig {
     pub forgetting: ForgettingSpec,
     pub consolidation: ConsolidationSpec,
     pub on_id_conflict: IdConflict,
+    /// Also store a hypervector of each fact's text, so `WarmCore::query` finds facts. Recall
+    /// never reads it. A store holding one opens by replaying its journal and keeps the history
+    /// `WarmCore::query_history` reads; a store without any opens from a checkpoint, which has
+    /// none. Default: `false`.
+    pub text_vectors: bool,
 }
 
 impl Default for MemoryConfig {
@@ -154,6 +159,7 @@ impl Default for MemoryConfig {
             forgetting: ForgettingSpec::KeepAll,
             consolidation: ConsolidationSpec::None,
             on_id_conflict: IdConflict::Reject,
+            text_vectors: false,
         }
     }
 }
@@ -257,6 +263,15 @@ impl Memory {
             clock: Arc::new(SystemClock),
             index: RwLock::new(Index::default()),
         })
+    }
+
+    /// When facts' text hypervectors are computed: see [`MemoryConfig::text_vectors`].
+    fn encode_mode(&self) -> crate::core::documents::EncodeMode {
+        if self.config.text_vectors {
+            crate::core::documents::EncodeMode::Eager
+        } else {
+            crate::core::documents::EncodeMode::Lexical
+        }
     }
 
     /// Replaces the supersession policy.

@@ -68,6 +68,12 @@ export interface MemoryConfig {
   consolidation?: 'none' | 'collapse-duplicates'
   /** An id that exists with different content: `reject` (default) or `replace`. */
   onIdConflict?: 'reject' | 'replace'
+  /**
+   * Also store a hypervector of each fact's text, so vector queries over the store find facts.
+   * Recall never reads it. A store holding one opens by replaying its journal and keeps the
+   * history `queryHistory` reads, which a store that opens from a checkpoint does not. Default false.
+   */
+  textVectors?: boolean
 }
 
 export interface RememberInput {

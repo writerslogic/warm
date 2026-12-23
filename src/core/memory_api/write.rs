@@ -305,7 +305,10 @@ impl Memory {
             .filter_map(|fact| fact.document.take())
             .collect();
         let changed = !documents.is_empty();
-        if !self.core.change_memory_documents(documents, &[], before)? {
+        if !self
+            .core
+            .change_memory_documents(documents, &[], before, self.encode_mode())?
+        {
             return Ok(None);
         }
         let written: Vec<&Planned> = planned.iter().filter(|fact| !fact.idempotent).collect();
@@ -787,20 +790,24 @@ impl Memory {
         // Survivors are re-linked before anything is deleted: a crash between the two leaves
         // extra but valid links, and the same call finishes the job.
         for batch in rewrites.chunks(MAX_BATCH) {
-            if !self
-                .core
-                .change_memory_documents(batch.to_vec(), &[], revision)?
-            {
+            if !self.core.change_memory_documents(
+                batch.to_vec(),
+                &[],
+                revision,
+                self.encode_mode(),
+            )? {
                 return Ok(None);
             }
             revision = revision.wrapping_add(1);
             commits += 1;
         }
         for batch in forgotten.chunks(MAX_BATCH) {
-            if !self
-                .core
-                .change_memory_documents(Vec::new(), batch, revision)?
-            {
+            if !self.core.change_memory_documents(
+                Vec::new(),
+                batch,
+                revision,
+                self.encode_mode(),
+            )? {
                 return Ok(None);
             }
             completed.extend(batch.iter().cloned());

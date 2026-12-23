@@ -682,11 +682,16 @@ fn a_background_compaction_overwrites_what_a_waiting_purge_covers() {
     let held = Held::open(dir.path());
     assert!(held.contains(&token(0)), "the journal keeps the frame");
 
-    memory
+    let report = memory
         .core()
-        .start_compaction(Default::default())
+        .start_compaction(writerslogic_warm::CompactionOptions {
+            // The checkpoint of so small a store is larger than its journal.
+            require_reclaim: false,
+            ..Default::default()
+        })
         .unwrap()
         .wait();
+    assert!(report.published, "{report:?}");
     assert!(
         !held.contains(&token(0)),
         "the replaced generation was unlinked without being overwritten"

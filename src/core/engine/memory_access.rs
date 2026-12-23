@@ -174,6 +174,7 @@ impl WarmCore {
         inputs: Vec<crate::DocumentInput>,
         deleted: &[String],
         revision: u64,
+        encode: documents::EncodeMode,
     ) -> Result<bool> {
         anyhow::ensure!(
             inputs
@@ -185,7 +186,11 @@ impl WarmCore {
         let mut mutations = if inputs.is_empty() {
             Vec::new()
         } else {
-            self.prepare_batch(inputs, &Default::default())?.0
+            let options = documents::IngestOptions {
+                encode,
+                ..Default::default()
+            };
+            self.prepare_batch(inputs, &options)?.0
         };
         mutations.extend(
             deleted
@@ -570,6 +575,42 @@ mod tests {
             assert_eq!(ids, expected);
         }
         assert!(core.serves_from_checkpoint());
+        Ok(())
+    }
+
+    /// Facts are stored without hypervectors unless asked for, and then only a store without
+    /// them opens from a checkpoint.
+    #[test]
+    fn only_stores_without_text_vectors_open_from_a_checkpoint() -> Result<()> {
+        use crate::core::memory_api::{Memory, MemoryConfig, RecallOptions, RememberInput};
+        for text_vectors in [false, true] {
+            let directory = tempfile::tempdir()?;
+            let path = directory.path().display().to_string();
+            let mut config = crate::core::WarmConfig::default();
+            config.document_checkpoint.min_journal_bytes = 0;
+            let open = || crate::WarmCore::new(256, Some(path.clone()), Some(config.clone()));
+            let core = std::sync::Arc::new(open()?);
+            let memory = Memory::with_config(
+                core.clone(),
+                MemoryConfig {
+                    text_vectors,
+                    ..Default::default()
+                },
+            )?;
+            memory.remember(RememberInput {
+                id: Some("fact".into()),
+                text: "stored evidence".into(),
+                ..Default::default()
+            })?;
+            assert!(core.get_document("fact")?.is_some());
+            core.compact()?;
+            drop(memory);
+            drop(core);
+            let core = std::sync::Arc::new(open()?);
+            assert_eq!(core.documents.read().has_base(), !text_vectors);
+            let found = Memory::new(core).recall("evidence", &RecallOptions::default())?;
+            assert_eq!(found[0].id, "fact");
+        }
         Ok(())
     }
 }
