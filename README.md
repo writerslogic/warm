@@ -40,6 +40,10 @@ npx -y warm-mcp
 Configuration for Claude Code, Codex CLI, Gemini CLI, VS Code, Cursor and others is in
 [`integrations/editors`](integrations/editors).
 
+The PNG asset signer in [`interop/c2pa`](interop/c2pa) is a
+[C2PA conformant generator product](https://spec.c2pa.org/conformance-explorer/?cn=WARM+asset+signing&o=WritersLogic%2C+Inc.)
+at Assurance Level 1, assessed on WARM 0.8.2.
+
 <!-- warm-packages:start -->
 ## WARM packages
 
