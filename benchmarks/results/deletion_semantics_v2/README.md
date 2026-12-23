@@ -18,4 +18,4 @@ Release 0.8.2 beside later code, explained in
   its first 5 bytes, for the deleted and the kept record, before and after the case's calls.
 - Machine: Intel Core Ultra 9 185H, 22 threads, 27 GiB memory, Linux (WSL2), ext4 on a virtual disk.
 - Recorded 22 and 23 December 2026.
-- Repeat runs of the experiments differ only in timings and `gen-*` directory names.
+- Repeat runs of the plaintext and encrypted experiments differ only in timings and `gen-*` directory names.

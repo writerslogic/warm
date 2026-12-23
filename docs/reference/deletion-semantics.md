@@ -5,6 +5,8 @@ and what it printed. The programs assert nothing: their output is the result. Re
 code after it are recorded side by side, with the commit and machine, in
 [`benchmarks/results/deletion_semantics_v2`](https://github.com/writerslogic/warm/tree/main/benchmarks/results/deletion_semantics_v2).
 Experiments 1, 2, 3 and 5 print the same from both, apart from timings and `gen-*` directory names.
+Experiment 4 was run on 0.8.2 only; its output is
+[`raw-image.txt`](https://github.com/writerslogic/warm/blob/main/benchmarks/results/deletion_semantics_v1/raw-image.txt).
 [Experiment 6](#6-each-delete-call-on-the-raw-image) is where they differ.
 
 `forget` has three modes:
@@ -24,7 +26,8 @@ checkpoint unlinked without overwriting is out of its reach;
 
 ## Limits
 
-- The stores are small and synthetic: 53 to 501 records.
+- The stores are synthetic and small: 53 to 578 records in the experiments, 10,000 and 100,000 in
+  the cost measurement.
 - The stores are plaintext, except in experiment 5.
 - The raw scans cover ext4 on a loop image, and no other filesystem or physical device.
 - Nothing here covers flash translation layers, copy-on-write snapshots or backups, beyond the one
@@ -246,7 +249,8 @@ It writes as many zeros as the retired files hold, so it depends on the disk.
 | 10,000 (14 MB) | 123 ms | 143 ms | 165 ms | 177 ms |
 | 100,000 (135 MB) | 839 ms | 887 ms | 1,675 ms | 1,717 ms |
 
-At 100,000 records the difference is within the spread of the rounds.
+At 100,000 records the medians with it on were 49 ms (`compact()`) and 43 ms (close and reopen)
+higher, and the ranges of the rounds with it off and on overlapped.
 
 ## The server vector index
 
