@@ -275,8 +275,14 @@ impl WarmCore {
         // A purge interrupted before renaming its canonical segment leaves a copy of the live
         // text, which a later purge would not reach.
         let staging = super::super::documents::canonical_staging_path(&text_path);
-        if !read_only && staging.exists() {
-            super::super::durable_file::scrub_remove_file(&staging)?;
+        // Likewise a replaced segment not yet overwritten when the process ended.
+        let retired = super::super::documents::retired_text_path(&text_path);
+        if !read_only {
+            for leftover in [&staging, &retired] {
+                if leftover.exists() {
+                    super::super::durable_file::scrub_remove_file(leftover)?;
+                }
+            }
         }
         match core.open_checkpoint()? {
             image::Opened::Served if read_only => core.hydrate_documents()?,
@@ -291,6 +297,7 @@ impl WarmCore {
             }
             image::Opened::Absent if read_only => core.load_from_log()?,
             image::Opened::Absent => {
+                core.discard_text_cache()?;
                 core.documents.write().attach_text_segment(
                     &text_path,
                     #[cfg(feature = "security")]

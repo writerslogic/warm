@@ -151,7 +151,18 @@ impl WarmCore {
             && !self.image.other_state.load(Ordering::Acquire)
     }
 
+    /// With `scrub_every_compaction`, overwrites the text cache of an earlier session before
+    /// creating one truncates it.
+    pub(super) fn discard_text_cache(&self) -> Result<()> {
+        let path = self.storage_path.join("documents.text");
+        if self.config.scrub_every_compaction && path.symlink_metadata().is_ok() {
+            crate::core::durable_file::scrub_remove_file(&path)?;
+        }
+        Ok(())
+    }
+
     fn fresh_text_segment(&self) -> Result<Arc<TextSegment>> {
+        self.discard_text_cache()?;
         Ok(Arc::new(TextSegment::create(
             &self.storage_path.join("documents.text"),
             #[cfg(feature = "security")]
@@ -453,7 +464,10 @@ impl WarmCore {
         {
             return;
         }
-        match documents::TextSegment::release(&self.storage_path.join("documents.text")) {
+        match documents::TextSegment::release(
+            &self.storage_path.join("documents.text"),
+            self.config.scrub_every_compaction,
+        ) {
             Ok(()) => {}
             Err(error)
                 if error

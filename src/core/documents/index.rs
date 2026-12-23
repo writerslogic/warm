@@ -310,6 +310,13 @@ pub(crate) fn opaque_counter_start() -> u64 {
         >> 11
 }
 
+/// Where a canonical rebuild that overwrites what it replaces moves the old segment first.
+pub(crate) fn retired_text_path(path: &std::path::Path) -> std::path::PathBuf {
+    let mut retired = path.as_os_str().to_owned();
+    retired.push(".retired");
+    retired.into()
+}
+
 /// Where [`DocumentStore::rebuild_canonical`] stages the segment that replaces `path`. A
 /// leftover from an interrupted purge holds live text in plaintext; open scrubs it.
 pub(crate) fn canonical_staging_path(path: &std::path::Path) -> std::path::PathBuf {
@@ -1384,7 +1391,11 @@ impl DocumentStore {
     /// none of them reflects a deleted document or the order documents arrived in. Readers
     /// holding the old segment keep reading the unlinked file; deleted records in it are
     /// already zero. No-op without a segment.
-    pub(crate) fn rebuild_canonical(&mut self, path: &std::path::Path) -> anyhow::Result<()> {
+    pub(crate) fn rebuild_canonical(
+        &mut self,
+        path: &std::path::Path,
+        overwrite_replaced: bool,
+    ) -> anyhow::Result<()> {
         anyhow::ensure!(
             self.base.is_none(),
             "canonical rebuild of a store still served from its checkpoint"
@@ -1418,6 +1429,11 @@ impl DocumentStore {
         };
         rebuilt.insert_batch(documents)?;
         crate::core::failpoint::hit("text-rename")?;
+        if overwrite_replaced {
+            // Renaming over the old file would free its blocks as they are.
+            old.retire(path, retired_text_path(path))?;
+            crate::core::failpoint::hit("text-retired")?;
+        }
         std::fs::rename(&staging, path)?;
         *self = rebuilt;
         if let Some(parent) = path.parent() {

@@ -26,6 +26,12 @@ pub struct WarmConfig {
     /// Opt-in degree-64/build-500 graph with single-hop traversal; quality remains approximate.
     pub vector_high_recall: bool,
     pub document_checkpoint: DocumentCheckpointConfig,
+    /// Zero and sync every file the engine store retires before unlinking it: at every
+    /// compaction and checkpoint, and when the text cache is replaced. A later purge then has
+    /// no earlier copy it cannot reach, at the cost of writing as many zeros as the retired
+    /// files hold. Applies while the store is open with it set; it is not recorded in the
+    /// store. Off by default.
+    pub scrub_every_compaction: bool,
     /// Lexical analyzer of a new store, recorded in its `store.json`; `None` takes the store's
     /// recorded one (the legacy analyzer for a new store). Reopening with another one fails.
     pub analyzer: Option<super::documents::Analyzer>,

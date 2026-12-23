@@ -18,13 +18,15 @@ use crate::core::storage::StagedArena;
 struct StagingDir {
     path: std::path::PathBuf,
     armed: std::cell::Cell<bool>,
+    overwrite: bool,
 }
 
 impl StagingDir {
-    fn new(path: std::path::PathBuf) -> Self {
+    fn new(path: std::path::PathBuf, overwrite: bool) -> Self {
         Self {
             path,
             armed: std::cell::Cell::new(true),
+            overwrite,
         }
     }
     fn path(&self) -> &std::path::Path {
@@ -40,7 +42,7 @@ impl Drop for StagingDir {
         if self.armed.get() {
             // An abandoned generation is never published, and a leftover is scrubbed or ignored
             // by the next compaction, so a failed removal only costs disk space.
-            let _ = std::fs::remove_dir_all(&self.path);
+            discard_dir(&self.path, self.overwrite);
         }
     }
 }
@@ -72,11 +74,26 @@ enum DocumentCheckpoint {
 }
 
 /// A directory removed with it, whatever became of what it held.
-struct ScratchDir(std::path::PathBuf);
+struct ScratchDir {
+    path: std::path::PathBuf,
+    overwrite: bool,
+}
 
 impl Drop for ScratchDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        discard_dir(&self.path, self.overwrite);
+    }
+}
+
+/// Removes a directory a compaction no longer needs. A failed removal leaves a `gen-`
+/// directory, which the next compaction removes.
+fn discard_dir(path: &std::path::Path, overwrite: bool) {
+    if !overwrite {
+        let _ = std::fs::remove_dir_all(path);
+    } else if let Err(error) = crate::core::durable_file::scrub_remove_dir(path) {
+        if path.exists() {
+            tracing::warn!(%error, "abandoned compaction files not overwritten");
+        }
     }
 }
 
@@ -410,15 +427,17 @@ impl WarmCore {
     fn canonicalize_documents(&self) -> Result<()> {
         self.hydrate_documents()?;
         let _transaction = self.mutation_gate.maintenance();
-        self.documents
-            .write()
-            .rebuild_canonical(&self.storage_path.join("documents.text"))
+        self.documents.write().rebuild_canonical(
+            &self.storage_path.join("documents.text"),
+            self.config.scrub_every_compaction,
+        )
     }
 
     /// Whether files a compaction retires are zeroed and synced before they are unlinked: a
-    /// scrubbing compaction, and any compaction while a purge waits.
+    /// scrubbing compaction, any compaction while a purge waits, and every compaction with
+    /// `scrub_every_compaction`.
     fn overwrites_retired(&self, scrub: bool) -> bool {
-        scrub || self.purge.status().pending > 0
+        scrub || self.config.scrub_every_compaction || self.purge.status().pending > 0
     }
 
     /// Compacts the documents, then writes the experience checkpoint in the same step.
@@ -466,7 +485,10 @@ impl WarmCore {
         if canonical_first {
             self.canonicalize_documents()?;
         }
-        let staging = StagingDir::new(self.arena.new_generation_dir()?);
+        let staging = StagingDir::new(
+            self.arena.new_generation_dir()?,
+            self.config.scrub_every_compaction,
+        );
         let staged_name = staging
             .path()
             .file_name()
@@ -506,7 +528,7 @@ impl WarmCore {
                 // `prepare_compacted` syncs this directory, making the move durable before the
                 // generation can publish.
                 std::fs::rename(
-                    scratch.0.join(super::image::FILE),
+                    scratch.path.join(super::image::FILE),
                     staging.path().join(super::image::FILE),
                 )?;
                 job.bytes_written.store(checkpoint_len as u64, Relaxed);
@@ -828,9 +850,12 @@ impl WarmCore {
             let checkpoint = if shard_vectors == 0 && streams && store.can_merge_checkpoint() {
                 let mut scratch_path = staging.as_os_str().to_owned();
                 scratch_path.push(".fold");
-                let scratch = ScratchDir(scratch_path.into());
-                std::fs::create_dir_all(&scratch.0)?;
-                match self.stream_checkpoint(&store, &scratch.0, staged_name, order.as_ref())? {
+                let scratch = ScratchDir {
+                    path: scratch_path.into(),
+                    overwrite: self.config.scrub_every_compaction,
+                };
+                std::fs::create_dir_all(&scratch.path)?;
+                match self.stream_checkpoint(&store, &scratch.path, staged_name, order.as_ref())? {
                     Some(len) => Some(DocumentCheckpoint::Streamed { len, scratch }),
                     None => {
                         ensure!(

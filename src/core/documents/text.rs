@@ -23,8 +23,21 @@ pub(crate) struct TextSegment {
     len: AtomicU64,
     truncate_pending: AtomicBool,
     scrubbed: crate::core::sync::RwLock<Scrubs>,
+    /// Where a replaced segment was moved, to be overwritten once its last reader is done.
+    retired: std::sync::OnceLock<std::path::PathBuf>,
     #[cfg(feature = "security")]
     cipher: Option<std::sync::Arc<crate::core::security::EncryptionManager>>,
+}
+
+impl Drop for TextSegment {
+    fn drop(&mut self) {
+        if let Some(path) = self.retired.get() {
+            if let Err(error) = crate::core::durable_file::scrub_remove_file(path) {
+                // The next writable open removes it.
+                tracing::warn!(%error, "replaced text cache not overwritten");
+            }
+        }
+    }
 }
 
 #[derive(Clone, Default)]
@@ -101,6 +114,7 @@ impl TextSegment {
             len: AtomicU64::new(HEADER_LEN),
             truncate_pending: AtomicBool::new(false),
             scrubbed: Default::default(),
+            retired: Default::default(),
             #[cfg(feature = "security")]
             cipher,
         })
@@ -109,10 +123,31 @@ impl TextSegment {
     /// Cuts the segment file at `path` back to its header. A segment is a cache that every open
     /// that needs one recreates, so a store that closes with a checkpoint holding all its text
     /// does not keep a second copy of that text.
-    pub(crate) fn release(path: &Path) -> Result<()> {
+    pub(crate) fn release(path: &Path, overwrite: bool) -> Result<()> {
         let file = OpenOptions::new().write(true).open(path)?;
-        if file.metadata()?.len() > HEADER_LEN {
+        let len = file.metadata()?.len();
+        if len > HEADER_LEN {
+            if overwrite {
+                let zeros = vec![0u8; 1 << 20];
+                let mut at = HEADER_LEN;
+                while at < len {
+                    let n = (len - at).min(zeros.len() as u64) as usize;
+                    positioned_write(&file, &zeros[..n], at)?;
+                    at += n as u64;
+                }
+                file.sync_data()?;
+            }
             file.set_len(HEADER_LEN)?;
+        }
+        Ok(())
+    }
+
+    /// Moves this segment's file from `path` to `retired`, where dropping the segment
+    /// overwrites and removes it. A segment already moved stays where it is.
+    pub(crate) fn retire(&self, path: &Path, retired: std::path::PathBuf) -> Result<()> {
+        if self.retired.get().is_none() {
+            std::fs::rename(path, &retired)?;
+            let _ = self.retired.set(retired);
         }
         Ok(())
     }
@@ -315,6 +350,7 @@ impl TextSegment {
             len: AtomicU64::new(self.len.load(Ordering::Acquire)),
             truncate_pending: AtomicBool::new(self.truncate_pending.load(Ordering::Acquire)),
             scrubbed: crate::core::sync::RwLock::new(self.scrubbed.read().clone()),
+            retired: Default::default(),
             #[cfg(feature = "security")]
             cipher: self.cipher.clone(),
         })

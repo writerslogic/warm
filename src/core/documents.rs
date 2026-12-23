@@ -47,7 +47,9 @@ pub(crate) use image::{
     ServingImage, CRC_START as CHECKPOINT_CRC_START, HEADER_LEN as CHECKPOINT_HEADER_LEN,
 };
 pub(crate) use index::DocumentWithText;
-pub(crate) use index::{canonical_staging_path, opaque_counter_start, DocumentStore};
+pub(crate) use index::{
+    canonical_staging_path, opaque_counter_start, retired_text_path, DocumentStore,
+};
 pub(crate) use lexical::execute as execute_lexical;
 pub(crate) use lexical::plain_search as plain_lexical_search;
 pub(crate) use lexical::served as served_lexical;

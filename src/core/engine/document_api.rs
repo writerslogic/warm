@@ -1342,7 +1342,7 @@ mod chunk_read_tests {
                         let _maintenance = core.mutation_gate.maintenance();
                         core.documents
                             .write()
-                            .rebuild_canonical(&core.storage_path.join("documents.text"))
+                            .rebuild_canonical(&core.storage_path.join("documents.text"), false)
                             .unwrap();
                         compacted = true;
                     }

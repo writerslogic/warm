@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
 ## [Unreleased]
 
+### Added
+
+- `scrub_every_compaction`, off by default: every file the engine store retires (journal
+  generations, checkpoints, abandoned staging files and the text cache) is zeroed and synced before
+  it is unlinked, at every compaction and checkpoint, so a later purge has no earlier copy it cannot
+  reach. `--scrub-every-compaction` on `warm-server` and `warm-mcp`, `scrubEveryCompaction` in Node,
+  `scrub_every_compaction` in Python. Rust code that builds `WarmConfig` with a struct literal needs
+  the new field.
+
 ### Fixed
 
 - A background compaction that ran while a deferred purge was waiting unlinked the old files
