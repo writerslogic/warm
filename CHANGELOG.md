@@ -25,7 +25,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 - A background compaction that ran while a deferred purge was waiting unlinked the old files
   without overwriting them, and the later scrub could no longer reach the deleted text in them.
-  Any compaction now overwrites what it replaces while a purge waits.
+  Any compaction now overwrites what it replaces or abandons while a purge waits. If the purge
+  began during the compaction and the store still reads from the replaced files, they stay until
+  that purge overwrites them.
 
 ### Added
 

@@ -191,6 +191,17 @@ pub(crate) struct PersistentArena {
     view: Option<read_only::ReadView>,
 }
 
+/// What a compaction does with the generation it replaces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Replaced {
+    /// Unlinked.
+    Removed,
+    /// Zeroed and synced, with every unreferenced leftover, then unlinked.
+    Overwritten,
+    /// Left where it is, for the next compaction to overwrite or remove.
+    Kept,
+}
+
 pub(crate) struct PreparedCompaction {
     arena: PersistentArena,
 }
@@ -1156,7 +1167,7 @@ impl PersistentArena {
     pub(crate) fn replace_with_compacted(
         &self,
         prepared: PreparedCompaction,
-        scrub: bool,
+        retired: Replaced,
     ) -> Result<()> {
         let staged = prepared.arena;
         ensure!(
@@ -1231,6 +1242,10 @@ impl PersistentArena {
         #[cfg(test)]
         compaction_crash_point("mapped");
         publication?;
+        if retired == Replaced::Kept {
+            return Ok(());
+        }
+        let scrub = retired == Replaced::Overwritten;
         if old_path != self.base_path {
             let removed = if scrub {
                 super::durable_file::scrub_remove_dir(&old_path)
@@ -1567,7 +1582,9 @@ mod tests {
             );
             let flush = arena.flush().unwrap_err();
             assert!(flush.is::<crate::core::error::IndeterminateMutationError>());
-            let compact = arena.replace_with_compacted(prepared, false).unwrap_err();
+            let compact = arena
+                .replace_with_compacted(prepared, Replaced::Removed)
+                .unwrap_err();
             assert!(compact.is::<crate::core::error::IndeterminateMutationError>());
             assert_eq!(arena.checkpoint(), checkpoint);
         }
@@ -1667,7 +1684,7 @@ mod tests {
         arena.write_slice(b"old generation")?;
         let staged = PersistentArena::new(arena.new_generation_dir()?)?;
         staged.write_slice(b"new generation")?;
-        arena.replace_with_compacted(staged.prepare_compacted()?, false)?;
+        arena.replace_with_compacted(staged.prepare_compacted()?, Replaced::Removed)?;
         Ok(())
     }
 
@@ -1689,7 +1706,7 @@ mod tests {
         let mut prepared = staged.prepare_compacted()?;
         arena.replay_compaction_tail(&mut prepared, &mut cursor, end)?;
         assert_eq!(cursor, end);
-        arena.replace_with_compacted(prepared, false)?;
+        arena.replace_with_compacted(prepared, Replaced::Removed)?;
         drop(arena);
         let restored = PersistentArena::new(root.path().join("live"))?;
         let mut offset = 0;
@@ -1815,7 +1832,7 @@ mod tests {
                 }
                 assert!(staged
                     .prepare_compacted()
-                    .and_then(|prepared| arena.replace_with_compacted(prepared, false))
+                    .and_then(|prepared| arena.replace_with_compacted(prepared, Replaced::Removed))
                     .is_err());
                 assert_eq!(arena.read_frame(0)?.0, b"acknowledged generation");
                 drop(arena);

@@ -273,8 +273,9 @@ impl WarmCore {
             );
             // SAFETY: no engine writes a published checkpoint: compactions write new ones in new
             // generations, and remove (a scrubbing one zeroes) an old generation only after
-            // `CURRENT` has switched. A writer hydrates before it compacts, so its mapping is
-            // gone by then. A reader may map a generation that is scrubbed under it, so it
+            // `CURRENT` has switched. A writer hydrates before a compaction that zeroes, and one
+            // still served from the old generation leaves it in place (`replaced_generation`).
+            // A reader may map a generation that is scrubbed under it, so it
             // copies the image out at open (`hydrate_documents`) and `open_engine` then checks
             // that `CURRENT` still names this generation: a scrub starts only after it changes,
             // so an unchanged pointer proves the copy read unscrubbed bytes.
