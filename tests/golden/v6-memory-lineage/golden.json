@@ -1,0 +1,62 @@
+{
+  "audit": false,
+  "description": "Lineage written by the memory API: the derived list in the mem1 stamp, one emptied by forgetting its sources, one that overflowed into the _mem metadata key, and a consolidation summary with none recorded.",
+  "dimensions": 1024,
+  "embeddingSpace": null,
+  "encrypted": false,
+  "expect": {
+    "cascade": {
+      "forgotten": [
+        "l-derived",
+        "l-source",
+        "l-wide",
+        "mem:merged:golden"
+      ],
+      "id": "l-source"
+    },
+    "facts": [
+      {
+        "id": "l-derived",
+        "stampStyle": "version",
+        "text": "Noon is the usual sailing"
+      },
+      {
+        "id": "l-wide",
+        "stampStyle": "metadata",
+        "text": "A summary that mentions very many entities"
+      }
+    ],
+    "forgotten": [
+      "l-gone"
+    ],
+    "lineage": {
+      "l-derived": [
+        "l-source"
+      ],
+      "l-emptied": [],
+      "l-wide": [
+        "l-derived"
+      ],
+      "mem:merged:golden": []
+    },
+    "recalls": [
+      {
+        "query": "when does the ferry sail",
+        "top": "mem:merged:golden"
+      }
+    ],
+    "vectorCount": 5
+  },
+  "features": [],
+  "name": "v6-memory-lineage",
+  "padTo": {
+    "vectors_data.bin/gen-153178-1797972231616839641/seg_0.bin": 1048576
+  },
+  "provenance": "current-code",
+  "schema": 6,
+  "storageFormat": 4,
+  "textEncoder": "multiscale-words-v1",
+  "textSegment": 2,
+  "transaction": "HMS-TXN-3",
+  "verifyVerdict": "ok"
+}

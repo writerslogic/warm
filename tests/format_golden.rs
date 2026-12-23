@@ -42,6 +42,7 @@ enum Kind {
     VectorRecords,
     Memory,
     Turns,
+    Lineage,
     Governance,
 }
 
@@ -148,6 +149,15 @@ fn specs() -> Vec<Spec> {
             description: "Conversation turns written by the memory API: the turn object in the \
                           mem1 stamp, one turn whose stamp overflowed into the _mem metadata key, \
                           and a forgotten middle turn.",
+            schema: 6,
+            ..BASE
+        },
+        Spec {
+            name: "v6-memory-lineage",
+            kind: Kind::Lineage,
+            description: "Lineage written by the memory API: the derived list in the mem1 stamp, \
+                          one emptied by forgetting its sources, one that overflowed into the \
+                          _mem metadata key, and a consolidation summary with none recorded.",
             schema: 6,
             ..BASE
         },
@@ -485,6 +495,72 @@ fn memory_turns(core: Arc<WarmCore>) -> Result<Value> {
     }))
 }
 
+fn memory_lineage(core: Arc<WarmCore>) -> Result<Value> {
+    let memory = Memory::new(core).with_clock(Arc::new(Tick(AtomicI64::new(1_760_000_000_000))));
+    let fact = |id: &str, text: &str, from: &[&str]| RememberInput {
+        id: Some(id.into()),
+        text: text.into(),
+        derived_from: (!from.is_empty()).then(|| from.iter().map(|s| s.to_string()).collect()),
+        ..Default::default()
+    };
+    memory.remember(fact("l-source", "The harbour ferry leaves at noon", &[]))?;
+    memory.remember(fact("l-gone", "A sailing was cancelled once", &[]))?;
+    memory.remember(fact(
+        "l-derived",
+        "Noon is the usual sailing",
+        &["l-source"],
+    ))?;
+    memory.remember(fact(
+        "l-emptied",
+        "Sailings are sometimes cancelled",
+        &["l-gone"],
+    ))?;
+    memory.remember(RememberInput {
+        entities: Some(
+            (0..80)
+                .map(|n| format!("entity-{n:04}-padding-padding"))
+                .collect(),
+        ),
+        ..fact(
+            "l-wide",
+            "A summary that mentions very many entities",
+            &["l-derived"],
+        )
+    })?;
+    memory.remember(RememberInput {
+        supersedes: Some(vec!["l-source".into()]),
+        ..fact("mem:merged:golden", "The ferry sails daily at noon", &[])
+    })?;
+    // Scrubbed before the store is packed, so opening it has no purge left to run.
+    memory.forget(
+        &ForgetScope::Ids {
+            ids: vec!["l-gone".into()],
+        },
+        &ForgetOptions {
+            synchronous: true,
+            ..Default::default()
+        },
+    )?;
+    Ok(json!({
+        "facts": [
+            {"id": "l-derived", "text": "Noon is the usual sailing", "stampStyle": "version"},
+            {"id": "l-wide", "text": "A summary that mentions very many entities", "stampStyle": "metadata"},
+        ],
+        "lineage": {
+            "l-derived": ["l-source"],
+            "l-emptied": [],
+            "l-wide": ["l-derived"],
+            "mem:merged:golden": [],
+        },
+        "cascade": {
+            "id": "l-source",
+            "forgotten": ["l-derived", "l-source", "l-wide", "mem:merged:golden"],
+        },
+        "forgotten": ["l-gone"],
+        "recalls": [{"query": "when does the ferry sail", "top": "mem:merged:golden"}],
+    }))
+}
+
 fn corpus(name: &str) -> Result<Vec<DocumentInput>> {
     ops::load_corpus(&golden_root().join("corpus").join(name))
 }
@@ -652,11 +728,11 @@ fn build(spec: &Spec, store: &Path) -> Result<Value> {
             )?;
             json!({"vectorRecords":[input]})
         }
-        Kind::Memory | Kind::Turns => {
-            let facts = if spec.kind == Kind::Turns {
-                memory_turns(core.clone())?
-            } else {
-                memory_facts(core.clone())?
+        Kind::Memory | Kind::Turns | Kind::Lineage => {
+            let facts = match spec.kind {
+                Kind::Turns => memory_turns(core.clone())?,
+                Kind::Lineage => memory_lineage(core.clone())?,
+                _ => memory_facts(core.clone())?,
             };
             core.flush()?;
             facts
@@ -1035,6 +1111,27 @@ fn check_memory(core: &Arc<WarmCore>, expect: &Value) -> Result<()> {
             .with_context(|| format!("turn {id} not found"))?;
         let turn = serde_json::to_value(fact.turn)?;
         ensure!(turn == expected["turn"], "{id}: {turn}");
+    }
+    for (id, sources) in expect["lineage"].as_object().into_iter().flatten() {
+        let fact = memory
+            .get(id)?
+            .with_context(|| format!("fact {id} not found"))?;
+        let derived = serde_json::to_value(fact.derived_from)?;
+        ensure!(&derived == sources, "{id}: derived from {derived}");
+    }
+    if let Some(cascade) = expect.get("cascade") {
+        let plan = memory.forget(
+            &ForgetScope::Ids {
+                ids: vec![cascade["id"].as_str().unwrap().into()],
+            },
+            &ForgetOptions {
+                include_derived: true,
+                dry_run: true,
+                ..Default::default()
+            },
+        )?;
+        let forgotten = serde_json::to_value(plan.forgotten)?;
+        ensure!(forgotten == cascade["forgotten"], "cascade: {forgotten}");
     }
     for id in expect["forgotten"].as_array().into_iter().flatten() {
         ensure!(
