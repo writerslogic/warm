@@ -369,10 +369,20 @@ impl WarmCore {
         text: &str,
         options: &SearchOptions,
     ) -> Result<Vec<DocumentResult>> {
+        self.search_documents_excluding(text, options, None)
+    }
+
+    /// [`Self::search_documents`] as if the documents named in `excluded` were not stored.
+    pub(crate) fn search_documents_excluding(
+        &self,
+        text: &str,
+        options: &SearchOptions,
+        excluded: Option<&std::sync::Arc<std::collections::HashSet<String>>>,
+    ) -> Result<Vec<DocumentResult>> {
         // A text query goes through the installed model stages; a vector-only query does not.
         #[cfg(feature = "local-models")]
         if let Some(stages) = self.model_stages().filter(|_| !text.trim().is_empty()) {
-            return self.search_documents_with_models(text, "", options, &stages);
+            return self.search_with_models(text, "", options, &stages, excluded);
         }
         #[cfg(feature = "local-embed")]
         let embedded = self
@@ -388,7 +398,8 @@ impl WarmCore {
             &self.with_store_bm25(options),
             self.config.embedding_space.as_ref().map(|s| s.dimensions),
             self.analyzer,
-        )?;
+        )?
+        .excluding(excluded);
         Ok(self.run_searches(vec![prepared])?.pop().expect("one query"))
     }
 
@@ -1186,6 +1197,18 @@ impl WarmCore {
         options: &SearchOptions,
         stages: &crate::core::models::ModelStages,
     ) -> Result<Vec<DocumentResult>> {
+        self.search_with_models(text, today, options, stages, None)
+    }
+
+    #[cfg(feature = "local-models")]
+    fn search_with_models(
+        &self,
+        text: &str,
+        today: &str,
+        options: &SearchOptions,
+        stages: &crate::core::models::ModelStages,
+        excluded: Option<&std::sync::Arc<std::collections::HashSet<String>>>,
+    ) -> Result<Vec<DocumentResult>> {
         stages.params.validate()?;
         let k = options.k.unwrap_or(10) as usize;
         ensure!((1..=1000).contains(&k), "require 1 <= k <= 1000");
@@ -1226,12 +1249,15 @@ impl WarmCore {
             if let Some(e) = &embeddings {
                 opts.embedding = Some(e[i].iter().copied().map(f64::from).collect());
             }
-            prepared.push(documents::prepare_search_with(
-                query,
-                &self.with_store_bm25(&opts),
-                self.config.embedding_space.as_ref().map(|s| s.dimensions),
-                self.analyzer,
-            )?);
+            prepared.push(
+                documents::prepare_search_with(
+                    query,
+                    &self.with_store_bm25(&opts),
+                    self.config.embedding_space.as_ref().map(|s| s.dimensions),
+                    self.analyzer,
+                )?
+                .excluding(excluded),
+            );
         }
         let lists = variants
             .iter()

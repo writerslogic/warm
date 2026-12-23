@@ -4,7 +4,7 @@
 use super::postings::{PostingList, Postings};
 use std::{
     cell::RefCell,
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     sync::Arc,
 };
 
@@ -15,7 +15,7 @@ use serde_json::Value;
 use super::dense::DenseIndex;
 use super::image::{MetadataCache, ServingImage};
 use super::lexical::{LexicalHit, LexicalResults};
-use super::overlay::Overlaid;
+use super::overlay::{Gathered, Overlaid};
 use super::screen::ScreenTable;
 use super::{
     matches_document_metadata, normalize_embedding, query_words_both, terms_with, top_ranked,
@@ -37,14 +37,30 @@ pub(crate) struct PreparedSearch {
     lexical_only: bool,
     unfiltered: bool,
     bm25: Bm25,
+    /// Documents the search treats as absent, from its statistics too: scores equal those of
+    /// the same search restricted to every other document.
+    excluded: Option<Arc<HashSet<String>>>,
 }
 
 impl PreparedSearch {
+    pub(crate) fn excluding(mut self, ids: Option<&Arc<HashSet<String>>>) -> Self {
+        if let Some(ids) = ids.filter(|ids| !ids.is_empty()) {
+            self.excluded = Some(Arc::clone(ids));
+            // `lexical_only` stays: its captures leave the excluded slots out themselves.
+            self.unfiltered = false;
+        }
+        self
+    }
+
     fn matches(&self, document: &StoredDocument) -> bool {
         self.filters
             .document_ids
             .as_ref()
             .is_none_or(|ids| ids.binary_search(&document.id).is_ok())
+            && self
+                .excluded
+                .as_ref()
+                .is_none_or(|ids| !ids.contains(&document.id))
             && matches_document_metadata(document, &self.filters)
     }
 }
@@ -344,6 +360,7 @@ pub(crate) fn validate_search(
         lexical_only,
         unfiltered,
         bm25,
+        excluded: None,
     })
 }
 

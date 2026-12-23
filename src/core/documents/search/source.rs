@@ -115,6 +115,86 @@ impl LexicalSource for DocumentStore {
     }
 }
 
+/// The slots of the documents a search excludes, and what they add to the statistics.
+pub(super) struct ExcludedSlots {
+    slots: Vec<u64>,
+    chunks: usize,
+    words: usize,
+}
+
+impl ExcludedSlots {
+    pub(super) fn new(slot_count: usize) -> Self {
+        Self {
+            slots: vec![0; slot_count.div_ceil(64)],
+            chunks: 0,
+            words: 0,
+        }
+    }
+
+    pub(super) fn add(&mut self, slot: usize, words: usize) {
+        self.slots[slot / 64] |= 1 << (slot % 64);
+        self.chunks += 1;
+        self.words += words;
+    }
+
+    /// Adds the documents of `store` named in `ids`, whose slots start at `first`.
+    pub(super) fn add_live(&mut self, store: &DocumentStore, ids: &HashSet<String>, first: usize) {
+        for id in ids {
+            if let (Some(document), Some(slots)) = (store.documents.get(id), store.slots.get(id)) {
+                for (&slot, chunk) in slots.iter().zip(&document.chunks) {
+                    self.add(first + slot, chunk.word_count);
+                }
+            }
+        }
+    }
+
+    fn contains(&self, slot: usize) -> bool {
+        self.slots[slot / 64] & (1 << (slot % 64)) != 0
+    }
+}
+
+/// `inner` as if the excluded documents were not stored.
+pub(super) struct Excluding<'a, S> {
+    pub(super) inner: &'a S,
+    pub(super) excluded: ExcludedSlots,
+}
+
+impl<S: LexicalSource> LexicalSource for Excluding<'_, S> {
+    type List<'a>
+        = Gathered
+    where
+        Self: 'a;
+
+    fn slot_count(&self) -> usize {
+        self.inner.slot_count()
+    }
+    fn chunk_count(&self) -> usize {
+        self.inner.chunk_count() - self.excluded.chunks
+    }
+    fn word_count(&self) -> usize {
+        self.inner.word_count() - self.excluded.words
+    }
+    fn state(&self) -> (super::super::index::StoreIdentity, u64) {
+        self.inner.state()
+    }
+    fn postings(&self, form: usize, term: &str) -> Option<Gathered> {
+        let list = self.inner.postings(form, term)?;
+        let mut kept = Vec::with_capacity(list.len());
+        list.for_each(|slot, frequency| {
+            if !self.excluded.contains(slot) {
+                kept.push((slot as u32, frequency));
+            }
+        });
+        Some(Gathered(kept))
+    }
+    fn slot_word_count(&self, slot: usize) -> u32 {
+        self.inner.slot_word_count(slot)
+    }
+    fn slot_order(&self, slot: usize) -> (&str, usize) {
+        self.inner.slot_order(slot)
+    }
+}
+
 pub(super) struct FilteredPostings<'a> {
     pub(super) list: &'a PostingList,
     pub(super) slots: &'a [bool],

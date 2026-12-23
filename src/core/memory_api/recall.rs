@@ -18,6 +18,7 @@
 
 use anyhow::Result;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use super::index::{Edge, Index};
 use super::stamp::{user_metadata, Stamp};
@@ -759,7 +760,25 @@ impl Memory {
         if history == HistoryMode::Historical && !needs_status && !force_wide {
             return Ok((None, indexed));
         }
-        if temporal {
+        // Unrestricted, the facts that are not current are read off the index: excluding them
+        // costs what they do, where listing the current ones would visit the whole store.
+        // `known_at` depends on every fact's ingest time, which the index does not hold.
+        let mut excluded = None;
+        let mut statuses = temporal;
+        if temporal && restrict.is_none() && options.known_at.is_none() {
+            let index = self.index.read();
+            if index.revision != Some(revision) {
+                return Ok((None, false));
+            }
+            let ids = index.ineligible(now, &mut budget)?;
+            if history == HistoryMode::Current {
+                excluded = Some(Arc::new(ids));
+                statuses = false;
+            } else {
+                restrict = Some(ids.into_iter().collect());
+            }
+        }
+        if statuses {
             let scope = restrict
                 .take()
                 .map(|ids| ids.into_iter().collect::<BTreeSet<_>>());
@@ -813,7 +832,9 @@ impl Memory {
             document_ids: restrict,
             ..options.search_options(fetch)
         };
-        let hits = self.core.search_documents(query, &search)?;
+        let hits = self
+            .core
+            .search_documents_excluding(query, &search, excluded.as_ref())?;
         let index = self.index.read();
         // Commits bump the revision inside the gate that excludes the search's capture, so an
         // unchanged revision across the search means the capture saw exactly `revision`.
