@@ -488,3 +488,76 @@ fn packed_recall_has_the_same_http_contract() {
     bad["tokenBudget"] = json!(0);
     assert_eq!(server.post("recall", "p", &bad).0, 422);
 }
+
+#[test]
+fn lineage_aware_forget_has_the_same_http_contract() {
+    let fixture: Value =
+        serde_json::from_str(include_str!("../fixtures/memory_lineage_v1.json")).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let server = start(dir.path(), &[]);
+    for fact in fixture["facts"].as_array().unwrap() {
+        assert_eq!(server.post("remember", "p", fact).0, 200);
+    }
+    let (status, out) = server.post("get", "p", &json!({"id": "note"}));
+    assert_eq!(
+        (status, &out["fact"]["derivedFrom"]),
+        (200, &json!(["new"]))
+    );
+    for case in fixture["forgets"].as_array().unwrap() {
+        let (status, out) = server.post("forget", "p", &case["request"]);
+        assert_eq!((status, &out), (200, &case["report"]));
+    }
+}
+
+#[test]
+fn a_forget_over_http_changes_only_the_links_of_posted_documents() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = start(dir.path(), &[]);
+    let text = "alpha bravo charlie delta echo foxtrot golf hotel india";
+    let shapes = [
+        ("named", json!({"hms.derived_from": ["source"]})),
+        ("marked", json!({"hms.dropping": ["ghost"]})),
+        (
+            "shaped",
+            json!({"hms.derived_from": ["source"], "hms.created": 1.0}),
+        ),
+    ];
+    assert_eq!(
+        server
+            .post("remember", "d", &json!({"id": "source", "text": "source"}))
+            .0,
+        200
+    );
+    for (id, metadata) in &shapes {
+        let document = json!({"id": id, "text": text, "vector": unit(0), "metadata": metadata});
+        let response = server
+            .req("POST", "/api/v1/documents")
+            .tenant("d")
+            .json(&document)
+            .send();
+        assert_eq!(response.status, 200, "{}", response.json());
+    }
+    let snapshot = || {
+        shapes.clone().map(|(id, _)| {
+            let response = server
+                .req("GET", &format!("/api/v1/documents/{id}/chunks/0"))
+                .tenant("d")
+                .send();
+            assert_eq!(response.status, 200, "{id}");
+            let mut chunk = response.json();
+            chunk.as_object_mut().unwrap().remove("revision");
+            chunk
+        })
+    };
+    let mut before = snapshot();
+    let (status, out) = server.post(
+        "forget",
+        "d",
+        &json!({"scope": {"kind": "ids", "ids": ["source"]}}),
+    );
+    assert_eq!(status, 200, "{out}");
+    let after = snapshot();
+    // Only the memory-shaped one is re-linked.
+    before[2]["document"]["metadata"]["hms.derived_from"] = json!([]);
+    assert_eq!(after, before);
+}

@@ -854,6 +854,13 @@
       "FactRecord": {
         "description": "A stored fact with its history links, as `get` and `history` return it.",
         "properties": {
+          "derivedFrom": {
+            "description": "The facts this one was derived from.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "effectiveFrom": {
             "description": "When the fact takes effect on the valid-time axis.",
             "format": "int64",
@@ -975,6 +982,13 @@
       },
       "ForgetReport": {
         "properties": {
+          "derivedKept": {
+            "description": "Surviving facts derived, directly or not, from a removed one, sorted: they may repeat\nit. Omitted when there are none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "dryRun": {
             "type": "boolean"
           },
@@ -988,6 +1002,27 @@
           "purged": {
             "description": "The deleted text is in no file of the store. `false` after a deferred purge (see\n[`ForgetOptions::synchronous`]) until the scrubbing compaction that covers it ends.",
             "type": "boolean"
+          },
+          "residual": {
+            "description": "Present only with [`ForgetOptions::residual_check`]: surviving facts that hold a\ndistinctive term of the removed text, most such terms first, at most 100. A term is\ndistinctive when few surviving facts hold it (one in a thousand, at least 3 and at\nmost 64). Only fact text is compared, so a paraphrase is not found.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "residualTruncated": {
+            "description": "The residual check is incomplete: more than 4096 terms or 100 facts, or it could not\nread the store, in which case `residual` is absent.",
+            "type": "boolean"
+          },
+          "revived": {
+            "description": "Surviving facts that were superseded and are current again because of this call,\nsorted. Omitted when there are none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -1010,9 +1045,24 @@
             "description": "Also remove every fact linked to a matched one by supersession, in both directions,\nso no version of the chain survives. Default: only the matched facts; a successor's\nremoval makes its predecessor current again.",
             "type": "boolean"
           },
+          "includeDerived": {
+            "default": false,
+            "description": "Also remove every fact derived, directly or not, from a removed one. A fact with\nseveral sources goes when any of them does. Default: `false`.",
+            "type": "boolean"
+          },
+          "includePredecessors": {
+            "default": false,
+            "description": "Also remove every fact a matched one superseded, directly or not, so that removing the\nlatest version does not make an older one current. Default: `false`.",
+            "type": "boolean"
+          },
           "purge": {
             "default": true,
             "description": "Purge what the delete leaves in the journal: the delete is recorded durably as a purge\nbefore it commits, so a crash cannot leave deleted text without an obligation to erase\nit, and a scrubbing compaction overwrites what the compaction replaced. Default: `true`.\nWith `false` the delete is logical: the append-only journal keeps the deleted frames\n(and time-travel reads them) until some later compaction.",
+            "type": "boolean"
+          },
+          "residualCheck": {
+            "default": false,
+            "description": "Report the surviving facts that still hold distinctive terms of the removed text\n(see [`ForgetReport::residual`]). Reads every stored fact. Default: `false`.",
             "type": "boolean"
           },
           "scope": {
@@ -2661,6 +2711,17 @@
         "additionalProperties": false,
         "description": "One fact to remember.",
         "properties": {
+          "derivedFrom": {
+            "description": "Ids of the facts this one was made from, at most 256: each a stored fact or an earlier\nfact of the same call. A forget with `include_derived` follows them.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 256,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "embedding": {
             "default": null,
             "description": "A dense embedding of the text, when the store has an embedding space.",
@@ -4266,9 +4327,24 @@
                     "description": "Also remove every fact linked to a matched one by supersession, in both directions,\nso no version of the chain survives. Default: only the matched facts; a successor's\nremoval makes its predecessor current again.",
                     "type": "boolean"
                   },
+                  "includeDerived": {
+                    "default": false,
+                    "description": "Also remove every fact derived, directly or not, from a removed one. A fact with\nseveral sources goes when any of them does. Default: `false`.",
+                    "type": "boolean"
+                  },
+                  "includePredecessors": {
+                    "default": false,
+                    "description": "Also remove every fact a matched one superseded, directly or not, so that removing the\nlatest version does not make an older one current. Default: `false`.",
+                    "type": "boolean"
+                  },
                   "purge": {
                     "default": true,
                     "description": "Purge what the delete leaves in the journal: the delete is recorded durably as a purge\nbefore it commits, so a crash cannot leave deleted text without an obligation to erase\nit, and a scrubbing compaction overwrites what the compaction replaced. Default: `true`.\nWith `false` the delete is logical: the append-only journal keeps the deleted frames\n(and time-travel reads them) until some later compaction.",
+                    "type": "boolean"
+                  },
+                  "residualCheck": {
+                    "default": false,
+                    "description": "Report the surviving facts that still hold distinctive terms of the removed text\n(see [`ForgetReport::residual`]). Reads every stored fact. Default: `false`.",
                     "type": "boolean"
                   },
                   "synchronous": {

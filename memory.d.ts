@@ -91,6 +91,11 @@ export interface RememberInput {
   sourceUri?: string
   /** Stores the fact as a conversation turn. */
   turn?: Turn
+  /**
+   * Ids of the facts this one was made from, at most 256: each a stored fact or an earlier fact
+   * of the same call. A forget with `includeDerived` follows them.
+   */
+  derivedFrom?: string[]
 }
 
 export interface Remembered {
@@ -258,6 +263,8 @@ export interface FactRecord {
   supersededBy: string[]
   metadata: Record<string, unknown>
   turn?: TurnView
+  /** The facts this one was derived from. Absent when none. */
+  derivedFrom?: string[]
 }
 
 /** Exactly one scope. */
@@ -278,12 +285,26 @@ export interface ForgetOptions {
   purge?: boolean
   /** Default false. With `purge`, run the scrubbing compaction before returning, so `purged` is true. */
   synchronous?: boolean
+  /** Also remove every fact derived, directly or not, from a removed one. */
+  includeDerived?: boolean
+  /** Also remove every fact a matched one superseded, so no older version becomes current. */
+  includePredecessors?: boolean
+  /** Report surviving facts that still hold distinctive terms of the removed text. */
+  residualCheck?: boolean
 }
 
 export interface ForgetReport {
   forgotten: string[]
   dryRun: boolean
   purged: boolean
+  /** Surviving facts that are current again because of this call. Absent when none. */
+  revived?: string[]
+  /** Surviving facts derived from a removed one. Absent when none. */
+  derivedKept?: string[]
+  /** With `residualCheck`: surviving facts holding distinctive terms of the removed text, at most 100. */
+  residual?: string[]
+  /** Present when the residual check is incomplete: a limit, or the store could not be read. */
+  residualTruncated?: boolean
 }
 
 export interface ConsolidateOptions {

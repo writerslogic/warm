@@ -46,12 +46,40 @@ pub(crate) struct Stamp {
     pub hash: Option<String>,
     /// Where a conversation turn sits; absent on any other fact.
     pub turn: Option<Turn>,
+    /// The facts this one was derived from. `Some` and empty once every source was
+    /// forgotten; absent when none was ever recorded.
+    pub derived: Option<Vec<String>>,
+}
+
+/// The sources of an MCP memory, which carries no stamp.
+pub(crate) const PLAIN_DERIVED: &str = "hms.derived_from";
+
+/// The sources recorded in metadata that the MCP server wrote for a memory, with its creation
+/// time; none for any other metadata. Only a one-chunk document that kept its text is one.
+pub(crate) fn memory_sources(metadata: &Value) -> Option<Vec<String>> {
+    metadata.get("hms.created")?.as_f64()?;
+    let ids = metadata.get(PLAIN_DERIVED)?.as_array()?;
+    Some(
+        ids.iter()
+            .filter_map(|id| id.as_str().map(str::to_owned))
+            .collect(),
+    )
 }
 
 impl Stamp {
     /// When the fact takes effect on the valid-time axis.
     pub(crate) fn effective_from(&self) -> Millis {
         self.valid_from.or(self.event).unwrap_or(self.ingest)
+    }
+
+    /// The sources of the fact stored as `id`. A consolidation summary stored before lineage
+    /// was recorded is read as derived from what it supersedes.
+    pub(crate) fn sources(&self, id: &str) -> &[String] {
+        match &self.derived {
+            Some(derived) => derived,
+            None if id.starts_with("mem:merged:") => &self.supersedes,
+            None => &[],
+        }
     }
 
     pub(crate) fn windowed(&self) -> bool {
@@ -85,6 +113,9 @@ impl Stamp {
         }
         if let Some(hash) = &self.hash {
             map.insert("hash".into(), json!(hash));
+        }
+        if let Some(derived) = &self.derived {
+            map.insert("derived".into(), json!(derived));
         }
         if let Some(turn) = &self.turn {
             map.insert(
@@ -156,6 +187,7 @@ impl Stamp {
                     role: TurnRole::from_name(turn.get("r")?.as_str()?)?,
                 })
             }),
+            derived: map.contains_key("derived").then(|| strings("derived")),
         })
     }
 }
@@ -210,6 +242,7 @@ mod tests {
                 position: 3,
                 role: TurnRole::Tool,
             }),
+            derived: Some(Vec::new()),
         };
         let mut value = stamp.to_value();
         value["future"] = json!({"x": 1});

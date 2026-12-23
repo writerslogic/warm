@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The memory backend over the WARM document store: one engine store per namespace.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -13,7 +13,8 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use writerslogic_warm::core::experience;
 use writerslogic_warm::core::memory_api::{
-    default_turn_id, FactStatus, PackedResult, PackingSummary, RecallOrder, RoleWeights, TurnRole,
+    default_turn_id, valid_id, FactStatus, ForgetOptions, ForgetScope, Memory as FactMemory,
+    MemoryError, PackedResult, PackingSummary, RecallOrder, RoleWeights, TurnRole,
 };
 use writerslogic_warm::core::pack::{
     PackItem, PackRequest, PackSource, DEFAULT_CANDIDATES, DEFAULT_PASSAGE_TOKENS,
@@ -39,6 +40,7 @@ const K_BLANK: &str = "hms.blank";
 const K_ROLE: &str = "hms.role";
 const K_SESSION: &str = "hms.session";
 const K_POSITION: &str = "hms.position";
+const K_DERIVED: &str = "hms.derived_from";
 const TAG_PREFIX: &str = "hms.tag.";
 /// Placeholder word for a blank memory, which the document store would otherwise reject.
 const BLANK_WORD: &str = "_";
@@ -69,7 +71,8 @@ pub enum StoreRoot {
 }
 
 struct Store {
-    core: WarmCore,
+    /// Shared so that a forget can read the store through the memory API.
+    core: Arc<WarmCore>,
     /// Serializes read-modify-write sequences (compare-and-set, create-only, prefix deletes).
     gate: Mutex<()>,
     dir: PathBuf,
@@ -179,6 +182,11 @@ impl WarmBackend {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn core(&self, namespace: &str) -> Res<Arc<WarmCore>> {
+        Ok(self.store(namespace)?.core.clone())
+    }
+
     fn store(&self, namespace: &str) -> Res<Arc<Store>> {
         let store = self.store_with(namespace, |dir| self.open(dir))?;
         if !self.options.read_only {
@@ -214,7 +222,7 @@ impl WarmBackend {
             }
         };
         let fresh = Arc::new(Store {
-            core,
+            core: Arc::new(core),
             gate: Mutex::new(()),
             dir: store.dir.clone(),
             reopening: AtomicBool::new(false),
@@ -311,7 +319,7 @@ impl WarmBackend {
             };
             return reservation.finish(open(&dir).map(|core| {
                 Arc::new(Store {
-                    core,
+                    core: Arc::new(core),
                     gate: Mutex::new(()),
                     dir,
                     reopening: AtomicBool::new(false),
@@ -469,6 +477,15 @@ fn memory_from(id: &str, text: Option<&str>, metadata: &Value, version: &str) ->
         updated_at: ms_of(meta, K_UPDATED),
         version: version.to_string(),
         turn: turn_of(meta),
+        derived_from: meta
+            .get(K_DERIVED)
+            .and_then(Value::as_array)
+            .map(|ids| {
+                ids.iter()
+                    .filter_map(|id| id.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default(),
     }
 }
 
@@ -512,6 +529,12 @@ fn document(
         meta.insert(format!("{TAG_PREFIX}{tag}"), Value::Bool(true));
     }
     meta.insert(K_TAGS.into(), json!(tags));
+    let mut sources = req.derived_from.clone();
+    sources.sort();
+    sources.dedup();
+    if !sources.is_empty() {
+        meta.insert(K_DERIVED.into(), json!(sources));
+    }
     let version = fresh_version();
     let input = DocumentInput {
         id: id.to_string(),
@@ -739,6 +762,16 @@ impl WarmBackend {
                     "the memory changed since it was read; read it again and retry",
                 )
                 .with(json!({"id": id, "current_version": current})));
+            }
+        }
+        for source in &req.derived_from {
+            if *source == id {
+                return Err(Fail::invalid("a memory cannot be derived from itself"));
+            }
+            if !store.core.has_document(source) {
+                return Err(Fail::invalid(format!(
+                    "derived_from names {source:?}, which is not a stored memory"
+                )));
             }
         }
         let now = now_ms();
@@ -1243,41 +1276,65 @@ impl WarmBackend {
                 }
             }
         }
-        let mut deleted = 0;
-        let mut missing = Vec::new();
-        let ticket = if ids.is_empty() {
-            None
-        } else {
-            Some(store.core.mark_purge_pending().map_err(Fail::internal)?)
+        // A prefix also reaches what the memory API does not take as an id; that has no lineage
+        // to follow and is deleted as the document it is, below.
+        let (ids, other): (Vec<String>, Vec<String>) = ids.into_iter().partition(|id| valid_id(id));
+        let mut seen = HashSet::new();
+        let missing: Vec<String> = ids
+            .iter()
+            .chain(&other)
+            .filter(|id| !seen.insert(*id) || !store.core.has_document(id))
+            .cloned()
+            .collect();
+        let other: BTreeSet<String> = other
+            .into_iter()
+            .filter(|id| store.core.has_document(id))
+            .collect();
+        // Planned, committed and purged as the memory API does it, also with nothing to
+        // remove: an earlier call that failed after its deletes is finished by this one.
+        let options = ForgetOptions {
+            include_derived: req.include_derived,
+            include_predecessors: req.include_predecessors,
+            residual_check: req.residual_check,
+            synchronous: true,
+            ..ForgetOptions::default()
         };
-        for id in ids {
-            if store.core.delete_document(&id).map_err(|error| {
+        let stored = store.core.document_count();
+        let report = FactMemory::new(store.core.clone())
+            .forget(&ForgetScope::Ids { ids }, &options)
+            .map_err(|error| {
+                // Refused before anything was written; the message says what to do.
+                if let Some(MemoryError::Invalid(message)) = error.downcast_ref() {
+                    return Fail::invalid(message.clone());
+                }
+                let deleted = stored.saturating_sub(store.core.document_count());
                 Self::committed_write(
                     error,
-                    json!({
-                        "id": id,
-                        "deleted_so_far": deleted,
-                        "missing_so_far": missing,
-                        "namespace": namespace,
-                    }),
-                )
-            })? {
-                deleted += 1;
-            } else {
-                missing.push(id);
-            }
-        }
-        if let Some(ticket) = ticket.filter(|_| deleted > 0) {
-            // The delete is physical when the tool returns: the journal is rewritten without
-            // the text and what it replaced is overwritten. One compaction covers the whole call.
-            store.core.finish_purge(ticket).map_err(|error| {
-                Self::committed_write(
-                    error,
-                    json!({"deleted": deleted, "missing": missing, "namespace": namespace}),
+                    json!({"deleted_so_far": deleted, "missing_so_far": missing, "namespace": namespace}),
                 )
             })?;
+        if !other.is_empty() {
+            let purge = store.core.mark_purge_pending().map_err(Fail::internal)?;
+            let fail = |error| {
+                let deleted = stored.saturating_sub(store.core.document_count());
+                Self::committed_write(
+                    error,
+                    json!({"deleted_so_far": deleted, "missing_so_far": missing, "namespace": namespace}),
+                )
+            };
+            for id in &other {
+                store.core.delete_document(id).map_err(fail)?;
+            }
+            store.core.finish_purge(purge).map_err(fail)?;
         }
-        Ok(ForgetOut { deleted, missing })
+        Ok(ForgetOut {
+            deleted: report.forgotten.len() + other.len(),
+            missing,
+            revived: report.revived,
+            derived_kept: report.derived_kept,
+            residual: report.residual,
+            residual_truncated: report.residual_truncated,
+        })
     }
 
     pub fn stats(&self, namespace: &str) -> Res<Value> {
@@ -1336,6 +1393,7 @@ mod tests {
         b.remember(
             "t",
             RememberReq {
+                derived_from: Vec::new(),
                 text: text.into(),
                 id: Some(id.into()),
                 title: None,
@@ -1384,6 +1442,7 @@ mod tests {
             .remember(
                 "t",
                 RememberReq {
+                    derived_from: Vec::new(),
                     text: "denied".into(),
                     id: Some("c".into()),
                     title: None,
@@ -1528,6 +1587,7 @@ mod tests {
         let b = backend(dir.path());
         let v1 = put(&b, "x", "one", &[]).version;
         let req = |text: &str, if_version: Option<&str>, create_only: bool| RememberReq {
+            derived_from: Vec::new(),
             text: text.into(),
             id: Some("x".into()),
             title: None,
@@ -1690,6 +1750,9 @@ mod tests {
                         b.forget(
                             "t",
                             ForgetReq {
+                                include_derived: false,
+                                include_predecessors: false,
+                                residual_check: false,
                                 ids: vec![id.into()],
                                 prefix: None
                             }
@@ -1791,6 +1854,9 @@ mod tests {
             .forget(
                 "t",
                 ForgetReq {
+                    include_derived: false,
+                    include_predecessors: false,
+                    residual_check: false,
                     ids: vec!["m/1".into(), "m/9".into()],
                     prefix: None,
                 },
@@ -1801,6 +1867,9 @@ mod tests {
             .forget(
                 "t",
                 ForgetReq {
+                    include_derived: false,
+                    include_predecessors: false,
+                    residual_check: false,
                     ids: vec![],
                     prefix: Some("n/".into()),
                 },

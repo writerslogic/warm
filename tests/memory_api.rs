@@ -3218,3 +3218,947 @@ fn a_question_exclamation_source_or_metadata_is_not_a_repeat() {
         "{kept:?}"
     );
 }
+
+// Lineage-aware forget.
+
+fn derived(id: &str, text: &str, from: &[&str]) -> RememberInput {
+    RememberInput {
+        derived_from: Some(from.iter().map(|id| id.to_string()).collect()),
+        ..fact(id, text)
+    }
+}
+
+fn superseding(id: &str, text: &str, old: &[&str]) -> RememberInput {
+    RememberInput {
+        supersedes: Some(old.iter().map(|id| id.to_string()).collect()),
+        ..fact(id, text)
+    }
+}
+
+fn scope(ids: &[&str]) -> ForgetScope {
+    ForgetScope::Ids {
+        ids: ids.iter().map(|id| id.to_string()).collect(),
+    }
+}
+
+fn cascade() -> ForgetOptions {
+    ForgetOptions {
+        include_derived: true,
+        ..ForgetOptions::default()
+    }
+}
+
+fn lineage_of(memory: &Memory, id: &str) -> Vec<String> {
+    memory.get(id).unwrap().unwrap().derived_from
+}
+
+fn stored(memory: &Memory, ids: &[&str]) -> Vec<bool> {
+    ids.iter()
+        .map(|id| memory.core().has_document(id))
+        .collect()
+}
+
+fn lineage_store() -> (tempfile::TempDir, Memory) {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = memory_at(dir.path(), &Arc::new(ManualClock::new(100)));
+    (dir, memory)
+}
+
+#[test]
+fn derived_from_is_validated_and_stored() {
+    let (_dir, memory) = lineage_store();
+    memory.remember(fact("a", "alpha")).unwrap();
+    let inputs = vec![
+        fact("b", "bravo"),
+        derived("s", "summary", &["b", "a", "b"]),
+    ];
+    memory.remember_many(inputs.clone()).unwrap();
+    assert_eq!(lineage_of(&memory, "s"), ["a", "b"]);
+    for (input, needle) in [
+        (derived("x", "x", &["missing"]), "not a stored fact"),
+        (derived("x", "x", &["x"]), "derived from itself"),
+        (derived("x", "x", &["hms:a"]), "invalid fact id"),
+    ] {
+        let error = memory.remember(input).unwrap_err();
+        assert!(error.to_string().contains(needle), "{error}");
+    }
+    let many: Vec<RememberInput> = (0..257).map(|i| fact(&format!("n{i}"), "n")).collect();
+    let names: Vec<String> = (0..257).map(|i| format!("n{i}")).collect();
+    memory.remember_many(many).unwrap();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    for count in [255, 256] {
+        memory
+            .remember(derived(&format!("m{count}"), "m", &names[..count]))
+            .unwrap();
+    }
+    assert!(memory.remember(derived("m257", "m", &names)).is_err());
+}
+
+#[test]
+fn a_remember_retry_succeeds_after_its_source_is_forgotten() {
+    let (_dir, memory) = lineage_store();
+    memory.remember(fact("a", "alpha")).unwrap();
+    memory.remember(derived("s", "summary", &["a"])).unwrap();
+    memory
+        .forget(&scope(&["a"]), &ForgetOptions::default())
+        .unwrap();
+    assert!(
+        !memory
+            .remember(derived("s", "summary", &["a"]))
+            .unwrap()
+            .created
+    );
+}
+
+#[test]
+fn include_derived_removes_multi_source_and_second_level_summaries() {
+    let (_dir, memory) = lineage_store();
+    memory
+        .remember_many(vec![
+            fact("a", "alpha"),
+            fact("b", "bravo"),
+            derived("s", "a and b", &["a", "b"]),
+            derived("t", "about s", &["s"]),
+            derived("u", "about b", &["b"]),
+        ])
+        .unwrap();
+    let dry = ForgetOptions {
+        dry_run: true,
+        ..cascade()
+    };
+    let plan = memory.forget(&scope(&["a"]), &dry).unwrap();
+    assert_eq!(plan.forgotten, ["a", "s", "t"]);
+    assert_eq!(stored(&memory, &["a", "s", "t"]), [true; 3]);
+    let report = memory.forget(&scope(&["a"]), &cascade()).unwrap();
+    assert_eq!(report.forgotten, ["a", "s", "t"]);
+    assert!(report.derived_kept.is_empty() && report.revived.is_empty());
+    assert_eq!(stored(&memory, &["b", "u"]), [true; 2]);
+    let again = memory.forget(&scope(&["a"]), &cascade()).unwrap();
+    assert!(again.forgotten.is_empty());
+}
+
+#[test]
+fn forgetting_a_source_without_the_flag_reports_derived_kept_and_bridges_lineage() {
+    let (_dir, memory) = lineage_store();
+    memory
+        .remember_many(vec![
+            fact("a", "alpha"),
+            derived("s", "from a", &["a"]),
+            derived("t", "from s", &["s"]),
+        ])
+        .unwrap();
+    let report = memory
+        .forget(&scope(&["s"]), &ForgetOptions::default())
+        .unwrap();
+    assert_eq!(report.derived_kept, ["t"]);
+    // t now states s's sources, so a later cascade from a still reaches it.
+    assert_eq!(lineage_of(&memory, "t"), ["a"]);
+    let report = memory.forget(&scope(&["a"]), &cascade()).unwrap();
+    assert_eq!(report.forgotten, ["a", "t"]);
+}
+
+#[test]
+fn a_bridged_lineage_past_the_limit_keeps_the_direct_sources() {
+    let (_dir, memory) = lineage_store();
+    let roots: Vec<String> = (0..256).map(|i| format!("r{i:03}")).collect();
+    memory
+        .remember_many(roots.iter().map(|id| fact(id, "root")).collect())
+        .unwrap();
+    let names: Vec<&str> = roots.iter().map(String::as_str).collect();
+    memory
+        .remember_many(vec![
+            derived("mid", "middle", &names),
+            fact("other", "other"),
+            derived("top", "top", &["mid", "other"]),
+        ])
+        .unwrap();
+    memory
+        .forget(&scope(&["mid"]), &ForgetOptions::default())
+        .unwrap();
+    assert_eq!(lineage_of(&memory, "top"), ["other"]);
+}
+
+#[test]
+fn forgetting_the_newest_version_reports_revived() {
+    let (_dir, memory) = lineage_store();
+    memory
+        .remember_many(vec![
+            fact("v1", "one"),
+            superseding("v2", "two", &["v1"]),
+            superseding("v3", "three", &["v2"]),
+        ])
+        .unwrap();
+    // Removing the middle keeps v1 superseded by v3: nothing comes back.
+    let middle = memory
+        .forget(&scope(&["v2"]), &ForgetOptions::default())
+        .unwrap();
+    assert!(middle.revived.is_empty(), "{middle:?}");
+    let dry = ForgetOptions {
+        dry_run: true,
+        ..ForgetOptions::default()
+    };
+    let plan = memory.forget(&scope(&["v3"]), &dry).unwrap();
+    let report = memory
+        .forget(&scope(&["v3"]), &ForgetOptions::default())
+        .unwrap();
+    assert_eq!(plan.revived, ["v1"]);
+    assert_eq!(report.revived, ["v1"]);
+}
+
+#[test]
+fn include_predecessors_removes_older_versions_and_keeps_newer_ones() {
+    let (_dir, memory) = lineage_store();
+    memory
+        .remember_many(vec![
+            fact("v1", "one"),
+            superseding("v2", "two", &["v1"]),
+            superseding("v3", "three", &["v2"]),
+        ])
+        .unwrap();
+    let options = ForgetOptions {
+        include_predecessors: true,
+        ..ForgetOptions::default()
+    };
+    let report = memory.forget(&scope(&["v2"]), &options).unwrap();
+    assert_eq!(report.forgotten, ["v1", "v2"]);
+    assert!(report.revived.is_empty());
+    assert!(memory.get("v3").unwrap().unwrap().supersedes.is_empty());
+}
+
+#[test]
+fn forgetting_a_source_with_both_flags_keeps_an_independent_source() {
+    let (_dir, memory) = lineage_store();
+    memory
+        .remember_many(vec![
+            fact("a", "alpha"),
+            fact("b", "bravo"),
+            RememberInput {
+                derived_from: Some(vec!["a".into(), "b".into()]),
+                ..superseding("s", "merged", &["a", "b"])
+            },
+        ])
+        .unwrap();
+    let options = ForgetOptions {
+        include_predecessors: true,
+        ..cascade()
+    };
+    let report = memory.forget(&scope(&["a"]), &options).unwrap();
+    assert_eq!(report.forgotten, ["a", "s"]);
+    assert_eq!(report.revived, ["b"]);
+}
+
+#[test]
+fn lineage_closure_ends_on_a_cycle_and_follows_deep_and_wide_lineage() {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Arc::new(ManualClock::new(100));
+    let config = MemoryConfig {
+        on_id_conflict: IdConflict::Replace,
+        ..MemoryConfig::default()
+    };
+    let memory = Memory::with_config(open(dir.path()), config)
+        .unwrap()
+        .with_clock(clock);
+    memory
+        .remember_many(vec![
+            fact("c1", "one"),
+            derived("c2", "two", &["c1"]),
+            derived("c3", "three", &["c2"]),
+        ])
+        .unwrap();
+    memory
+        .remember(derived("c1", "one again", &["c3"]))
+        .unwrap();
+    let report = memory.forget(&scope(&["c2"]), &cascade()).unwrap();
+    assert_eq!(report.forgotten, ["c1", "c2", "c3"]);
+
+    let mut chain = vec![fact("d0000", "start")];
+    for i in 1..2000 {
+        let from = format!("d{:04}", i - 1);
+        chain.push(derived(&format!("d{i:04}"), "link", &[&from]));
+    }
+    memory.remember_many(chain).unwrap();
+    let report = memory.forget(&scope(&["d0000"]), &cascade()).unwrap();
+    assert_eq!(report.forgotten.len(), 2000);
+
+    let mut fan = vec![fact("hub", "hub")];
+    fan.extend((0..3000).map(|i| derived(&format!("f{i}"), "spoke", &["hub"])));
+    memory.remember_many(fan).unwrap();
+    let kept = memory
+        .forget(
+            &scope(&["hub"]),
+            &ForgetOptions {
+                dry_run: true,
+                ..ForgetOptions::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(kept.derived_kept.len(), 3000);
+    let report = memory.forget(&scope(&["hub"]), &cascade()).unwrap();
+    assert_eq!(report.forgotten.len(), 3001);
+    assert_eq!(memory.core().document_count(), 0);
+}
+
+#[test]
+fn a_forget_larger_than_one_transaction_completes() {
+    let (_dir, memory) = lineage_store();
+    memory.remember(fact("hub", "hub")).unwrap();
+    for block in 0..2 {
+        memory
+            .remember_many(
+                (0..2500)
+                    .map(|i| derived(&format!("f{block}-{i}"), "spoke", &["hub"]))
+                    .collect(),
+            )
+            .unwrap();
+    }
+    // 5000 survivors to re-link: more than one transaction takes with the delete.
+    let report = memory
+        .forget(&scope(&["hub"]), &ForgetOptions::default())
+        .unwrap();
+    assert_eq!(report.forgotten, ["hub"]);
+    assert_eq!(report.derived_kept.len(), 5000);
+    assert!(lineage_of(&memory, "f1-2499").is_empty());
+
+    memory.remember(fact("root", "root")).unwrap();
+    for block in 0..2 {
+        memory
+            .remember_many(
+                (0..2500)
+                    .map(|i| derived(&format!("g{block}-{i}"), "spoke", &["root"]))
+                    .collect(),
+            )
+            .unwrap();
+    }
+    let report = memory.forget(&scope(&["root"]), &cascade()).unwrap();
+    assert_eq!(report.forgotten.len(), 5001);
+    assert_eq!(memory.core().document_count(), 5000);
+}
+
+#[test]
+fn lineage_walk_starts_from_a_deleted_id() {
+    let (_dir, memory) = lineage_store();
+    memory
+        .remember_many(vec![fact("a", "alpha"), derived("s", "from a", &["a"])])
+        .unwrap();
+    memory.core().delete_document("a").unwrap();
+    let report = memory.forget(&scope(&["a"]), &cascade()).unwrap();
+    assert_eq!(report.forgotten, ["s"]);
+}
+
+#[test]
+fn a_repeat_scrubs_the_lineage_of_a_deleted_id() {
+    let (_dir, memory) = lineage_store();
+    memory
+        .remember_many(vec![fact("a", "alpha"), derived("s", "from a", &["a"])])
+        .unwrap();
+    memory.core().delete_document("a").unwrap();
+    let report = memory
+        .forget(&scope(&["a"]), &ForgetOptions::default())
+        .unwrap();
+    assert!(report.forgotten.is_empty());
+    assert!(lineage_of(&memory, "s").is_empty());
+}
+
+#[test]
+fn turn_links_never_cascade() {
+    let (_dir, memory) = lineage_store();
+    let turns: Vec<TurnItem> = serde_json::from_value(json!([
+        {"role": "user", "text": "first", "id": "t0"},
+        {"role": "assistant", "text": "second", "id": "t1"},
+        {"role": "user", "text": "third", "id": "t2"}
+    ]))
+    .unwrap();
+    memory
+        .remember_conversation(TurnBatch {
+            session_id: "talk".into(),
+            start_position: None,
+            turns,
+        })
+        .unwrap();
+    let options = ForgetOptions {
+        include_predecessors: true,
+        include_chain: true,
+        ..cascade()
+    };
+    let report = memory.forget(&scope(&["t1"]), &options).unwrap();
+    assert_eq!(report.forgotten, ["t1"]);
+    assert!(report.derived_kept.is_empty());
+}
+
+struct MergeAll;
+impl ConsolidationPolicy for MergeAll {
+    fn plan(&self, facts: &[FactSummary], _: Millis) -> Vec<ConsolidationAction> {
+        let sources: Vec<String> = facts
+            .iter()
+            .filter(|fact| fact.id == "a" || fact.id == "b")
+            .map(|fact| fact.id.clone())
+            .collect();
+        vec![ConsolidationAction {
+            sources,
+            summary: RememberInput {
+                id: Some("s".into()),
+                text: "a and b together".into(),
+                ..RememberInput::default()
+            },
+            forget_sources: false,
+        }]
+    }
+}
+
+#[test]
+fn consolidation_records_lineage() {
+    let (_dir, memory) = lineage_store();
+    memory
+        .remember_many(vec![fact("a", "alpha"), fact("b", "bravo")])
+        .unwrap();
+    memory
+        .consolidate_with(&MergeAll, &ConsolidateOptions::default())
+        .unwrap();
+    assert_eq!(lineage_of(&memory, "s"), ["a", "b"]);
+    let report = memory.forget(&scope(&["b"]), &cascade()).unwrap();
+    assert_eq!(report.forgotten, ["b", "s"]);
+}
+
+#[test]
+fn consolidate_rerun_over_pre_lineage_summary_is_idempotent() {
+    let (_dir, memory) = lineage_store();
+    memory
+        .remember_many(vec![fact("a", "alpha"), fact("b", "bravo")])
+        .unwrap();
+    // As an earlier release stored it: superseding, with no recorded lineage.
+    memory
+        .remember(superseding("s", "a and b together", &["a", "b"]))
+        .unwrap();
+    let report = memory
+        .consolidate_with(&MergeAll, &ConsolidateOptions::default())
+        .unwrap();
+    assert!(!report.created[0].created);
+}
+
+#[test]
+fn a_summary_from_before_lineage_is_read_as_derived_from_what_it_supersedes() {
+    let (_dir, memory) = lineage_store();
+    memory
+        .remember_many(vec![
+            fact("a0", "older alpha"),
+            superseding("a", "alpha", &["a0"]),
+            fact("b", "bravo"),
+            superseding("mem:merged:x", "a and b", &["a", "b"]),
+        ])
+        .unwrap();
+    // Forgetting both sources bridges the summary to a0; a0 must not become a source.
+    let report = memory
+        .forget(&scope(&["a", "b"]), &ForgetOptions::default())
+        .unwrap();
+    assert_eq!(report.derived_kept, ["mem:merged:x"]);
+    let report = memory.forget(&scope(&["a0"]), &cascade()).unwrap();
+    assert_eq!(report.forgotten, ["a0"]);
+
+    memory.remember(fact("c", "charlie")).unwrap();
+    memory
+        .remember(superseding("mem:merged:y", "about c", &["c"]))
+        .unwrap();
+    let report = memory.forget(&scope(&["c"]), &cascade()).unwrap();
+    assert_eq!(report.forgotten, ["c", "mem:merged:y"]);
+}
+
+#[test]
+fn an_episode_takes_no_lineage_options() {
+    let (_dir, memory) = lineage_store();
+    let episode = ForgetScope::Episode {
+        episode: "e".into(),
+    };
+    for options in [
+        cascade(),
+        ForgetOptions {
+            include_predecessors: true,
+            ..ForgetOptions::default()
+        },
+        ForgetOptions {
+            residual_check: true,
+            ..ForgetOptions::default()
+        },
+    ] {
+        let error = memory.forget(&episode, &options).unwrap_err();
+        assert!(matches!(
+            error.downcast_ref::<MemoryError>(),
+            Some(MemoryError::Invalid(_))
+        ));
+    }
+}
+
+#[test]
+fn unused_lineage_options_serialize_as_before() {
+    let (_dir, memory) = lineage_store();
+    memory.remember(fact("a", "alpha")).unwrap();
+    let record = serde_json::to_value(memory.get("a").unwrap().unwrap()).unwrap();
+    assert!(record.get("derivedFrom").is_none(), "{record}");
+    let report = memory
+        .forget(&scope(&["a"]), &ForgetOptions::default())
+        .unwrap();
+    let report = serde_json::to_value(report).unwrap();
+    let keys: Vec<&String> = report.as_object().unwrap().keys().collect();
+    assert_eq!(keys, ["dryRun", "forgotten", "purged"], "{report}");
+}
+
+#[test]
+fn residual_check_lists_unlinked_copies_within_bounds() {
+    let (_dir, memory) = lineage_store();
+    let check = ForgetOptions {
+        dry_run: true,
+        residual_check: true,
+        ..ForgetOptions::default()
+    };
+    memory
+        .remember_many(vec![
+            fact("secret", "passport K9931 for quillon"),
+            fact("copy", "quillon carries K9931"),
+            fact("one", "quillon was late"),
+            fact("plain", "weather stayed mild"),
+        ])
+        .unwrap();
+    let report = memory.forget(&scope(&["secret"]), &check).unwrap();
+    // Two terms rank above one; the unrelated fact is not listed.
+    assert_eq!(report.residual, Some(vec!["copy".into(), "one".into()]));
+    assert!(!report.residual_truncated);
+    let none = memory.forget(&scope(&["absent"]), &check).unwrap();
+    assert_eq!(none.residual, Some(Vec::new()));
+
+    // Distinctive means held by at most 3 facts in a store this small.
+    for (holders, listed) in [(2, 2), (3, 3), (4, 0)] {
+        let (_dir, memory) = lineage_store();
+        memory.remember(fact("secret", "zanzibar")).unwrap();
+        memory
+            .remember_many(
+                (0..holders)
+                    .map(|i| fact(&format!("h{i}"), &format!("zanzibar trip {i}")))
+                    .collect(),
+            )
+            .unwrap();
+        let report = memory.forget(&scope(&["secret"]), &check).unwrap();
+        assert_eq!(report.residual.unwrap().len(), listed, "{holders} holders");
+    }
+}
+
+#[test]
+fn residual_check_caps_are_reported() {
+    let check = ForgetOptions {
+        dry_run: true,
+        residual_check: true,
+        ..ForgetOptions::default()
+    };
+    // Facts: 99, 100 and 101 holders, each of its own term.
+    for count in [99usize, 100, 101] {
+        let (_dir, memory) = lineage_store();
+        let words: Vec<String> = (0..count).map(|i| format!("code{i:04}")).collect();
+        memory.remember(fact("secret", &words.join(" "))).unwrap();
+        memory
+            .remember_many(
+                words
+                    .iter()
+                    .enumerate()
+                    .map(|(i, word)| fact(&format!("h{i:04}"), word))
+                    .collect(),
+            )
+            .unwrap();
+        let report = memory.forget(&scope(&["secret"]), &check).unwrap();
+        assert_eq!(report.residual.unwrap().len(), count.min(100), "{count}");
+        assert_eq!(report.residual_truncated, count > 100, "{count}");
+    }
+    // Terms: 4095, 4096 and 4097 candidates.
+    for count in [4095usize, 4096, 4097] {
+        let (_dir, memory) = lineage_store();
+        let words: Vec<String> = (0..count).map(|i| format!("code{i:04}")).collect();
+        let secrets = words
+            .chunks(2000)
+            .enumerate()
+            .map(|(i, chunk)| fact(&format!("secret{i}"), &chunk.join(" ")))
+            .collect();
+        memory.remember_many(secrets).unwrap();
+        let report = memory
+            .forget(&scope(&["secret0", "secret1", "secret2"]), &check)
+            .unwrap();
+        assert_eq!(report.residual_truncated, count > 4096, "{count}");
+    }
+}
+
+#[test]
+fn forgotten_text_and_terms_reach_no_report_or_error() {
+    let (_dir, memory) = lineage_store();
+    memory
+        .remember_many(vec![
+            fact("secret", "vermilionkeyphrase"),
+            fact("copy", "vermilionkeyphrase again"),
+        ])
+        .unwrap();
+    let options = ForgetOptions {
+        residual_check: true,
+        ..cascade()
+    };
+    let report = memory.forget(&scope(&["secret"]), &options).unwrap();
+    assert_eq!(report.residual, Some(vec!["copy".into()]));
+    let printed = format!("{report:?}{}", serde_json::to_string(&report).unwrap());
+    assert!(!printed.contains("vermilion"), "{printed}");
+}
+
+/// Ids long enough that two hundred of them fill most of a fact's metadata.
+fn long_ids() -> Vec<String> {
+    (0..200).map(|i| format!("{i:0>250}")).collect()
+}
+
+fn padded(id: &str, pad: usize) -> RememberInput {
+    let mut input = fact(id, id.get(id.len().saturating_sub(8)..).unwrap());
+    input.metadata = Some(json!({"pad": "x".repeat(pad)}));
+    input
+}
+
+fn stored_metadata(memory: &Memory, id: &str) -> usize {
+    let info = memory.core().get_document_info(id).unwrap().unwrap();
+    info.metadata.to_string().len()
+}
+
+fn forget_ids(memory: &Memory, ids: &[&str]) {
+    let scope = ForgetScope::Ids {
+        ids: ids.iter().map(|id| id.to_string()).collect(),
+    };
+    memory.forget(&scope, &ForgetOptions::default()).unwrap();
+}
+
+fn still_old(memory: &Memory, ids: &[String]) -> bool {
+    ids.iter()
+        .all(|id| memory.get(id).unwrap().unwrap().status != FactStatus::Current)
+}
+
+/// Every fact of `olds` is superseded by `mid`, which `newer` supersedes; `newer` carries
+/// `pad` bytes of the caller's metadata and each old fact `old_pad`.
+fn chain_store(path: &std::path::Path, pad: usize, old_pad: usize) -> Memory {
+    let memory = Memory::new(open(path));
+    let olds = long_ids();
+    // In two calls: one holds at most 8 MiB of metadata.
+    for half in olds.chunks(100) {
+        memory
+            .remember_many(half.iter().map(|id| padded(id, old_pad)).collect())
+            .unwrap();
+    }
+    let mut mid = fact("mid", "middle");
+    mid.supersedes = Some(olds);
+    memory.remember(mid).unwrap();
+    let mut newer = padded("newer", pad);
+    newer.supersedes = Some(vec!["mid".into()]);
+    memory.remember(newer).unwrap();
+    memory
+}
+
+#[test]
+fn a_forget_whose_inherited_supersedes_do_not_fit_is_refused_and_changes_nothing() {
+    let olds = long_ids();
+    let dir = tempfile::tempdir().unwrap();
+    let memory = chain_store(dir.path(), 1000, 0);
+    forget_ids(&memory, &["mid"]);
+    let unpadded = stored_metadata(&memory, "newer") - 1000;
+    for target in [65535, 65536, 65537] {
+        let dir = tempfile::tempdir().unwrap();
+        let memory = chain_store(dir.path(), target - unpadded, 0);
+        let before = persisted(&memory);
+        let revision = memory.core().revision();
+        let forgot = memory.forget(&scope(&["mid"]), &ForgetOptions::default());
+        if target <= 65536 {
+            forgot.unwrap();
+            assert_eq!(stored_metadata(&memory, "newer"), target);
+        } else {
+            let error = forgot.unwrap_err();
+            assert!(
+                matches!(
+                    error.downcast_ref::<MemoryError>(),
+                    Some(MemoryError::Invalid(_))
+                ),
+                "{error:#}"
+            );
+            assert!(error.to_string().contains("includePredecessors"), "{error}");
+            assert_eq!(memory.core().revision(), revision);
+            assert_eq!(persisted(&memory), before);
+        }
+        assert!(still_old(&memory, &olds), "{target}");
+        drop(memory);
+        let memory = Memory::new(open(dir.path()));
+        assert!(still_old(&memory, &olds), "{target} reopened");
+        let everything = ForgetOptions {
+            include_predecessors: true,
+            ..ForgetOptions::default()
+        };
+        if target > 65536 {
+            memory.forget(&scope(&["mid"]), &everything).unwrap();
+            assert!(!memory.core().has_document("mid"));
+        }
+    }
+}
+
+/// Every document's version and metadata.
+fn persisted(memory: &Memory) -> Vec<(String, String, String)> {
+    memory
+        .core()
+        .list_document_info(None, 10_000)
+        .unwrap()
+        .into_iter()
+        .map(|info| (info.id, info.version, info.metadata.to_string()))
+        .collect()
+}
+
+#[test]
+fn forgetting_three_newer_versions_in_turn_makes_no_older_one_current() {
+    let olds: Vec<String> = ["a", "m", "n", "q"]
+        .map(|id| format!("{id:0>250}"))
+        .to_vec();
+    let [a, m, n, q] = [&olds[0], &olds[1], &olds[2], &olds[3]];
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    let full = |pad: usize| {
+        let mut input = padded("p", pad);
+        input.entities = Some(vec!["thing".into()]);
+        input.supersedes = Some(vec![q.clone()]);
+        input
+    };
+    memory.remember(fact(a, "first")).unwrap();
+    for (id, old) in [(m, a), (n, m), (q, n)] {
+        memory
+            .remember(superseding(id, "next", &[old.as_str()]))
+            .unwrap();
+    }
+    // Nearly full: it can take one long id more, not two.
+    memory.remember(full(64_800)).unwrap();
+    let older = |memory: &Memory, ids: &[&String]| {
+        for id in ids {
+            let status = memory.get(id).unwrap().unwrap().status;
+            assert_eq!(status, FactStatus::Superseded, "{id}");
+        }
+    };
+    for (gone, left) in [(q, vec![a, m, n]), (m, vec![a, n])] {
+        let report = memory
+            .forget(&scope(&[gone.as_str()]), &ForgetOptions::default())
+            .unwrap();
+        assert!(report.revived.is_empty(), "{report:?}");
+        older(&memory, &left);
+    }
+    let report = memory
+        .forget(&scope(&["p"]), &ForgetOptions::default())
+        .unwrap();
+    assert_eq!(report.revived, std::slice::from_ref(n));
+    older(&memory, &[a]);
+    drop(memory);
+    let memory = Memory::new(open(dir.path()));
+    older(&memory, &[a]);
+    // Replacing and re-ingesting an older version leaves it superseded by the newer one.
+    let config = MemoryConfig {
+        on_id_conflict: IdConflict::Replace,
+        ..MemoryConfig::default()
+    };
+    let replacing = Memory::with_config(memory.core().clone(), config).unwrap();
+    replacing.remember(fact(a, "first, corrected")).unwrap();
+    older(&memory, &[a]);
+    let document = json!({"id": m, "text": "written again"});
+    memory
+        .core()
+        .memorize_document(serde_json::from_value::<DocumentInput>(document).unwrap())
+        .unwrap();
+    older(&memory, &[a]);
+}
+
+/// Both facts that would have to take over a link are too full for it: each forget does
+/// it all or refuses, and the oldest version never comes back.
+#[test]
+fn forgets_among_full_facts_leave_the_oldest_version_superseded() {
+    let [a, n] = ["a", "n"].map(|id| format!("{id:0>1000}"));
+    let [m, q] = ["m", "q"].map(str::to_owned);
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    memory.remember(fact(&a, "first")).unwrap();
+    memory
+        .remember(superseding(&m, "next", &[a.as_str()]))
+        .unwrap();
+    // Room for a short id in each, none for a long one.
+    let mut full = padded(&n, 65_000);
+    full.supersedes = Some(vec![m.clone()]);
+    memory.remember(full).unwrap();
+    memory
+        .remember(superseding(&q, "next", &[n.as_str()]))
+        .unwrap();
+    let mut full = padded("p", 63_000);
+    full.entities = Some(vec!["a".repeat(1000), "b".repeat(1000)]);
+    full.supersedes = Some(vec![q.clone()]);
+    memory.remember(full).unwrap();
+    for gone in [q.as_str(), m.as_str(), "p"] {
+        let before = persisted(&memory);
+        match memory.forget(&scope(&[gone]), &ForgetOptions::default()) {
+            Ok(report) => assert!(!report.revived.contains(&a), "{report:?}"),
+            Err(error) => {
+                assert!(error.to_string().contains("includePredecessors"), "{error}");
+                assert_eq!(persisted(&memory), before);
+            }
+        }
+        let status = memory.get(&a).unwrap().unwrap().status;
+        assert_eq!(status, FactStatus::Superseded, "after {gone}");
+    }
+    drop(memory);
+    let memory = Memory::new(open(dir.path()));
+    let status = memory.get(&a).unwrap().unwrap().status;
+    assert_eq!(status, FactStatus::Superseded, "reopened");
+}
+
+/// A document's chunks as stored, with its info.
+fn whole(core: &WarmCore, id: &str) -> String {
+    let info = core.get_document_info(id).unwrap().unwrap();
+    let chunks: Vec<_> = (0..info.chunk_count)
+        .map(|i| {
+            let mut chunk = core.read_document_chunk(id, i).unwrap().unwrap();
+            chunk.revision.clear();
+            serde_json::to_value(chunk).unwrap()
+        })
+        .collect();
+    format!(
+        "{} {}",
+        serde_json::to_value(info).unwrap(),
+        serde_json::Value::Array(chunks)
+    )
+}
+
+#[test]
+fn a_forget_leaves_every_chunk_of_a_document_that_is_no_memory() {
+    let plain = format!("{:0>500}", "plain");
+    let mid = format!("{:0>250}", "mid");
+    let text = "alpha bravo charlie delta echo foxtrot golf hotel india";
+    let shapes = [
+        ("superseded", json!({}), true),
+        ("named", json!({"hms.derived_from": ["source"]}), true),
+        (
+            "shaped",
+            json!({"hms.derived_from": ["source"], "hms.created": 1.0}),
+            true,
+        ),
+        ("marked", json!({"hms.dropping": ["ghost"]}), true),
+        (
+            "unkept",
+            json!({"hms.derived_from": ["source"], "hms.created": 1.0}),
+            false,
+        ),
+        // One chunk, but the key is the caller's without the MCP server's creation time.
+        ("own", json!({"hms.derived_from": ["source"]}), true),
+    ];
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    memory.remember(fact("source", "source")).unwrap();
+    for (id, metadata, keep) in &shapes {
+        let id = if *id == "superseded" { &plain } else { *id };
+        let document = json!({"id": id, "text": text, "metadata": metadata, "version": "v7",
+            "sourceUri": "file:///kept", "storeText": keep,
+            "chunkWords": if id == "own" || id == "unkept" { 64 } else { 3 }, "overlapWords": 0});
+        memory
+            .core()
+            .memorize_document(serde_json::from_value::<DocumentInput>(document).unwrap())
+            .unwrap();
+    }
+    memory
+        .remember(superseding(&mid, "middle", &[&plain]))
+        .unwrap();
+    let mut newer = superseding("newer", "newer", &[&mid]);
+    newer.entities = Some(vec!["a".repeat(1000), "b".repeat(1000)]);
+    newer.metadata = Some(json!({"pad": "x".repeat(63_000)}));
+    memory.remember(newer).unwrap();
+    let documents = [plain.as_str(), "named", "shaped", "marked", "unkept", "own"];
+    let snapshot = |memory: &Memory| {
+        let core = memory.core();
+        let found: Vec<String> = ["alpha", "india", "echo"]
+            .iter()
+            .map(|word| {
+                let mut hits = core.search_documents(word, &Default::default()).unwrap();
+                hits.retain(|hit| documents.contains(&hit.document_id.as_str()));
+                hits.sort_by(|a, b| a.id.cmp(&b.id));
+                let ids: Vec<_> = hits.into_iter().map(|h| (h.id, h.version)).collect();
+                format!("{ids:?}")
+            })
+            .collect();
+        (documents.map(|id| whole(core, id)), found)
+    };
+    let before = snapshot(&memory);
+    for gone in [mid.as_str(), "source", "newer"] {
+        // The middle one's successor is nearly full, and may be refused.
+        if let Err(error) = memory.forget(&scope(&[gone]), &ForgetOptions::default()) {
+            assert!(error.to_string().contains("includePredecessors"), "{error}");
+        }
+        assert!(snapshot(&memory) == before, "after forgetting {gone}");
+    }
+    memory.apply_forgetting(&ForgetOptions::default()).unwrap();
+    assert!(snapshot(&memory) == before);
+}
+
+#[test]
+fn a_re_linked_memory_keeps_its_text_span_and_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = Memory::new(open(dir.path()));
+    memory
+        .remember_many(vec![fact("a", "alpha"), fact("b", "bravo")])
+        .unwrap();
+    let document = json!({"id": "summary", "text": "  padded summary  ", "version": "v7",
+        "sourceUri": "file:///kept", "chunkWords": 4096, "overlapWords": 0,
+        "metadata": {"hms.created": 1.0, "hms.derived_from": ["a", "b"]}});
+    let core = memory.core();
+    core.memorize_document(serde_json::from_value::<DocumentInput>(document).unwrap())
+        .unwrap();
+    let before = whole(core, "summary");
+    memory
+        .forget(&scope(&["a"]), &ForgetOptions::default())
+        .unwrap();
+    assert_eq!(
+        whole(core, "summary"),
+        before.replace("[\"a\",\"b\"]", "[\"b\"]")
+    );
+}
+
+#[test]
+fn a_forget_shortens_a_lineage_that_outgrows_a_facts_metadata() {
+    let roots = long_ids();
+    // A memory without a stamp records its lineage in the metadata key MCP uses.
+    for plain in [false, true] {
+        let build = |path: &std::path::Path, pad: usize| {
+            let memory = Memory::new(open(path));
+            memory
+                .remember_many(roots.iter().map(|id| fact(id, "root")).collect())
+                .unwrap();
+            let mut source = fact("source", "source");
+            source.derived_from = Some(roots.clone());
+            memory.remember(source).unwrap();
+            if plain {
+                let document = json!({"id": "summary", "text": "summary",
+                    "metadata": {"pad": "x".repeat(pad), "hms.created": 1.0,
+                        "hms.derived_from": ["source"]}});
+                memory
+                    .core()
+                    .memorize_document(serde_json::from_value::<DocumentInput>(document).unwrap())
+                    .unwrap();
+            } else {
+                let mut summary = padded("summary", pad);
+                summary.derived_from = Some(vec!["source".into()]);
+                memory.remember(summary).unwrap();
+            }
+            memory
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let memory = build(dir.path(), 1000);
+        forget_ids(&memory, &["source"]);
+        let unpadded = stored_metadata(&memory, "summary") - 1000;
+        for target in [65535, 65536, 65537] {
+            let dir = tempfile::tempdir().unwrap();
+            let memory = build(dir.path(), target - unpadded);
+            forget_ids(&memory, &["source"]);
+            assert!(memory.get("source").unwrap().is_none(), "{plain} {target}");
+            assert!(stored_metadata(&memory, "summary") <= 65536);
+            let info = memory.core().get_document_info("summary").unwrap().unwrap();
+            let stored = format!("{} {}", info.version, info.metadata);
+            assert!(!stored.contains("\"source\""), "{plain} {target}");
+            assert_eq!(
+                stored.contains(&roots[199]),
+                target <= 65536,
+                "{plain} {target}"
+            );
+        }
+    }
+}

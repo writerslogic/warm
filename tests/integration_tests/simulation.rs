@@ -243,16 +243,12 @@ struct Anchor {
     after: JournalPosition,
     /// The frame's own stamp; the effective time is the running maximum.
     stamp: Millis,
-    /// The anchor is the first of two frames (a forget's re-link before its delete), so its
-    /// position lies strictly between `before` and `after`.
-    inner: bool,
     retained: bool,
 }
 
 #[derive(Debug, PartialEq)]
 enum Resolved {
     At(JournalPosition, Option<Millis>),
-    Inside(JournalPosition, JournalPosition, Millis),
     BeforeRetained,
     /// Only the synthetic prefix of a compacted generation can answer: its frames' stamps are
     /// not modelled, so the answer is one of `BeforeRetained`, `NoTimeAnchor` or the oldest
@@ -295,7 +291,6 @@ impl Epoch {
             }
         }
         match found {
-            Some((a, eff)) if a.inner => Resolved::Inside(a.before.clone(), a.after.clone(), eff),
             Some((a, eff)) => Resolved::At(a.after.clone(), Some(eff)),
             None if self.fresh => Resolved::At(self.oldest.clone(), None),
             None if before_retained && self.anchors.iter().all(|a| a.retained) => Resolved::Prefix,
@@ -496,7 +491,7 @@ impl Sim {
         self.epoch.recorded.push((at, snap, self.step));
     }
 
-    fn anchor(&mut self, before: JournalPosition, stamp: Millis, inner: bool) {
+    fn anchor(&mut self, before: JournalPosition, stamp: Millis) {
         let after = self.core().journal_position();
         assert_ne!(
             before,
@@ -509,7 +504,6 @@ impl Sim {
             before,
             after,
             stamp,
-            inner,
             retained: true,
         });
     }
@@ -662,7 +656,7 @@ impl Sim {
                 assert_eq!(r.ingest_time, self.now, "{}", self.ctx());
                 let fact = self.fact(&spec);
                 self.model.facts.insert(id, fact);
-                self.anchor(before, self.now, false);
+                self.anchor(before, self.now);
             }
             (false, Err(_)) => self.expect_unchanged(&before, "a rejected remember", || {
                 assert!(self.memory().remember(spec.input(&id)).is_err());
@@ -700,7 +694,7 @@ impl Sim {
                     let fact = self.fact(spec);
                     self.model.facts.insert(id, fact);
                 }
-                self.anchor(before, self.now, false);
+                self.anchor(before, self.now);
             }
             (false, Err(_)) => self.expect_unchanged(&before, "a rejected batch", || {
                 assert!(self
@@ -847,7 +841,7 @@ impl Sim {
             }
         } else if bridged && !purge {
             self.count("bridged forget");
-            self.anchor(before, survivors_ingest.unwrap(), true);
+            self.anchor(before, survivors_ingest.unwrap());
         }
         if purge && !dead.is_empty() {
             self.after_publication(false);
@@ -1080,7 +1074,7 @@ impl Sim {
         self.kill(&text);
         if self.model.forget(&dead) {
             self.count("bridged forget");
-            self.anchor(before, survivors_ingest.unwrap(), true);
+            self.anchor(before, survivors_ingest.unwrap());
         }
     }
 
@@ -1291,7 +1285,7 @@ impl Sim {
                             .retain(|(at, _, _)| *at == bounds.oldest);
                         let oldest = bounds.oldest.offset;
                         for a in &mut self.epoch.anchors {
-                            a.retained = !a.inner && a.after.offset >= oldest;
+                            a.retained = a.after.offset >= oldest;
                         }
                     }
                 }
@@ -1476,16 +1470,6 @@ impl Sim {
                         "resolve {t}; {}",
                         self.ctx()
                     );
-                }
-                (Resolved::Inside(before, after, eff), Ok(r)) => {
-                    assert_eq!(r.position.generation, after.generation, "{}", self.ctx());
-                    assert!(
-                        before.offset < r.position.offset && r.position.offset < after.offset,
-                        "resolve {t} gave {:?}, expected inside {before}..{after}; {}",
-                        r.position,
-                        self.ctx()
-                    );
-                    assert_eq!(r.anchor_ms, Some(*eff), "{}", self.ctx());
                 }
                 (Resolved::BeforeRetained, Err(e)) => assert!(
                     matches!(history_error(e), HistoryError::BeforeRetained { .. }),

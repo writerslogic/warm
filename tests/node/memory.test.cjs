@@ -252,3 +252,23 @@ test('packed recall matches the Rust and HTTP contract, and offsets slice the st
     rmSync(directory, { recursive: true, force: true })
   }
 })
+
+test('lineage-aware forget matches the Rust and HTTP contract', async () => {
+  const { WarmMemorySystem } = require('../..')
+  const { Memory } = require('../../memory')
+  const fixture = require('../fixtures/memory_lineage_v1.json')
+  const directory = mkdtempSync(join(tmpdir(), 'warm-lineage-'))
+  const system = new WarmMemorySystem(256, directory)
+  try {
+    const memory = new Memory(system)
+    for (const fact of fixture.facts) await memory.remember(fact)
+    assert.deepEqual((await memory.get('note')).derivedFrom, ['new'])
+    for (const { request, report } of fixture.forgets) {
+      const { scope: { kind, ...target }, ...options } = request
+      assert.deepEqual(await memory.forget(target, options), report)
+    }
+  } finally {
+    system.close?.()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})

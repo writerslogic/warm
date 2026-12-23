@@ -557,6 +557,84 @@ fn replacing_a_fact_leaves_the_index_equal_to_a_rebuild() {
     assert!(tracked(&memory));
 }
 
+#[test]
+fn lineage_in_the_index_updated_in_place_equals_a_rebuild() {
+    let dir = tempfile::tempdir().unwrap();
+    let core = Arc::new(WarmCore::new(64, Some(dir.path().display().to_string()), None).unwrap());
+    let memory = Memory::new(core.clone());
+    let derived = |id: &str, from: &[&str]| RememberInput {
+        derived_from: Some(from.iter().map(|id| id.to_string()).collect()),
+        ..fact(id, id)
+    };
+    memory.ensure_fresh().unwrap();
+    let same = || {
+        let live = memory.index.read();
+        assert_eq!(live.revision, Some(core.revision()));
+        assert_eq!(live.canonical(), Index::rebuild(&core).unwrap().canonical());
+    };
+    memory.remember(fact("a", "a")).unwrap();
+    memory
+        .remember_many(vec![derived("s", &["a"]), derived("t", &["s", "a"])])
+        .unwrap();
+    same();
+    // A removal that re-links nothing is applied in place.
+    memory
+        .forget(
+            &ForgetScope::Ids {
+                ids: vec!["a".into()],
+            },
+            &ForgetOptions {
+                include_derived: true,
+                purge: false,
+                ..ForgetOptions::default()
+            },
+        )
+        .unwrap();
+    same();
+
+    // Re-linking in one transaction: lineage, a chain's middle and a late fact's hint.
+    let old = |id: &str, subject: &str, event: i64| RememberInput {
+        subject: Some(subject.into()),
+        event_time: Some(event),
+        ..fact(id, id)
+    };
+    let supersedes = |input: RememberInput, id: &str| RememberInput {
+        supersedes: Some(vec![id.into()]),
+        ..input
+    };
+    let with_config = Memory::with_config(
+        core.clone(),
+        MemoryConfig {
+            supersession: SupersessionSpec::LatestBySubject,
+            ..MemoryConfig::default()
+        },
+    )
+    .unwrap();
+    with_config.remember(old("new", "h", 50)).unwrap();
+    with_config.remember(old("late", "h", 10)).unwrap();
+    memory.remember(fact("c1", "c1")).unwrap();
+    memory.remember(supersedes(fact("c2", "c2"), "c1")).unwrap();
+    memory.remember(supersedes(fact("c3", "c3"), "c2")).unwrap();
+    memory
+        .remember_many(vec![derived("u", &["c2"]), derived("v", &["u"])])
+        .unwrap();
+    memory.ensure_fresh().unwrap();
+    for id in ["new", "c2", "u"] {
+        memory
+            .forget(
+                &ForgetScope::Ids {
+                    ids: vec![id.into()],
+                },
+                &ForgetOptions {
+                    purge: false,
+                    ..ForgetOptions::default()
+                },
+            )
+            .unwrap();
+        same();
+    }
+}
+
 mod hybrid {
     use super::*;
     use crate::core::config::WarmConfig;

@@ -14,7 +14,7 @@ milliseconds, and :func:`to_datetime` converts them.
 from __future__ import annotations
 
 import datetime as _dt
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Iterable, List, Literal, Mapping, Optional, Sequence, Union
 
 import httpx
@@ -260,6 +260,7 @@ class FactRecord:
     superseded_by: List[str]
     metadata: Dict[str, Any]
     turn: Optional[TurnView] = None
+    derived_from: List[str] = field(default_factory=list)
 
     @classmethod
     def _from(cls, d: Mapping[str, Any]) -> "FactRecord":
@@ -278,6 +279,7 @@ class FactRecord:
             superseded_by=list(d["supersededBy"]),
             metadata=dict(d["metadata"]),
             turn=TurnView._from(d.get("turn")),
+            derived_from=list(d.get("derivedFrom", ())),
         )
 
 
@@ -286,10 +288,27 @@ class ForgetReport:
     forgotten: List[str]
     dry_run: bool
     purged: bool
+    #: Surviving facts that are current again because of the call.
+    revived: List[str] = field(default_factory=list)
+    #: Surviving facts derived from a removed one.
+    derived_kept: List[str] = field(default_factory=list)
+    #: With ``residual_check``: surviving facts holding distinctive terms of the removed text.
+    residual: Optional[List[str]] = None
+    #: The residual check is incomplete: a limit, or the store could not be read.
+    residual_truncated: bool = False
 
     @classmethod
     def _from(cls, d: Mapping[str, Any]) -> "ForgetReport":
-        return cls(list(d["forgotten"]), d["dryRun"], d["purged"])
+        residual = d.get("residual")
+        return cls(
+            list(d["forgotten"]),
+            d["dryRun"],
+            d["purged"],
+            list(d.get("revived", ())),
+            list(d.get("derivedKept", ())),
+            None if residual is None else list(residual),
+            d.get("residualTruncated", False),
+        )
 
 
 @dataclass(frozen=True)
@@ -308,6 +327,16 @@ def _drop_none(values: Mapping[str, Any]) -> Dict[str, Any]:
 
 
 _TURN_KEYS = frozenset(("role", "text", "event_time", "id", "metadata", "entities", "embedding", "source_uri"))
+
+
+def _lineage_options(include_derived: bool, include_predecessors: bool, residual_check: bool) -> Dict[str, Any]:
+    """The lineage keys that are set: an older server rejects keys it does not know."""
+    options = {
+        "includeDerived": include_derived,
+        "includePredecessors": include_predecessors,
+        "residualCheck": residual_check,
+    }
+    return {key: True for key, value in options.items() if value}
 
 
 def _turn_position(turn: Optional[Mapping[str, Any]]) -> Optional[Dict[str, Any]]:
@@ -359,6 +388,7 @@ def _fact_payload(
     embedding: Optional[Sequence[float]],
     source_uri: Optional[str],
     turn: Optional[Mapping[str, Any]] = None,
+    derived_from: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     return _drop_none(
         {
@@ -374,6 +404,7 @@ def _fact_payload(
             "embedding": list(embedding) if embedding is not None else None,
             "sourceUri": source_uri,
             "turn": _turn_position(turn),
+            "derivedFrom": list(derived_from) if derived_from is not None else None,
         }
     )
 
@@ -520,6 +551,7 @@ class MemoryClient:
         embedding: Optional[Sequence[float]] = None,
         source_uri: Optional[str] = None,
         turn: Optional[Mapping[str, Any]] = None,
+        derived_from: Optional[Sequence[str]] = None,
     ) -> Remembered:
         """Store one fact. Retrying the same call is safe: it reports ``created=False``."""
         payload = _fact_payload(
@@ -535,6 +567,7 @@ class MemoryClient:
             embedding=self._client.encrypt_vector(list(embedding)) if embedding is not None else None,
             source_uri=source_uri,
             turn=turn,
+            derived_from=derived_from,
         )
         return Remembered._from(self._post("remember", payload)["remembered"][0])
 
@@ -565,6 +598,7 @@ class MemoryClient:
             embedding=self._client.encrypt_vector(list(embedding)) if embedding is not None else None,
             source_uri=fact.get("source_uri"),
             turn=fact.get("turn"),
+            derived_from=fact.get("derived_from"),
         )
 
     def remember_conversation(
@@ -748,13 +782,18 @@ class MemoryClient:
         dry_run: bool = False,
         purge: bool = True,
         synchronous: bool = False,
+        include_derived: bool = False,
+        include_predecessors: bool = False,
+        residual_check: bool = False,
     ) -> ForgetReport:
         """Remove facts by exactly one scope. Repeating a call removes nothing more.
 
         ``include_chain`` also removes every version linked by supersession; ``purge`` (the default) records
         the delete as a durable pending purge, and the next scrubbing compaction (or open) erases the deleted
         text from the journal; ``synchronous`` runs that compaction before returning, so ``purged`` is true;
-        ``dry_run`` only reports.
+        ``dry_run`` only reports. ``include_derived`` also removes what was derived from a removed fact,
+        ``include_predecessors`` what a matched fact superseded, and ``residual_check`` lists surviving facts
+        that still hold distinctive terms of the removed text.
         """
         payload: Dict[str, Any] = {
             "scope": _scope_payload(ids, subject, entity, ingested_before, event_before, matching, episode),
@@ -764,6 +803,7 @@ class MemoryClient:
         }
         if synchronous:
             payload["synchronous"] = True
+        payload.update(_lineage_options(include_derived, include_predecessors, residual_check))
         return ForgetReport._from(self._post("forget", payload))
 
     def get(self, fact_id: str) -> Optional[FactRecord]:
@@ -774,9 +814,19 @@ class MemoryClient:
         """Every version of the fact's supersession chain, in effect order."""
         return [FactRecord._from(r) for r in self._post("history", {"id": fact_id})["history"]]
 
-    def apply_forgetting(self, *, include_chain: bool = False, dry_run: bool = True, purge: bool = True) -> ForgetReport:
+    def apply_forgetting(
+        self,
+        *,
+        include_chain: bool = False,
+        dry_run: bool = True,
+        purge: bool = True,
+        include_derived: bool = False,
+        include_predecessors: bool = False,
+        residual_check: bool = False,
+    ) -> ForgetReport:
         """Run the service's configured forgetting policy. Defaults to a dry run; the default policy selects nothing."""
         payload = {"includeChain": include_chain, "dryRun": dry_run, "purge": purge}
+        payload.update(_lineage_options(include_derived, include_predecessors, residual_check))
         return ForgetReport._from(self._post("applyForgetting", payload))
 
     def consolidate(self, *, dry_run: bool = True, allow_destructive: bool = False) -> ConsolidationReport:
@@ -830,6 +880,7 @@ class AsyncMemoryClient:
         embedding: Optional[Sequence[float]] = None,
         source_uri: Optional[str] = None,
         turn: Optional[Mapping[str, Any]] = None,
+        derived_from: Optional[Sequence[str]] = None,
     ) -> Remembered:
         payload = _fact_payload(
             text,
@@ -844,6 +895,7 @@ class AsyncMemoryClient:
             embedding=self._mask(embedding),
             source_uri=source_uri,
             turn=turn,
+            derived_from=derived_from,
         )
         return Remembered._from((await self._post("remember", payload))["remembered"][0])
 
@@ -867,6 +919,7 @@ class AsyncMemoryClient:
                 embedding=self._mask(fact.get("embedding")),
                 source_uri=fact.get("source_uri"),
                 turn=fact.get("turn"),
+                derived_from=fact.get("derived_from"),
             )
             for fact in facts
         ]
@@ -1046,6 +1099,9 @@ class AsyncMemoryClient:
         dry_run: bool = False,
         purge: bool = True,
         synchronous: bool = False,
+        include_derived: bool = False,
+        include_predecessors: bool = False,
+        residual_check: bool = False,
     ) -> ForgetReport:
         payload: Dict[str, Any] = {
             "scope": _scope_payload(ids, subject, entity, ingested_before, event_before, matching, episode),
@@ -1055,6 +1111,7 @@ class AsyncMemoryClient:
         }
         if synchronous:
             payload["synchronous"] = True
+        payload.update(_lineage_options(include_derived, include_predecessors, residual_check))
         return ForgetReport._from(await self._post("forget", payload))
 
     async def get(self, fact_id: str) -> Optional[FactRecord]:
@@ -1066,9 +1123,17 @@ class AsyncMemoryClient:
         return [FactRecord._from(r) for r in body["history"]]
 
     async def apply_forgetting(
-        self, *, include_chain: bool = False, dry_run: bool = True, purge: bool = True
+        self,
+        *,
+        include_chain: bool = False,
+        dry_run: bool = True,
+        purge: bool = True,
+        include_derived: bool = False,
+        include_predecessors: bool = False,
+        residual_check: bool = False,
     ) -> ForgetReport:
         payload = {"includeChain": include_chain, "dryRun": dry_run, "purge": purge}
+        payload.update(_lineage_options(include_derived, include_predecessors, residual_check))
         return ForgetReport._from(await self._post("applyForgetting", payload))
 
     async def consolidate(self, *, dry_run: bool = True, allow_destructive: bool = False) -> ConsolidationReport:

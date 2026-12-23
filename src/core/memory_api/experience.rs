@@ -229,6 +229,10 @@ impl Memory {
             forgotten,
             dry_run: options.dry_run,
             purged: present && !options.dry_run,
+            revived: Vec::new(),
+            derived_kept: Vec::new(),
+            residual: None,
+            residual_truncated: false,
         })
     }
 

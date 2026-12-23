@@ -483,3 +483,56 @@ fn deleted_turn_metadata_is_scrubbed() {
         );
     }
 }
+
+#[test]
+fn a_forgotten_source_leaves_no_text_or_id_with_or_without_the_cascade() {
+    for include_derived in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let memory = open(dir.path()).unwrap();
+        let (source, summary) = (token(400), token(401));
+        let (source_text, summary_text) = (text(400), text(401));
+        memory
+            .remember_many(vec![
+                RememberInput {
+                    id: Some(source.clone()),
+                    text: source_text,
+                    ..RememberInput::default()
+                },
+                RememberInput {
+                    id: Some(summary.clone()),
+                    text: summary_text,
+                    derived_from: Some(vec![source.clone()]),
+                    ..RememberInput::default()
+                },
+            ])
+            .unwrap();
+        memory.core().compact().unwrap();
+        let options = ForgetOptions {
+            include_derived,
+            ..sync_purge()
+        };
+        memory
+            .forget(
+                &ForgetScope::Ids {
+                    ids: vec![source.clone()],
+                },
+                &options,
+            )
+            .unwrap();
+        let mut gone = vec![source, token(400)];
+        if include_derived {
+            gone.extend([summary.clone(), token(401)]);
+        }
+        let check = |when: &str| {
+            for needle in &gone {
+                let found = holding(dir.path(), needle);
+                assert!(found.is_empty(), "{needle} present {when}: {found:?}");
+            }
+        };
+        check("after forget");
+        drop(memory);
+        let memory = open(dir.path()).unwrap();
+        check("after reopen");
+        assert_eq!(memory.get(&summary).unwrap().is_some(), !include_derived);
+    }
+}

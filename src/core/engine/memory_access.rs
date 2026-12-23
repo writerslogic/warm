@@ -9,7 +9,7 @@ use anyhow::Result;
 use serde_json::Value;
 
 use super::{mutation::Mutation, WarmCore};
-use crate::core::documents;
+use crate::core::documents::{self, BatchTooLarge};
 
 /// Most deletions one journal transaction carries.
 pub(crate) const DELETE_BATCH: usize = 4096;
@@ -22,6 +22,9 @@ pub(crate) struct DocumentParts {
     pub source_uri: Option<String>,
     pub version: String,
     pub embedding: Option<Vec<f64>>,
+    pub chunks: usize,
+    /// Where the first chunk begins in the text it was stored from.
+    pub start_byte: u32,
 }
 
 /// Metadata of a document as the memory API sees it.
@@ -134,7 +137,7 @@ impl WarmCore {
         mut after_capture: impl FnMut(),
     ) -> Result<Option<DocumentParts>> {
         for _ in 0..3 {
-            let (captured, embedding) = {
+            let (captured, (embedding, start_byte)) = {
                 let _transaction = self.mutation_gate.read();
                 let store = self.documents.read();
                 let Some(captured) = documents::get_record(&store, id)? else {
@@ -144,7 +147,8 @@ impl WarmCore {
                     .get(id)
                     .and_then(|document| document.chunks.first())
                     .and_then(|chunk| chunk.embedding.as_ref().map(|embedding| embedding.to_f64()));
-                (captured, embedding)
+                let start_byte = captured.start_byte();
+                (captured, (embedding, start_byte))
             };
             after_capture();
             let (identity, record) = captured.read();
@@ -157,11 +161,45 @@ impl WarmCore {
                         source_uri: record.source_uri,
                         version: record.version,
                         embedding,
+                        chunks: record.chunk_count,
+                        start_byte,
                     })
                 });
             }
         }
         Err(documents::DocumentReadChanged.into())
+    }
+
+    /// Whether `id` is stored as one chunk that kept its text, without reading the text.
+    pub(crate) fn holds_one_text_chunk(&self, id: &str) -> Result<bool> {
+        let _transaction = self.mutation_gate.read();
+        let captured = documents::get_record(&self.documents.read(), id)?;
+        Ok(captured.is_some_and(|captured| captured.is_one_text_chunk()))
+    }
+
+    /// Whether [`Self::change_memory_documents`] would take these as one transaction.
+    pub(crate) fn memory_documents_fit(
+        &self,
+        inputs: Vec<crate::DocumentInput>,
+        deleted: &[String],
+    ) -> Result<bool> {
+        if inputs.is_empty() {
+            return Ok(true);
+        }
+        let prepared = self.prepare_batch(inputs, &Default::default());
+        let prepared = prepared.and_then(|(mut mutations, _)| {
+            mutations.extend(
+                deleted
+                    .iter()
+                    .map(|id| Mutation::DeleteDocument { id: id.clone() }),
+            );
+            super::document_batch::serialize_transaction(self, &mutations)
+        });
+        match prepared {
+            Ok(_) => Ok(true),
+            Err(error) if error.is::<BatchTooLarge>() => Ok(false),
+            Err(error) => Err(error),
+        }
     }
 
     pub(crate) fn memory_revision_matches(&self, revision: u64) -> bool {

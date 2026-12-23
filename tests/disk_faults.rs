@@ -16,6 +16,7 @@ mod erase_common;
 
 use erase_common::*;
 use writerslogic_warm::core::failpoint::{arm, disarm, hits, Fault};
+use writerslogic_warm::core::memory_api::*;
 
 const OPS: usize = 14;
 
@@ -128,6 +129,157 @@ fn conversation_batches_survive_enospc_and_eio_at_every_point() {
                 }
                 let context = format!("{label} sticky={sticky} at point {k}");
                 check_turns(&dir, &acked, &failed, &context);
+                std::fs::remove_dir_all(&dir).unwrap();
+            }
+        }
+    }
+}
+
+fn lineage_store(dir: &std::path::Path) -> Memory {
+    let memory = open(dir).unwrap();
+    let fact = |id: &str, from: &[&str]| RememberInput {
+        id: Some(id.into()),
+        text: format!("zyxmarker {id} K9931"),
+        derived_from: (!from.is_empty()).then(|| from.iter().map(|s| s.to_string()).collect()),
+        ..RememberInput::default()
+    };
+    memory
+        .remember_many(vec![
+            fact("source", &[]),
+            fact("first", &["source"]),
+            fact("second", &["first"]),
+        ])
+        .unwrap();
+    memory
+}
+
+fn forget_source(memory: &Memory, residual_check: bool) -> anyhow::Result<ForgetReport> {
+    memory.forget(
+        &ForgetScope::Ids {
+            ids: vec!["source".into()],
+        },
+        &ForgetOptions {
+            include_derived: true,
+            residual_check,
+            ..sync_purge()
+        },
+    )
+}
+
+#[test]
+fn a_repeat_in_the_same_process_erases_what_a_failed_purge_left() {
+    let _turn = FAILPOINTS.lock().unwrap_or_else(|e| e.into_inner());
+    let work = tempfile::tempdir().unwrap();
+    let memory = lineage_store(&work.path().join("count"));
+    arm(Fault::Io, u64::MAX, false);
+    forget_source(&memory, false).unwrap();
+    let total = hits();
+    disarm();
+    drop(memory);
+    for k in 1..=total {
+        let dir = work.path().join(format!("run{k}"));
+        let memory = lineage_store(&dir);
+        arm(Fault::Io, k, false);
+        let outcome = forget_source(&memory, false);
+        disarm();
+        if outcome.is_ok() || memory.core().has_document("source") {
+            continue;
+        }
+        if let Ok(report) = forget_source(&memory, false) {
+            assert!(report.purged, "point {k}: {report:?}");
+            assert_eq!(leaks(&dir, "zyxmarker"), Vec::<String>::new(), "point {k}");
+        }
+    }
+}
+
+#[test]
+fn a_residual_check_that_fails_reports_it_and_the_removal_stands() {
+    let _turn = FAILPOINTS.lock().unwrap_or_else(|e| e.into_inner());
+    let work = tempfile::tempdir().unwrap();
+    let memory = lineage_store(&work.path().join("count"));
+    arm(Fault::Io, u64::MAX, false);
+    forget_source(&memory, true).unwrap();
+    let total = hits();
+    disarm();
+    drop(memory);
+    let mut incomplete = 0;
+    for k in 1..=total {
+        let memory = lineage_store(&work.path().join(format!("run{k}")));
+        arm(Fault::Io, k, false);
+        let outcome = forget_source(&memory, true);
+        disarm();
+        if let Ok(report) = outcome {
+            assert!(!memory.core().has_document("source"), "point {k}");
+            if report.residual.is_none() {
+                assert!(report.residual_truncated, "point {k}: {report:?}");
+                incomplete += 1;
+            }
+        }
+    }
+    assert!(incomplete > 0, "no failure reached the residual check");
+}
+
+#[test]
+fn a_cascading_forget_survives_enospc_and_eio_at_every_point() {
+    let _turn = FAILPOINTS.lock().unwrap_or_else(|e| e.into_inner());
+    let ids = ["source", "first", "second"];
+    let build = |dir: &std::path::Path| {
+        let memory = open(dir).unwrap();
+        let fact = |id: &str, from: &[&str]| RememberInput {
+            id: Some(id.into()),
+            text: format!("zyxmarker {id}"),
+            derived_from: (!from.is_empty()).then(|| from.iter().map(|s| s.to_string()).collect()),
+            ..RememberInput::default()
+        };
+        memory
+            .remember_many(vec![
+                fact("source", &[]),
+                fact("first", &["source"]),
+                fact("second", &["first"]),
+            ])
+            .unwrap();
+        memory
+    };
+    let cascade = |memory: &Memory| {
+        memory.forget(
+            &ForgetScope::Ids {
+                ids: vec!["source".into()],
+            },
+            &ForgetOptions {
+                include_derived: true,
+                ..sync_purge()
+            },
+        )
+    };
+    let work = tempfile::tempdir().unwrap();
+    let memory = build(&work.path().join("count"));
+    arm(Fault::Io, u64::MAX, false);
+    cascade(&memory).unwrap();
+    let total = hits();
+    disarm();
+    drop(memory);
+    for (fault, label) in [(Fault::NoSpace, "enospc"), (Fault::Io, "eio")] {
+        for sticky in [false, true] {
+            for k in 1..=total {
+                let dir = work.path().join(format!("{label}-{sticky}-{k}"));
+                let memory = build(&dir);
+                arm(fault, k, sticky);
+                let outcome = cascade(&memory);
+                disarm();
+                drop(memory);
+                let context = format!("{label} sticky={sticky} at point {k}");
+                let memory = open(&dir).unwrap();
+                let left = ids
+                    .iter()
+                    .filter(|id| memory.core().has_document(id))
+                    .count();
+                assert!(left == 0 || left == 3, "{context}: {left} left");
+                if outcome.is_ok() {
+                    assert_eq!(left, 0, "{context}");
+                }
+                cascade(&memory).unwrap();
+                drop(memory);
+                assert!(leaks(&dir, "zyxmarker").is_empty(), "{context}");
                 std::fs::remove_dir_all(&dir).unwrap();
             }
         }
