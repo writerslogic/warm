@@ -22,6 +22,7 @@ use serde_json::{Map, Value};
 use super::recall::{matched_terms, query_terms};
 use super::types::*;
 use super::{HistoryMode, Memory, MemoryError};
+use crate::core::documents::DocumentResult;
 use crate::core::experience::{
     check_observation_value, is_observation_object, is_observation_shape, rank_fusion_score,
     EffectHit, ExperienceError, Ingested, ObservationInput, OwnedObservation, RegionHit,
@@ -281,14 +282,14 @@ impl Memory {
             let explanation = terms.as_ref().map(|t| {
                 region_explanation(&hit, Some(i + 1), Some(t), options, self.clock.now_millis())
             });
-            merged.push(region_result(hit, score, explanation));
+            merged.push(unstamped(hit.into_document_result(), score, explanation));
         }
         for (i, hit) in effect_hits.into_iter().enumerate() {
             let score = fused(i + 1);
             let explanation = terms.as_ref().map(|t| {
                 effect_explanation(&hit, Some(i + 1), Some(t), options, self.clock.now_millis())
             });
-            merged.push(effect_result(hit, score, explanation));
+            merged.push(unstamped(hit.into_document_result(), score, explanation));
         }
         // Stable: on equal fused scores a document precedes a region and a better rank a worse.
         merged.sort_by(|a, b| b.score.total_cmp(&a.score));
@@ -453,31 +454,8 @@ fn effect_explanation(
     e
 }
 
-fn effect_result(hit: EffectHit, score: f64, explanation: Option<Explanation>) -> Recalled {
-    let result = hit.into_document_result();
-    Recalled {
-        id: result.document_id,
-        text: result.text,
-        score,
-        status: FactStatus::Current,
-        ingest_time: None,
-        event_time: None,
-        valid_from: None,
-        valid_to: None,
-        subject: None,
-        entities: Vec::new(),
-        supersedes: Vec::new(),
-        superseded_by: Vec::new(),
-        metadata: result.metadata,
-        source_uri: None,
-        explanation,
-        turn: None,
-        packed: None,
-    }
-}
-
-fn region_result(hit: RegionHit, score: f64, explanation: Option<Explanation>) -> Recalled {
-    let result = hit.into_document_result();
+/// An effect or a region as a recalled item: it has no fact stamp.
+fn unstamped(result: DocumentResult, score: f64, explanation: Option<Explanation>) -> Recalled {
     Recalled {
         id: result.document_id,
         text: result.text,

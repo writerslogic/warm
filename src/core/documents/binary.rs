@@ -25,6 +25,8 @@ const CHUNK_POSITIONS: u8 = 1 << 6;
 /// Terms from a store analyzer other than the legacy one; releases before analyzers reject it.
 const CHUNK_ANALYZED: u8 = 1 << 7;
 
+/// LEB128 varint (7 bits per byte, low bits first).
+#[inline]
 pub(crate) fn put_varint(out: &mut Vec<u8>, mut value: u64) {
     while value >= 0x80 {
         out.push((value as u8) | 0x80);

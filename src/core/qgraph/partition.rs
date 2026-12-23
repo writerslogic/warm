@@ -22,6 +22,7 @@ use super::fastscan::{
     build_lut, quad_available, quad_pos, quad_stride, scan32_lt, scan32q_lt, BLOCK,
 };
 use super::invalid;
+use super::kernels::SplitMix;
 use crate::core::error::WarmError;
 
 /// How many lists a query probes, decided at routing time from its sorted centre distances.

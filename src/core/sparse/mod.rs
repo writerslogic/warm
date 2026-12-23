@@ -13,6 +13,7 @@
 //! block maxima skipping whole blocks that cannot. The result is the exact top-k over the
 //! quantized impacts.
 
+use crate::core::documents::binary::put_varint;
 use std::collections::BinaryHeap;
 
 use crate::core::error::WarmError;
@@ -84,14 +85,6 @@ pub struct ImpactIndex {
     blocks: Vec<BlockHeader>,
     payload: Vec<u8>,
     postings: u64,
-}
-
-fn put_varint(out: &mut Vec<u8>, mut v: u32) {
-    while v >= 0x80 {
-        out.push((v as u8) | 0x80);
-        v >>= 7;
-    }
-    out.push(v as u8);
 }
 
 #[inline]
@@ -166,7 +159,7 @@ impl ImpactIndex {
                 let offset = payload.len() as u32;
                 let mut prev = chunk[0].0;
                 for &(doc, _) in &chunk[1..] {
-                    put_varint(&mut payload, doc - prev);
+                    put_varint(&mut payload, u64::from(doc - prev));
                     prev = doc;
                 }
                 payload.extend(chunk.iter().map(|p| p.1));

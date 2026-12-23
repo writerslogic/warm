@@ -8,6 +8,7 @@
 //! Queries must be independent of evaluation data. A graph is only changed through
 //! [`Graph::apply_query_repair`]; builds without it are the legacy builds.
 
+use super::kernels::SplitMix;
 use super::projection::validate_queries;
 use super::{dot, invalid, Adjacency, Graph, Metric};
 use crate::core::error::WarmError;
@@ -73,21 +74,8 @@ pub struct RepairStats {
     pub degree_capacity: usize,
 }
 
-/// splitmix64: a seeded stream for the k-means sample and the random control.
-struct Stream(u64);
-
-impl Stream {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    fn below(&mut self, bound: usize) -> usize {
-        (self.next() % bound as u64) as usize
-    }
+fn below(stream: &mut SplitMix, bound: usize) -> usize {
+    (stream.next_u64() % bound as u64) as usize
 }
 
 impl Graph {
@@ -249,7 +237,7 @@ impl Graph {
         }
 
         if params.random_targets && self.n > 1 {
-            let mut stream = Stream(params.seed ^ 0xC0_47_20_1E);
+            let mut stream = SplitMix(params.seed ^ 0xC0_47_20_1E);
             added.iter_mut().for_each(Vec::clear);
             for &(s, _) in &planned {
                 let full = self.adj.get(s as usize).len() + added[s as usize].len() + 1 >= self.n;
@@ -257,7 +245,7 @@ impl Graph {
                     continue;
                 }
                 loop {
-                    let t = stream.below(self.n) as u32;
+                    let t = below(&mut stream, self.n) as u32;
                     if t != s && !linked(&self.adj, &added, s, t) {
                         added[s as usize].push(t);
                         break;
@@ -413,11 +401,11 @@ impl Graph {
     /// Distinct medoids of `k` clusters from ten Lloyd iterations over a seeded sample of at
     /// most `64 k` rows (squared Euclidean on the stored rows, which are unit for angular).
     fn kmeans_medoids(&self, k: usize, seed: u64) -> Vec<u32> {
-        let mut stream = Stream(seed ^ 0x4B_4D_45_41_4E_53);
+        let mut stream = SplitMix(seed ^ 0x4B_4D_45_41_4E_53);
         let sample_len = self.n.min(k.saturating_mul(64)).max(k);
         let mut sample: Vec<u32> = (0..self.n as u32).collect();
         for i in 0..sample_len {
-            let j = i + stream.below(self.n - i);
+            let j = i + below(&mut stream, self.n - i);
             sample.swap(i, j);
         }
         sample.truncate(sample_len);
@@ -485,9 +473,9 @@ mod tests {
     use crate::core::qgraph::{BuildParams, Residency, SearchKnobs, VGraph, VSearchParams};
 
     fn data(n: usize, dim: usize, seed: u64) -> Vec<f32> {
-        let mut stream = Stream(seed);
+        let mut stream = SplitMix(seed);
         (0..n * dim)
-            .map(|_| (stream.next() >> 40) as f32 / (1u64 << 24) as f32 - 0.5)
+            .map(|_| (stream.next_u64() >> 40) as f32 / (1u64 << 24) as f32 - 0.5)
             .collect()
     }
 

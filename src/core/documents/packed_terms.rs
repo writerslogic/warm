@@ -1,6 +1,7 @@
 // Copyright 2024-2026 WritersLogic Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+use super::positions::Offsets;
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::cmp::Ordering;
@@ -80,14 +81,7 @@ struct SharedTerms {
     dictionary: Arc<SharedDictionary>,
     ids: Box<[u8]>,
     bits: u8,
-    frequencies: SharedFrequencies,
-}
-
-#[derive(Clone)]
-enum SharedFrequencies {
-    Byte(Box<[u8]>),
-    Short(Box<[u16]>),
-    Word(Box<[u32]>),
+    frequencies: Offsets,
 }
 
 static FREQUENCIES: [u32; 65_536] = {
@@ -100,33 +94,12 @@ static FREQUENCIES: [u32; 65_536] = {
     values
 };
 
-impl From<Vec<u32>> for SharedFrequencies {
-    fn from(values: Vec<u32>) -> Self {
-        let maximum = values.iter().copied().max().unwrap_or(0);
-        if maximum <= u32::from(u8::MAX) {
-            Self::Byte(values.into_iter().map(|v| v as u8).collect())
-        } else if maximum <= u32::from(u16::MAX) {
-            Self::Short(values.into_iter().map(|v| v as u16).collect())
-        } else {
-            Self::Word(values.into_boxed_slice())
-        }
-    }
-}
-
-impl SharedFrequencies {
-    fn len(&self) -> usize {
-        match self {
-            Self::Byte(v) => v.len(),
-            Self::Short(v) => v.len(),
-            Self::Word(v) => v.len(),
-        }
-    }
-    fn get(&self, index: usize) -> Option<&u32> {
-        match self {
-            Self::Byte(v) => v.get(index).map(|&f| &FREQUENCIES[usize::from(f)]),
-            Self::Short(v) => v.get(index).map(|&f| &FREQUENCIES[usize::from(f)]),
-            Self::Word(v) => v.get(index),
-        }
+/// Frequency `index`, by reference as the unshared table gives it.
+fn frequency_at(frequencies: &Offsets, index: usize) -> Option<&u32> {
+    match frequencies {
+        Offsets::Byte(v) => v.get(index).map(|&f| &FREQUENCIES[usize::from(f)]),
+        Offsets::Short(v) => v.get(index).map(|&f| &FREQUENCIES[usize::from(f)]),
+        Offsets::Word(v) => v.get(index),
     }
 }
 
@@ -275,14 +248,7 @@ impl StoredTerms {
                 TermData::Shared(table) => {
                     census.count("forward.shared_tables", 1);
                     census.bytes("forward.term_ids", table.ids.len());
-                    census.bytes(
-                        "forward.frequencies",
-                        match &table.frequencies {
-                            SharedFrequencies::Byte(v) => size_of_val(&**v),
-                            SharedFrequencies::Short(v) => size_of_val(&**v),
-                            SharedFrequencies::Word(v) => size_of_val(&**v),
-                        },
-                    );
+                    census.bytes("forward.frequencies", table.frequencies.bytes());
                     if census
                         .dictionaries
                         .insert(Arc::as_ptr(&table.dictionary) as usize)
@@ -333,7 +299,7 @@ impl StoredTerms {
             Some(TermData::Packed(table)) => table.get(key),
             Some(TermData::Shared(table)) => table
                 .index(key)
-                .and_then(|index| table.frequencies.get(index)),
+                .and_then(|index| frequency_at(&table.frequencies, index)),
             Some(TermData::Tree(table)) => table.get(key),
         }
     }
@@ -375,7 +341,7 @@ impl StoredTerms {
     pub(super) fn frequency_at(&self, index: usize) -> u32 {
         match self.terms.as_deref().expect("nonempty term table") {
             TermData::Packed(table) => table.frequencies[index],
-            TermData::Shared(table) => *table.frequencies.get(index).expect("term index"),
+            TermData::Shared(table) => table.frequencies.get(index),
             TermData::Tree(table) => *table.values().nth(index).expect("term index"),
         }
     }
@@ -457,7 +423,7 @@ impl StoredTerms {
                 (0..table.frequencies.len()).map(move |index| {
                     (
                         super::postings::unpack(&table.ids, index, table.bits) as u32,
-                        *table.frequencies.get(index).expect("frequency in range"),
+                        table.frequencies.get(index),
                     )
                 }),
             )),
@@ -629,7 +595,7 @@ impl<'a> Iterator for TermIter<'a> {
             TermIterData::Empty => None,
             TermIterData::Tree(iter) => iter.next().map(|(key, value)| (key.as_str(), value)),
             TermIterData::Shared { table, next } => {
-                let frequency = table.frequencies.get(*next)?;
+                let frequency = frequency_at(&table.frequencies, *next)?;
                 let key = table.key(*next);
                 *next += 1;
                 Some((key, frequency))
@@ -944,17 +910,14 @@ mod shared_tests {
     fn compact_frequencies_keep_references_and_integer_boundaries() {
         for maximum in [0, 254, 255, 256, 65_534, 65_535, 65_536, u32::MAX] {
             let expected = vec![0, maximum];
-            let values = SharedFrequencies::from(expected.clone());
+            let values = Offsets::from(expected.clone());
             assert_eq!(values.len(), expected.len());
             for (i, frequency) in expected.iter().enumerate() {
-                assert_eq!(values.get(i), Some(frequency));
+                assert_eq!(frequency_at(&values, i), Some(frequency));
             }
-            assert_eq!(values.get(expected.len()), None);
-            assert_eq!(matches!(values, SharedFrequencies::Byte(_)), maximum <= 255);
-            assert_eq!(
-                matches!(values, SharedFrequencies::Word(_)),
-                maximum > 65_535
-            );
+            assert_eq!(frequency_at(&values, expected.len()), None);
+            assert_eq!(matches!(values, Offsets::Byte(_)), maximum <= 255);
+            assert_eq!(matches!(values, Offsets::Word(_)), maximum > 65_535);
         }
     }
 

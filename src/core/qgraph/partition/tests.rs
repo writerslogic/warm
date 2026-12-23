@@ -5,7 +5,7 @@ use super::*;
 
 fn data(n: usize, dim: usize, clusters: usize, seed: u64) -> Vec<f32> {
     let mut r = SplitMix(seed);
-    let mut u = move || (r.next() >> 40) as f32 / (1u64 << 24) as f32 - 0.5;
+    let mut u = move || (r.next_u64() >> 40) as f32 / (1u64 << 24) as f32 - 0.5;
     let centres: Vec<f32> = (0..clusters * dim).map(|_| 8.0 * u()).collect();
     let mut out = Vec::with_capacity(n * dim);
     for i in 0..n {
@@ -369,10 +369,10 @@ fn fused_smallest_k_equals_scalar() {
         for k in [1usize, 7, 32, 64] {
             for quant in [0.0f32, 8.0] {
                 let row: Vec<f32> = (0..n)
-                    .map(|_| (rng.next() >> 40) as f32 / (1u64 << 24) as f32)
+                    .map(|_| (rng.next_u64() >> 40) as f32 / (1u64 << 24) as f32)
                     .collect();
                 let c2: Vec<f32> = (0..n)
-                    .map(|_| (rng.next() >> 40) as f32 / (1u64 << 23) as f32)
+                    .map(|_| (rng.next_u64() >> 40) as f32 / (1u64 << 23) as f32)
                     .collect();
                 let q = |x: f32| {
                     if quant > 0.0 {
@@ -404,10 +404,10 @@ fn gemm_nt_matches_reference() {
         (64, 70, 17),
     ] {
         let a: Vec<f32> = (0..m * k)
-            .map(|_| (rng.next() >> 40) as f32 / (1u64 << 24) as f32 - 0.5)
+            .map(|_| (rng.next_u64() >> 40) as f32 / (1u64 << 24) as f32 - 0.5)
             .collect();
         let b: Vec<f32> = (0..n * k)
-            .map(|_| (rng.next() >> 40) as f32 / (1u64 << 24) as f32 - 0.5)
+            .map(|_| (rng.next_u64() >> 40) as f32 / (1u64 << 24) as f32 - 0.5)
             .collect();
         let mut c = vec![f32::NAN; m * n];
         gemm_nt(&a, m, &b, n, k, &mut c);
@@ -436,7 +436,7 @@ fn slot_set_agrees_with_a_hash_set() {
             want.clear();
             // `cap` distinct members at most, with repeats and clustered values.
             for _ in 0..4 * cap {
-                let s = (rng.next() % (cap as u64).max(2)) as u32 * 4096 + round;
+                let s = (rng.next_u64() % (cap as u64).max(2)) as u32 * 4096 + round;
                 if want.len() < cap || want.contains(&s) {
                     assert_eq!(set.insert(s), want.insert(s), "cap {cap}");
                 }
@@ -844,13 +844,13 @@ fn nearest_all_matches_brute_force_around_the_tiling_threshold() {
         // Centres on a coarse lattice and rows within a small jitter of one, so no row is near a tie.
         let centres: Vec<f32> = (0..k * dim).map(|i| ((i * 7919) % 97) as f32).collect();
         let owners: Vec<usize> = (0..2000)
-            .map(|_| (rng.next() % k as u64) as usize)
+            .map(|_| (rng.next_u64() % k as u64) as usize)
             .collect();
         let rows: Vec<f32> = owners
             .iter()
             .flat_map(|&c| {
                 let jitter: Vec<f32> = (0..dim)
-                    .map(|_| ((rng.next() >> 40) as f32 / (1u64 << 24) as f32 - 0.5) * 0.01)
+                    .map(|_| ((rng.next_u64() >> 40) as f32 / (1u64 << 24) as f32 - 0.5) * 0.01)
                     .collect();
                 centres[c * dim..(c + 1) * dim]
                     .iter()
@@ -897,7 +897,7 @@ fn every_argmin_kernel_matches_the_single_pass_scan_on_ties() {
     let mut rng = SplitMix(7);
     // Small integer coordinates: every product and sum is exact, and repeated centres force ties,
     // which every path must give to the lowest id.
-    let mut small = || (rng.next() % 3) as f32;
+    let mut small = || (rng.next_u64() % 3) as f32;
     for k in [63usize, 64, 65, 300] {
         let centres: Vec<f32> = (0..k * dim).map(|_| small()).collect();
         let rows: Vec<f32> = (0..3000 * dim).map(|_| small()).collect();

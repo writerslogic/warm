@@ -72,7 +72,7 @@ pub(super) const SCREEN_MIN_ROWS: usize = 256;
 
 /// Dot product with eight independent accumulators so the loop vectorises.
 #[inline]
-pub(super) fn dot(a: &[f32], b: &[f32]) -> f32 {
+pub fn dot(a: &[f32], b: &[f32]) -> f32 {
     debug_assert_eq!(a.len(), b.len());
     let mut lanes = [0.0f32; 8];
     let (wide_a, tail_a) = a.as_chunks::<8>();

@@ -68,6 +68,9 @@ pub(crate) use search::{
 };
 pub(crate) use text::TextSegment;
 #[cfg(not(target_arch = "wasm32"))]
+#[doc(hidden)]
+pub use vector_index::dot;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use vector_index::{
     build_configured_vector_snapshot, capture_vector_rows, search_vector_snapshot_with_report,
     vector_index_status, VectorIndexSlot,

@@ -112,6 +112,7 @@ mod snapshot;
 mod tests;
 mod types;
 pub(crate) use self::rank::*;
+pub use self::scan::dot;
 pub(crate) use self::scan::*;
 pub(crate) use self::snapshot::*;
 pub use self::types::*;

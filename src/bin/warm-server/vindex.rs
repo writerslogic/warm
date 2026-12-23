@@ -34,7 +34,7 @@ use std::sync::Arc;
 use anyhow::{ensure, Context, Result};
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
-use writerslogic_warm::core::documents::MAX_EF;
+use writerslogic_warm::core::documents::{dot, MAX_EF};
 use writerslogic_warm::core::durable_file::sync_directory;
 use writerslogic_warm::core::qgraph::{
     Allow, BuildParams, BuildProfile, Graph, Residency, VGraph, VSearchParams, DEFAULT_DEGREE,
@@ -113,23 +113,6 @@ pub fn normalize(values: &[f64]) -> Result<Vec<f32>> {
     } else {
         Ok(values.iter().map(|x| ((x / scale) / norm) as f32).collect())
     }
-}
-
-/// Dot product with eight independent accumulators so the loop vectorises.
-fn dot(a: &[f32], b: &[f32]) -> f32 {
-    let mut lanes = [0.0f32; 8];
-    let (wide_a, tail_a) = a.as_chunks::<8>();
-    let (wide_b, tail_b) = b.as_chunks::<8>();
-    for (x, y) in wide_a.iter().zip(wide_b) {
-        for ((lane, x), y) in lanes.iter_mut().zip(x).zip(y) {
-            *lane += x * y;
-        }
-    }
-    let mut sum = lanes.iter().sum::<f32>();
-    for (x, y) in tail_a.iter().zip(tail_b) {
-        sum += x * y;
-    }
-    sum
 }
 
 /// `fsync` without the drive-cache flush: the durability class of the engine's per-commit
