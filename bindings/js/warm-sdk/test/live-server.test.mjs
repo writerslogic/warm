@@ -267,17 +267,4 @@ test('portable client against the actual warm-server HTTP API', { timeout: 60000
     assert.equal(await memory.get('batch-0'), null)
     assert.deepEqual((await memory.forget({ kind: 'ids', ids: ['batch-0'] })).forgotten, [])
   })
-
-  await t.test('lineage options and report fields round trip', async () => {
-    const memory = client('lineage').memory
-    await memory.remember('gate code 4411', { id: 'old' })
-    await memory.remember('passport number K9931', { id: 'new', supersedes: ['old'] })
-    await memory.rememberMany([{ id: 'note', text: 'summary: passport renewed', derivedFrom: ['new'] }, { id: 'copy', text: 'K9931 again' }])
-    assert.deepEqual((await memory.get('note')).derivedFrom, ['new'])
-    const target = { kind: 'ids', ids: ['new'] }
-    assert.deepEqual(await memory.forget(target, { dryRun: true, residualCheck: true }),
-      { forgotten: ['new'], dryRun: true, purged: false, revived: ['old'], derivedKept: ['note'], residual: ['copy', 'note'] })
-    const done = await memory.forget(target, { includeDerived: true, includePredecessors: true, synchronous: true, purge: true })
-    assert.deepEqual(done, { forgotten: ['new', 'note', 'old'], dryRun: false, purged: true })
-  })
 })

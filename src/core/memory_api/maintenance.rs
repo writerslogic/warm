@@ -84,7 +84,7 @@ impl Memory {
         options: &ForgetOptions,
     ) -> Result<ForgetReport> {
         let now = self.clock.now_millis();
-        let mut progress = Default::default();
+        let mut completed = std::collections::BTreeSet::new();
         for _ in 0..16 {
             let (revision, facts) = self.summaries_snapshot(policy.needs_text(), now)?;
             let known: std::collections::HashSet<&str> =
@@ -100,7 +100,7 @@ impl Memory {
                 &ForgetScope::Ids { ids },
                 options,
                 revision,
-                &mut progress,
+                &mut completed,
             )? {
                 return Ok(report);
             }
@@ -129,7 +129,6 @@ impl Memory {
             let (revision, facts) = self.summaries_snapshot(policy.needs_text(), now)?;
             let mut inputs = Vec::new();
             let mut doomed = Vec::new();
-            let mut lineage = Vec::new();
             for action in policy.plan(&facts, now) {
                 if action.sources.is_empty() {
                     continue;
@@ -144,9 +143,8 @@ impl Memory {
                     summary.id = Some(format!("mem:merged:{}", stable_hash(&parts)));
                 }
                 if action.forget_sources && options.allow_destructive {
-                    doomed.extend(sources.iter().cloned());
+                    doomed.extend(sources);
                 }
-                lineage.push(sources);
                 inputs.push(summary);
             }
             if inputs.is_empty() {
@@ -182,7 +180,7 @@ impl Memory {
                     dry_run: true,
                 });
             }
-            let Some(created) = self.remember_at_revision(inputs, &lineage, now, revision)? else {
+            let Some(created) = self.remember_at_revision(inputs, now, revision)? else {
                 continue;
             };
             let forgotten = if doomed.is_empty() {

@@ -1,26 +1,25 @@
 // Copyright 2024-2026 WritersLogic Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! `remember`.
+//! `remember` and `forget`.
 
 use anyhow::Result;
 use serde_json::{Map, Value};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use super::forget::MAX_METADATA_BYTES;
 use super::stamp::{stable_hash, Placement, Stamp, KEY};
 use super::types::*;
 use super::{FactView, IdConflict, Memory, MemoryError};
 use crate::core::documents::{chunk_document, DocumentInput};
 
-pub(super) const MAX_BATCH: usize = 4096;
-pub(super) const WRITE_ATTEMPTS: usize = 16;
+const MAX_BATCH: usize = 4096;
+const WRITE_ATTEMPTS: usize = 16;
 const MAX_TEXT_BYTES: usize = 64 * 1024;
-pub(super) const CHUNK_WORDS: u32 = 4096;
+const CHUNK_WORDS: u32 = 4096;
 const MAX_ID_BYTES: usize = 4096;
 const MAX_LABEL_BYTES: usize = 1024;
 const MAX_LABELS: usize = 256;
-pub(super) const MAX_LINKS: usize = 256;
+const MAX_LINKS: usize = 256;
 const MAX_SESSION_BYTES: usize = 256;
 /// Caller-supplied embedding values in one `remember` call, the per-document cap of
 /// document ingest.
@@ -42,7 +41,7 @@ struct Planned {
 
 /// Stores the stamp where it fits and returns the document version to use: the compact
 /// stamp, or none (the engine default) when it went to the `_mem` metadata key.
-pub(super) fn apply_placement(stamp: &Stamp, metadata: &mut Value) -> Option<String> {
+fn apply_placement(stamp: &Stamp, metadata: &mut Value) -> Option<String> {
     if let Some(map) = metadata.as_object_mut() {
         map.remove(KEY);
     }
@@ -55,9 +54,7 @@ pub(super) fn apply_placement(stamp: &Stamp, metadata: &mut Value) -> Option<Str
     }
 }
 
-/// Whether `id` is one the memory API stores and forgets facts under.
-#[doc(hidden)]
-pub fn valid_id(id: &str) -> bool {
+fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= MAX_ID_BYTES
         && !id.chars().any(char::is_control)
@@ -221,7 +218,7 @@ impl Memory {
             let Some(before) = self.planning_revision()? else {
                 continue;
             };
-            match self.remember_at_revision_with_limit(inputs.clone(), &[], now, before, limit) {
+            match self.remember_at_revision_with_limit(inputs.clone(), now, before, limit) {
                 Ok(Some(outcomes)) => return Ok(outcomes),
                 Ok(None) => {}
                 Err(error) => return Err(error),
@@ -233,23 +230,18 @@ impl Memory {
         .into())
     }
 
-    /// `consolidated` names, per input, the facts consolidation made it from. Recorded as
-    /// lineage without entering the payload hash, so a run over summaries stored before
-    /// lineage was recorded stays idempotent.
     pub(super) fn remember_at_revision(
         &self,
         inputs: Vec<RememberInput>,
-        consolidated: &[Vec<String>],
         now: Millis,
         before: u64,
     ) -> Result<Option<Vec<Remembered>>> {
-        self.remember_at_revision_with_limit(inputs, consolidated, now, before, None)
+        self.remember_at_revision_with_limit(inputs, now, before, None)
     }
 
     fn remember_at_revision_with_limit(
         &self,
         inputs: Vec<RememberInput>,
-        consolidated: &[Vec<String>],
         now: Millis,
         before: u64,
         limit: Option<u64>,
@@ -267,8 +259,7 @@ impl Memory {
             let mut positions = HashSet::new();
             for (index, input) in inputs.into_iter().enumerate() {
                 let turn = input.turn.clone();
-                let made_from = consolidated.get(index).map_or(&[][..], Vec::as_slice);
-                let fact = match self.plan_one(&planned, input, made_from, now) {
+                let fact = match self.plan_one(&planned, input, now) {
                     Ok(fact) => fact,
                     Err(error) => return Err(name_turn(error, turn.is_some(), index)),
                 };
@@ -385,7 +376,6 @@ impl Memory {
         &self,
         earlier: &[Planned],
         mut input: RememberInput,
-        made_from: &[String],
         now: Millis,
     ) -> Result<Planned> {
         check!(
@@ -434,17 +424,6 @@ impl Memory {
             explicit.len() <= MAX_LINKS,
             "at most {MAX_LINKS} supersedes"
         );
-        // A set, and no further than the bound: a list is as long as the caller made it.
-        let mut sources = BTreeSet::new();
-        for id in input.derived_from.iter().flatten() {
-            check!(valid_id(id), "derivedFrom holds an invalid fact id");
-            sources.insert(id.clone());
-            check!(
-                sources.len() <= MAX_LINKS,
-                "at most {MAX_LINKS} derivedFrom"
-            );
-        }
-        let sources: Vec<String> = sources.into_iter().collect();
         if let Some(turn) = &input.turn {
             let session = &turn.session_id;
             check!(
@@ -489,10 +468,6 @@ impl Memory {
                 turn.role.name().as_bytes(),
             ]);
         }
-        let derived = sources.join("\u{1}");
-        if !sources.is_empty() {
-            parts.extend([b"derived".as_slice(), derived.as_bytes()]);
-        }
         let hash = stable_hash(&parts);
         let id = match input.id.as_deref() {
             Some(id) => {
@@ -508,10 +483,6 @@ impl Memory {
             },
         };
         check!(!explicit.contains(&id), "a fact cannot supersede itself");
-        check!(
-            !sources.contains(&id),
-            "a fact cannot be derived from itself"
-        );
 
         let mut replaces = false;
         let mut previous = None;
@@ -646,24 +617,7 @@ impl Memory {
             );
         }
 
-        // After the idempotent return: a retry must succeed once a source is forgotten.
-        for source in &sources {
-            let stored = match self.core.get_document_info(source)? {
-                Some(info) => Stamp::from_parts(&info.version, &info.metadata).is_some(),
-                None => false,
-            };
-            check!(
-                stored || earlier.iter().any(|fact| &fact.id == source),
-                "derivedFrom names {source:?}, which is not a stored fact or an earlier input"
-            );
-        }
-        let mut derived = sources.clone();
-        for source in made_from.iter().filter(|source| **source != id) {
-            push_unique(&mut derived, source.clone());
-        }
-        derived.sort_unstable();
-        derived.truncate(MAX_LINKS);
-        let mut stamp = Stamp {
+        let stamp = Stamp {
             ingest: now,
             event: input.event_time,
             valid_from: input.valid_from,
@@ -674,19 +628,9 @@ impl Memory {
             entities,
             hash: Some(hash),
             turn: input.turn.clone(),
-            derived: (!derived.is_empty()).then_some(derived),
         };
         let mut metadata = Value::Object(user_metadata);
-        let mut version = apply_placement(&stamp, &mut metadata);
-        // A consolidation too large to list its sources twice keeps them in `supersedes`,
-        // which a summary with a default id is read from.
-        if sources.is_empty()
-            && stamp.derived.is_some()
-            && serde_json::to_vec(&metadata)?.len() > MAX_METADATA_BYTES
-        {
-            stamp.derived = None;
-            version = apply_placement(&stamp, &mut metadata);
-        }
+        let version = apply_placement(&stamp, &mut metadata);
         let document = DocumentInput {
             id: id.clone(),
             text: input.text.clone(),
@@ -714,5 +658,328 @@ impl Memory {
             previous,
             document: Some(document),
         })
+    }
+
+    /// Removes facts. Idempotent: repeating a call removes nothing more. Removal is one
+    /// journal transaction per 4096 facts, so a crash between transactions leaves a prefix
+    /// removed and the same call finishes the rest.
+    ///
+    /// Without `include_chain` only the matched facts go, and a removed successor makes its
+    /// predecessor current again. The text segment is zeroed and synced before this returns.
+    ///
+    /// With `purge` (the default) the delete is also recorded durably as a purge before it
+    /// commits, so a crash cannot leave the deleted text without an obligation to erase it.
+    /// With `synchronous` the store then compacts and overwrites what the compaction replaced
+    /// before returning (`purged` is `true`: no file keeps the deleted text). Otherwise the
+    /// scrub is deferred: it runs when `DEFERRED_BATCH` purges are waiting, at the next
+    /// `compact`, `compact_scrubbing` or open, whichever comes first, and covers every
+    /// deferred purge at once (`purged` is `false` unless this call ran it). Without `purge`
+    /// the journal keeps the deleted frames until some later compaction.
+    pub fn forget(&self, scope: &ForgetScope, options: &ForgetOptions) -> Result<ForgetReport> {
+        if let ForgetScope::Episode { episode } = scope {
+            return self.forget_episode(episode, options);
+        }
+        let mut completed = BTreeSet::new();
+        for _ in 0..WRITE_ATTEMPTS {
+            let Some(before) = self.planning_revision()? else {
+                continue;
+            };
+            match self.forget_at_revision(scope, options, before, &mut completed) {
+                Ok(Some(report)) => return Ok(report),
+                Ok(None) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Err(MemoryError::Concurrent(
+            "memory changed during forgetting; retry to finish any committed prefix".into(),
+        )
+        .into())
+    }
+
+    /// Ends a purge whose deletes committed: scrubs now when asked to, otherwise leaves the
+    /// durable ticket for the next scrubbing compaction. Whether the text is erased.
+    fn end_purge(&self, ticket: crate::core::PurgeTicket, options: &ForgetOptions) -> Result<bool> {
+        if options.synchronous {
+            self.core.finish_purge(ticket)?;
+            Ok(true)
+        } else {
+            self.core.defer_purge(ticket)
+        }
+    }
+
+    pub(super) fn forget_at_revision(
+        &self,
+        scope: &ForgetScope,
+        options: &ForgetOptions,
+        before: u64,
+        completed: &mut BTreeSet<String>,
+    ) -> Result<Option<ForgetReport>> {
+        let mut ids = self.resolve_scope(scope)?;
+        if options.include_chain {
+            let index = self.index.read();
+            let mut chained = BTreeSet::new();
+            for id in &ids {
+                chained.extend(index.component(id));
+            }
+            ids = chained;
+        }
+        let mut stamps: Vec<(String, Stamp)> = Vec::new();
+        for id in &ids {
+            if let Some(info) = self.core.get_document_info(id)? {
+                stamps.push((
+                    id.clone(),
+                    Stamp::from_parts(&info.version, &info.metadata).unwrap_or_default(),
+                ));
+            }
+        }
+        let forgotten: Vec<String> = stamps.iter().map(|(id, _)| id.clone()).collect();
+        if options.dry_run || forgotten.is_empty() {
+            if !self.core.memory_revision_matches(before) {
+                return Ok(None);
+            }
+            let forgotten = if options.dry_run {
+                forgotten
+            } else {
+                completed.iter().cloned().collect()
+            };
+            let purged = if !options.dry_run && !completed.is_empty() {
+                crate::core::error::after_commit(
+                    "forgotten-text synchronization",
+                    self.core.sync_text_segment(),
+                )?;
+                let purged = if options.purge {
+                    // The deletes are already committed (an earlier attempt), so the purge
+                    // can be marked and ended in one step.
+                    let ticket = self.core.mark_purge_pending()?;
+                    crate::core::error::after_commit(
+                        "forgotten-data purge",
+                        self.end_purge(ticket, options),
+                    )?
+                } else {
+                    false
+                };
+                if let Some(observer) = &self.observer {
+                    observer.on_forgotten(&forgotten);
+                }
+                purged
+            } else {
+                false
+            };
+            return Ok(Some(ForgetReport {
+                forgotten,
+                dry_run: options.dry_run,
+                purged,
+            }));
+        }
+        let ticket = if options.purge {
+            // Durable before the first delete commits, so a crash from here on is finished by
+            // the next open.
+            Some(self.core.mark_purge_pending()?)
+        } else {
+            None
+        };
+        let rewrites = self.bridge_survivors(&forgotten)?;
+        let mut revision = before;
+        let mut commits = 0;
+        // Survivors are re-linked before anything is deleted: a crash between the two leaves
+        // extra but valid links, and the same call finishes the job.
+        for batch in rewrites.chunks(MAX_BATCH) {
+            if !self
+                .core
+                .change_memory_documents(batch.to_vec(), &[], revision)?
+            {
+                return Ok(None);
+            }
+            revision = revision.wrapping_add(1);
+            commits += 1;
+        }
+        for batch in forgotten.chunks(MAX_BATCH) {
+            if !self
+                .core
+                .change_memory_documents(Vec::new(), batch, revision)?
+            {
+                return Ok(None);
+            }
+            completed.extend(batch.iter().cloned());
+            revision = revision.wrapping_add(1);
+            commits += 1;
+        }
+        crate::core::error::after_commit(
+            "forgotten-text synchronization",
+            self.core.sync_text_segment(),
+        )?;
+        if rewrites.is_empty() {
+            self.settle(before, commits, |index| {
+                for (id, stamp) in &stamps {
+                    index.remove(id, stamp);
+                }
+                true
+            });
+        } else {
+            self.index.write().revision = None;
+        }
+        let mut purged = false;
+        if let Some(ticket) = ticket {
+            purged = crate::core::error::after_commit(
+                "forgotten-data purge",
+                self.end_purge(ticket, options),
+            )?;
+            if purged {
+                self.index.write().revision = None;
+            }
+        }
+        let forgotten: Vec<String> = completed.iter().cloned().collect();
+        if let Some(observer) = &self.observer {
+            observer.on_forgotten(&forgotten);
+        }
+        Ok(Some(ForgetReport {
+            forgotten,
+            dry_run: false,
+            purged,
+        }))
+    }
+
+    /// Rewrites of the surviving facts whose links run through facts about to be removed, so
+    /// that removing a fact from the middle of a chain does not make an older version current
+    /// again: each survivor that superseded a removed fact now supersedes what that fact did.
+    fn bridge_survivors(&self, forgotten: &[String]) -> Result<Vec<DocumentInput>> {
+        let dead: BTreeSet<String> = forgotten.iter().cloned().collect();
+        let index = self.index.read();
+        let mut affected: BTreeSet<String> = BTreeSet::new();
+        for id in forgotten {
+            affected.extend(
+                index
+                    .edges(id)
+                    .iter()
+                    .map(|edge| &edge.by)
+                    // An older fact that arrived late names its superseder.
+                    .chain(index.direct_predecessors(id))
+                    .filter(|other| !dead.contains(*other))
+                    .cloned(),
+            );
+        }
+        drop(index);
+        let mut rewrites = Vec::new();
+        for survivor in affected {
+            let Some(parts) = self.core.document_parts(&survivor)? else {
+                continue;
+            };
+            let Some(mut stamp) = Stamp::from_parts(&parts.version, &parts.metadata) else {
+                continue;
+            };
+            let mut supersedes: BTreeSet<String> = stamp
+                .supersedes
+                .iter()
+                .filter(|id| !dead.contains(*id))
+                .cloned()
+                .collect();
+            // Only a fact that superseded a removed one takes over what that one superseded.
+            let superseded_dead = {
+                let index = self.index.read();
+                index
+                    .direct_predecessors(&survivor)
+                    .iter()
+                    .any(|id| dead.contains(id))
+            };
+            if superseded_dead {
+                supersedes.extend(self.index.read().bridge(&survivor, &dead));
+            }
+            let supersedes: Vec<String> = supersedes.into_iter().collect();
+            let hints: Vec<String> = stamp
+                .superseded_by
+                .iter()
+                .filter(|id| !dead.contains(*id))
+                .cloned()
+                .collect();
+            let mut current = stamp.supersedes.clone();
+            current.sort_unstable();
+            if supersedes == current && hints == stamp.superseded_by {
+                continue;
+            }
+            stamp.supersedes = supersedes;
+            stamp.superseded_by = hints;
+            let mut metadata = parts.metadata;
+            let version = apply_placement(&stamp, &mut metadata);
+            rewrites.push(DocumentInput {
+                id: survivor,
+                text: parts.text.unwrap_or_default(),
+                source_uri: parts.source_uri,
+                version,
+                metadata: Some(metadata),
+                chunk_words: Some(CHUNK_WORDS),
+                overlap_words: Some(0),
+                store_text: Some(true),
+                embeddings: parts.embedding.map(|embedding| vec![embedding]),
+                title_weight: None,
+            });
+        }
+        Ok(rewrites)
+    }
+
+    fn resolve_scope(&self, scope: &ForgetScope) -> Result<BTreeSet<String>> {
+        match scope {
+            ForgetScope::Episode { .. } => Ok(BTreeSet::new()),
+            ForgetScope::Ids { ids } => {
+                check!(
+                    ids.iter().all(|id| valid_id(id)),
+                    "ids must be valid fact ids"
+                );
+                Ok(ids.iter().cloned().collect())
+            }
+            ForgetScope::Subject { subject } => Ok(self
+                .index
+                .read()
+                .subject_ids(subject.trim())
+                .into_iter()
+                .collect()),
+            ForgetScope::Entity { entity } => Ok(self
+                .index
+                .read()
+                .entity_ids(entity.trim())
+                .iter()
+                .cloned()
+                .collect()),
+            ForgetScope::IngestedBefore { time } => {
+                self.scan_ids(|_, stamp| stamp.is_some_and(|stamp| stamp.ingest < *time))
+            }
+            ForgetScope::EventBefore { time } => self.scan_ids(|_, stamp| {
+                stamp.is_some_and(|stamp| {
+                    stamp.event.or(stamp.valid_from).unwrap_or(stamp.ingest) < *time
+                })
+            }),
+            ForgetScope::Matching { filter } => {
+                let Some(filter) = filter.as_object().filter(|f| !f.is_empty()) else {
+                    invalid!("filter must be a non-empty JSON object");
+                };
+                check!(
+                    !filter.contains_key(KEY),
+                    "metadata key {KEY:?} is reserved"
+                );
+                let mut ids = BTreeSet::new();
+                self.core.try_scan_documents(None, None, |document| {
+                    if Stamp::from_parts(document.version, document.metadata).is_some()
+                        && filter
+                            .iter()
+                            .all(|(key, value)| document.metadata.get(key) == Some(value))
+                    {
+                        ids.insert(document.id.to_owned());
+                    }
+                    Ok(())
+                })?;
+                Ok(ids)
+            }
+        }
+    }
+
+    fn scan_ids(&self, keep: impl Fn(&str, Option<&Stamp>) -> bool) -> Result<BTreeSet<String>> {
+        let mut ids = BTreeSet::new();
+        self.core.try_scan_documents(None, None, |document| {
+            let stamp = Stamp::from_parts(document.version, document.metadata);
+            if stamp.is_some() && keep(document.id, stamp.as_ref()) {
+                ids.insert(document.id.to_owned());
+            }
+            Ok(())
+        })?;
+        Ok(ids)
     }
 }

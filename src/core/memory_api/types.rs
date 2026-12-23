@@ -159,11 +159,6 @@ pub struct RememberInput {
     /// Stores the fact as a conversation turn.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub turn: Option<Turn>,
-    /// Ids of the facts this one was made from, at most 256: each a stored fact or an earlier
-    /// fact of the same call. A forget with `include_derived` follows them.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "server", schemars(length(max = 256)))]
-    pub derived_from: Option<Vec<String>>,
 }
 
 /// What `remember` did with one fact.
@@ -584,9 +579,6 @@ pub struct FactRecord {
     /// Present when the fact is a conversation turn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn: Option<TurnView>,
-    /// The facts this one was derived from.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub derived_from: Vec<String>,
 }
 
 /// What `forget` removes.
@@ -634,15 +626,6 @@ pub struct ForgetOptions {
     /// deferred delete in one compaction. A compaction costs time that grows with the store, so
     /// one per delete does not scale.
     pub synchronous: bool,
-    /// Also remove every fact derived, directly or not, from a removed one. A fact with
-    /// several sources goes when any of them does. Default: `false`.
-    pub include_derived: bool,
-    /// Also remove every fact a matched one superseded, directly or not, so that removing the
-    /// latest version does not make an older one current. Default: `false`.
-    pub include_predecessors: bool,
-    /// Report the surviving facts that still hold distinctive terms of the removed text
-    /// (see [`ForgetReport::residual`]). Reads every stored fact. Default: `false`.
-    pub residual_check: bool,
 }
 
 impl Default for ForgetOptions {
@@ -652,9 +635,6 @@ impl Default for ForgetOptions {
             dry_run: false,
             purge: true,
             synchronous: false,
-            include_derived: false,
-            include_predecessors: false,
-            residual_check: false,
         }
     }
 }
@@ -669,24 +649,6 @@ pub struct ForgetReport {
     /// The deleted text is in no file of the store. `false` after a deferred purge (see
     /// [`ForgetOptions::synchronous`]) until the scrubbing compaction that covers it ends.
     pub purged: bool,
-    /// Surviving facts that were superseded and are current again because of this call,
-    /// sorted. Omitted when there are none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub revived: Vec<String>,
-    /// Surviving facts derived, directly or not, from a removed one, sorted: they may repeat
-    /// it. Omitted when there are none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub derived_kept: Vec<String>,
-    /// Present only with [`ForgetOptions::residual_check`]: surviving facts that hold a
-    /// distinctive term of the removed text, most such terms first, at most 100. A term is
-    /// distinctive when few surviving facts hold it (one in a thousand, at least 3 and at
-    /// most 64). Only fact text is compared, so a paraphrase is not found.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub residual: Option<Vec<String>>,
-    /// The residual check is incomplete: more than 4096 terms or 100 facts, or it could not
-    /// read the store, in which case `residual` is absent.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub residual_truncated: bool,
 }
 
 /// What a consolidation run did or would do.

@@ -13,7 +13,7 @@ const text: Validator = value => v.string(value, 'text', 64 * 1024)
 const optionalString: Validator = value => v.string(value, 'string')
 const filter: Validator = value => v.json(v.record(value, 'filter'))
 const bool: Validator = value => v.boolean(value, 'option')
-const rememberKeys = ['id', 'eventTime', 'validFrom', 'validTo', 'subject', 'supersedes', 'entities', 'metadata', 'embedding', 'sourceUri', 'turn', 'derivedFrom']
+const rememberKeys = ['id', 'eventTime', 'validFrom', 'validTo', 'subject', 'supersedes', 'entities', 'metadata', 'embedding', 'sourceUri', 'turn']
 const turnKeys = ['role', 'text', 'eventTime', 'id', 'metadata', 'entities', 'embedding', 'sourceUri']
 const turnRoles = ['user', 'assistant', 'system', 'tool']
 const recallKeys = ['k', 'asOf', 'knownAt', 'history', 'subject', 'entities', 'filter', 'embedding', 'lexicalWeight', 'semanticWeight', 'minSemanticScore', 'fusion', 'candidateLimit', 'explain', 'roles', 'roleWeights', 'tokenBudget', 'passageTokens', 'dedupe', 'neighbors', 'order']
@@ -73,7 +73,6 @@ function fact(source: Input, content: unknown): Input {
   copy(source, out, 'embedding', v.vector)
   copy(source, out, 'sourceUri', optionalString)
   copy(source, out, 'turn', turn)
-  copy(source, out, 'derivedFrom', links)
   if (typeof out.validFrom === 'number' && typeof out.validTo === 'number' && out.validFrom >= out.validTo) throw new RangeError('validFrom must be before validTo')
   return out
 }
@@ -106,17 +105,12 @@ function recall(source: Input, query: unknown): Input {
   return out
 }
 
-const lineageOptions = ['includeDerived', 'includePredecessors', 'residualCheck'] as const
-
 function forgetOptions(options: Input, dryRun: boolean): Input {
   return {
     includeChain: options.includeChain === undefined ? false : v.boolean(options.includeChain, 'includeChain'),
     dryRun: options.dryRun === undefined ? dryRun : v.boolean(options.dryRun, 'dryRun'),
     purge: options.purge === undefined ? false : v.boolean(options.purge, 'purge'),
     ...(options.synchronous === undefined ? {} : { synchronous: v.boolean(options.synchronous, 'synchronous') }),
-    // Sent only when set: an older server rejects keys it does not know.
-    ...Object.fromEntries(lineageOptions.filter(name => options[name] !== undefined)
-      .map(name => [name, v.boolean(options[name], name)])),
   }
 }
 
@@ -308,7 +302,7 @@ export class MemoryClient {
       v.record(source, 'forget scope', ['kind', 'time'])
       chosen = { kind, time: time(source.time) }
     }
-    const settings = v.record(options, 'forget options', ['includeChain', 'dryRun', 'purge', 'synchronous', 'signal', ...lineageOptions])
+    const settings = v.record(options, 'forget options', ['includeChain', 'dryRun', 'purge', 'synchronous', 'signal'])
     return this.#transport.request('POST', '/api/v1/memory/forget', { scope: chosen, ...forgetOptions(settings, false) }, v.signal(settings.signal), response<T.ForgetReport>(schemas.forgotten))
   }
 
@@ -321,7 +315,7 @@ export class MemoryClient {
   }
 
   async applyForgetting(options: T.ForgetOptions = {}): Promise<T.ForgetReport> {
-    const source = v.record(options, 'forgetting options', ['includeChain', 'dryRun', 'purge', 'synchronous', 'signal', ...lineageOptions])
+    const source = v.record(options, 'forgetting options', ['includeChain', 'dryRun', 'purge', 'synchronous', 'signal'])
     return this.#transport.request('POST', '/api/v1/memory/applyForgetting', forgetOptions(source, true), v.signal(source.signal), response<T.ForgetReport>(schemas.forgotten))
   }
 

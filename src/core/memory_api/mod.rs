@@ -50,12 +50,8 @@ pub mod contract;
 #[cfg(feature = "conversation-memory")]
 mod conversation;
 mod experience;
-mod forget;
-#[doc(hidden)]
-pub use write::valid_id;
 mod index;
 mod json;
-mod lineage;
 mod maintenance;
 mod policy;
 mod recall;
@@ -86,9 +82,7 @@ pub fn default_turn_id(session_id: &str, position: u32) -> String {
 
 #[cfg(feature = "conversation-memory")]
 pub use conversation::*;
-#[doc(hidden)]
 pub use json::OPERATIONS;
-#[doc(hidden)]
 pub use policy::*;
 pub use types::*;
 

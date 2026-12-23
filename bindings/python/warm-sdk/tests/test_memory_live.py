@@ -140,32 +140,3 @@ def test_conversation_turns_are_idempotent_linked_and_filtered_by_role(server):
         with pytest.raises(MemoryError) as conflict:
             memory.remember_conversation("s", [{"role": "user", "text": "changed"}], start_position=1)
         assert conflict.value.status == 409
-
-
-def test_lineage_options_and_report_fields_round_trip(server):
-    with WarmClient(url=server, api_key=API_KEY, tenant_id=uuid.uuid4().hex) as client:
-        memory = client.memory
-        memory.remember("gate code 4411", id="old")
-        memory.remember("passport number K9931", id="new", supersedes=["old"])
-        memory.remember_many([
-            {"id": "note", "text": "summary: passport renewed", "derived_from": ["new"]},
-            {"id": "copy", "text": "K9931 again"},
-        ])
-        assert memory.get("note").derived_from == ["new"]
-        dry = memory.forget(ids=["new"], dry_run=True, residual_check=True)
-        assert (dry.revived, dry.derived_kept, dry.residual) == (["old"], ["note"], ["copy", "note"])
-        assert not dry.residual_truncated
-        done = memory.forget(ids=["new"], include_derived=True, include_predecessors=True, synchronous=True)
-        assert done.forgotten == ["new", "note", "old"] and done.residual is None
-
-
-def test_async_derived_from_and_cascade(server):
-    async def run():
-        async with AsyncWarmClient(url=server, api_key=API_KEY, tenant_id=uuid.uuid4().hex) as client:
-            memory = client.memory
-            await memory.remember("source", id="a")
-            await memory.remember("summary", id="s", derived_from=["a"])
-            assert (await memory.get("s")).derived_from == ["a"]
-            report = await memory.forget(ids=["a"], include_derived=True)
-            assert report.forgotten == ["a", "s"]
-    asyncio.run(run())

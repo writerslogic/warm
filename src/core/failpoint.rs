@@ -41,7 +41,7 @@ pub(crate) fn hit(_name: &'static str) -> io::Result<()> {
 #[cfg(feature = "failpoints")]
 pub(crate) use enabled::hit;
 #[cfg(feature = "failpoints")]
-pub use enabled::{arm, disarm, hits, on_first};
+pub use enabled::{arm, disarm, hits};
 
 #[cfg(feature = "failpoints")]
 mod enabled {
@@ -54,16 +54,6 @@ mod enabled {
         at: Option<(Fault, u64, bool)>,
         trace: Option<std::path::PathBuf>,
         env_read: bool,
-    }
-
-    type Hook = Box<dyn FnOnce() + Send>;
-
-    static HOOK: Mutex<Option<(&'static str, Hook)>> = Mutex::new(None);
-
-    /// Runs `hook` when the point `name` is next reached, on the thread that reaches it, so a
-    /// test can write between two transactions. It replaces any hook not yet run.
-    pub fn on_first(name: &'static str, hook: impl FnOnce() + Send + 'static) {
-        *HOOK.lock().unwrap_or_else(|e| e.into_inner()) = Some((name, Box::new(hook)));
     }
 
     static STATE: Mutex<State> = Mutex::new(State {
@@ -123,13 +113,6 @@ mod enabled {
     }
 
     pub(crate) fn hit(name: &'static str) -> io::Result<()> {
-        let hook = {
-            let mut hook = HOOK.lock().unwrap_or_else(|e| e.into_inner());
-            hook.take_if(|(at, _)| *at == name)
-        };
-        if let Some((_, hook)) = hook {
-            hook();
-        }
         let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
         if !state.env_read {
             state.env_read = true;

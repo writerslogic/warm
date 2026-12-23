@@ -169,7 +169,6 @@ export interface RememberOptions extends RequestOptions {
   embedding?: readonly number[] | null
   sourceUri?: string | null
   turn?: Turn | null
-  derivedFrom?: readonly string[] | null
 }
 export type RememberInput = Omit<RememberOptions, 'signal'> & { text: string }
 export interface RecallOptions extends RequestOptions {
@@ -277,7 +276,6 @@ export interface FactRecord {
   supersededBy: string[]
   metadata: JsonValue
   turn?: TurnView
-  derivedFrom?: string[]
 }
 export interface Recalled extends Omit<FactRecord, 'effectiveFrom'> {
   score: number
@@ -299,23 +297,7 @@ export interface ForgetOptions extends RequestOptions {
   purge?: boolean
   /** With `purge`, scrub before returning, so `purged` is true; by default the scrub is deferred. */
   synchronous?: boolean
-  /** Also remove every fact derived, directly or not, from a removed one. */
-  includeDerived?: boolean
-  /** Also remove every fact a matched one superseded, so no older version becomes current. */
-  includePredecessors?: boolean
-  /** Report surviving facts that still hold distinctive terms of the removed text. */
-  residualCheck?: boolean
 }
 export interface ConsolidateOptions extends RequestOptions { dryRun?: boolean; allowDestructive?: boolean }
-export interface ForgetReport {
-  forgotten: string[]
-  dryRun: boolean
-  purged: boolean
-  revived?: string[]
-  derivedKept?: string[]
-  /** Present with `residualCheck`, at most 100. */
-  residual?: string[]
-  /** The residual check is incomplete: a limit, or the store could not be read. */
-  residualTruncated?: boolean
-}
+export interface ForgetReport { forgotten: string[]; dryRun: boolean; purged: boolean }
 export interface ConsolidationReport { created: Remembered[]; forgotten: string[]; dryRun: boolean }

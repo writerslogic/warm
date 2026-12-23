@@ -12,8 +12,7 @@ use anyhow::Result;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Bound;
 
-use super::forget::lineage;
-use super::stamp::{memory_sources, Stamp};
+use super::stamp::Stamp;
 use super::types::{Millis, Turn, TurnRole, TurnView};
 use crate::core::engine::memory_access::DocumentView;
 use crate::core::WarmCore;
@@ -53,8 +52,6 @@ pub(crate) struct Index {
     by_subject: HashMap<String, Vec<Member>>,
     by_entity: HashMap<String, Vec<String>>,
     sessions: HashMap<String, BTreeMap<u32, Slot>>,
-    /// For each source, the facts derived from it, whether or not the source is stored.
-    derived: HashMap<String, BTreeSet<String>>,
 }
 
 impl Index {
@@ -80,9 +77,6 @@ impl Index {
                     .iter()
                     .map(|(at, s)| format!("turn {session} {at} {s:?}")),
             );
-        }
-        for (source, ids) in &self.derived {
-            out.extend(ids.iter().map(|id| format!("derived {source} {id}")));
         }
         out.sort_unstable();
         out
@@ -256,12 +250,6 @@ impl Index {
                 ids.push(id.to_owned());
             }
         }
-        for source in stamp.sources(id) {
-            self.derived
-                .entry(source.clone())
-                .or_default()
-                .insert(id.to_owned());
-        }
         if let Some(turn) = &stamp.turn {
             self.sessions
                 .entry(turn.session_id.clone())
@@ -274,48 +262,6 @@ impl Index {
                         ingest: stamp.ingest,
                     },
                 );
-        }
-    }
-
-    /// Applies what a forget changed in a survivor's lineage.
-    pub(crate) fn relink(&mut self, id: &str, old: &Stamp, new: &Stamp) {
-        let effective = new.effective_from();
-        for gone in old
-            .supersedes
-            .iter()
-            .filter(|o| !new.supersedes.contains(o))
-        {
-            if let Some(edges) = self.superseded_by.get_mut(gone) {
-                edges.retain(|edge| edge.by != id);
-                if edges.is_empty() {
-                    self.superseded_by.remove(gone);
-                }
-            }
-            if let Some(olds) = self.predecessors.get_mut(id) {
-                olds.retain(|o| o != gone);
-                if olds.is_empty() {
-                    self.predecessors.remove(id);
-                }
-            }
-        }
-        for added in new
-            .supersedes
-            .iter()
-            .filter(|o| !old.supersedes.contains(o))
-        {
-            self.add_edge(added, id, effective, new.ingest);
-        }
-        for source in old.sources(id) {
-            if let Some(ids) = self.derived.get_mut(source) {
-                ids.remove(id);
-                if ids.is_empty() {
-                    self.derived.remove(source);
-                }
-            }
-        }
-        for source in new.sources(id) {
-            let ids = self.derived.entry(source.clone()).or_default();
-            ids.insert(id.to_owned());
         }
     }
 
@@ -360,15 +306,6 @@ impl Index {
                 }
             }
         }
-        // Only what this fact derives from: what derives from it still names it.
-        for source in stamp.sources(id) {
-            if let Some(ids) = self.derived.get_mut(source) {
-                ids.remove(id);
-                if ids.is_empty() {
-                    self.derived.remove(source);
-                }
-            }
-        }
         if let Some(turn) = &stamp.turn {
             if let Some(slots) = self.sessions.get_mut(&turn.session_id) {
                 if slots.get(&turn.position).is_some_and(|slot| slot.id == id) {
@@ -381,11 +318,6 @@ impl Index {
         }
     }
 
-    /// Facts derived from `id`, directly.
-    pub(crate) fn dependents(&self, id: &str) -> impl Iterator<Item = &String> {
-        self.derived.get(id).into_iter().flatten()
-    }
-
     /// Facts `id` supersedes, directly.
     pub(crate) fn direct_predecessors(&self, id: &str) -> &[String] {
         self.predecessors.get(id).map_or(&[], Vec::as_slice)
@@ -395,6 +327,25 @@ impl Index {
     pub(crate) fn supersedes_transitively(&self, from: &str, target: &str) -> bool {
         self.walk(from, |index, id| index.direct_predecessors(id).to_vec())
             .contains(target)
+    }
+
+    /// The surviving facts `start` supersedes once the facts in `dead` are gone: its direct
+    /// predecessors, with each dead one replaced by what it superseded, transitively.
+    pub(crate) fn bridge(&self, start: &str, dead: &BTreeSet<String>) -> BTreeSet<String> {
+        let mut survivors = BTreeSet::new();
+        let mut seen = HashSet::new();
+        let mut stack: Vec<String> = self.direct_predecessors(start).to_vec();
+        while let Some(next) = stack.pop() {
+            if !seen.insert(next.clone()) {
+                continue;
+            }
+            if dead.contains(&next) {
+                stack.extend(self.direct_predecessors(&next).iter().cloned());
+            } else {
+                survivors.insert(next);
+            }
+        }
+        survivors
     }
 
     /// Every fact `id` supersedes, directly or not.
@@ -446,39 +397,21 @@ impl Index {
 
     /// Rebuilds the index from the store's documents.
     pub(crate) fn rebuild(core: &WarmCore) -> Result<Self> {
-        let indexed = |id: &str, stamp: &Stamp| {
-            stamp.windowed()
-                || stamp.subject.is_some()
-                || !stamp.supersedes.is_empty()
-                || !stamp.superseded_by.is_empty()
-                || !stamp.entities.is_empty()
-                || stamp.turn.is_some()
-                || !stamp.sources(id).is_empty()
-        };
         let mut stamps: Vec<(String, Stamp)> = Vec::new();
-        // MCP memories that name sources: whether one is a memory is read after the scan.
-        let mut memories = Vec::new();
         let revision = core.try_scan_documents(None, None, |document: DocumentView<'_>| {
-            if memory_sources(document.metadata).is_some() {
-                memories.push((
-                    document.id.to_owned(),
-                    document.version.to_owned(),
-                    document.metadata.clone(),
-                ));
-            } else if let Some(stamp) = Stamp::from_parts(document.version, document.metadata) {
-                if indexed(document.id, &stamp) {
+            if let Some(stamp) = Stamp::from_parts(document.version, document.metadata) {
+                if stamp.windowed()
+                    || stamp.subject.is_some()
+                    || !stamp.supersedes.is_empty()
+                    || !stamp.superseded_by.is_empty()
+                    || !stamp.entities.is_empty()
+                    || stamp.turn.is_some()
+                {
                     stamps.push((document.id.to_owned(), stamp));
                 }
             }
             Ok(())
         })?;
-        for (id, version, metadata) in memories {
-            if let Some(stamp) = lineage(core, &id, &version, &metadata)? {
-                if indexed(&id, &stamp) {
-                    stamps.push((id, stamp));
-                }
-            }
-        }
         let known: HashMap<&str, (Millis, Millis)> = stamps
             .iter()
             .map(|(id, stamp)| (id.as_str(), (stamp.effective_from(), stamp.ingest)))

@@ -82,7 +82,6 @@ pub const MAX_TAG_CHARS: usize = 64;
 pub const MAX_QUERY_BYTES: usize = 4096;
 /// Prefix of metadata keys the server owns; callers cannot set them.
 pub const RESERVED: &str = "hms.";
-pub const MAX_DERIVED_FROM: usize = 256;
 pub const MAX_SESSION_BYTES: usize = 256;
 pub const MAX_TURNS: usize = 1024;
 /// Text and metadata bytes of one turn batch, below the engine's one-frame write limit.
@@ -106,9 +105,6 @@ pub struct Memory {
     /// Present for a conversation turn.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub turn: Option<Turn>,
-    /// The memories this one was derived from.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub derived_from: Vec<String>,
 }
 
 /// Where a memory sits in a conversation.
@@ -161,8 +157,6 @@ pub struct RememberReq {
     pub if_version: Option<String>,
     pub create_only: bool,
     pub allow_empty: bool,
-    /// Ids of the memories this one was made from.
-    pub derived_from: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -268,26 +262,12 @@ pub struct Page {
 pub struct ForgetReq {
     pub ids: Vec<String>,
     pub prefix: Option<String>,
-    /// Also remove every memory derived from a removed one.
-    pub include_derived: bool,
-    /// Also remove every memory that a removed one superseded, directly or not.
-    pub include_predecessors: bool,
-    /// Report surviving memories that still hold distinctive terms of the removed text.
-    pub residual_check: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ForgetOut {
     pub deleted: usize,
     pub missing: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub revived: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub derived_kept: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub residual: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub residual_truncated: bool,
 }
 
 pub fn validate_id(id: &str) -> Res<()> {
@@ -332,18 +312,6 @@ pub fn validate_metadata(meta: &Map<String, Value>, limits: &Limits) -> Res<()> 
 
 impl RememberReq {
     pub fn validate(&self, limits: &Limits) -> Res<()> {
-        if self.derived_from.len() > MAX_DERIVED_FROM {
-            return Err(Fail::invalid(format!(
-                "at most {MAX_DERIVED_FROM} derived_from ids"
-            )));
-        }
-        for id in &self.derived_from {
-            validate_id(id)?;
-        }
-        // Blank text is not kept, and a memory without its text carries no lineage.
-        if !self.derived_from.is_empty() && self.text.trim().is_empty() {
-            return Err(Fail::invalid("derived_from needs a memory with text"));
-        }
         if self.text.len() > limits.max_text_bytes {
             return Err(Fail::new(
                 "too_large",
@@ -445,7 +413,6 @@ impl TurnItem {
             if_version: None,
             create_only: false,
             allow_empty: false,
-            derived_from: Vec::new(),
         }
     }
 }
@@ -586,7 +553,6 @@ mod tests {
 
     fn remember(text: &str) -> RememberReq {
         RememberReq {
-            derived_from: Vec::new(),
             text: text.into(),
             id: None,
             title: None,
@@ -689,9 +655,6 @@ mod tests {
             ..ListReq::default()
         };
         let forget = |n: usize| ForgetReq {
-            include_predecessors: false,
-            include_derived: false,
-            residual_check: false,
             ids: (0..n).map(|i| format!("id{i}")).collect(),
             prefix: None,
         };

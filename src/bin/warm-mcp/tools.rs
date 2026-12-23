@@ -127,7 +127,6 @@ fn memory_schema() -> Value {
             "created_at": {"type": "integer", "description": "Creation time in Unix milliseconds."},
             "updated_at": {"type": "integer", "description": "Last update time in Unix milliseconds."},
             "version": {"type": "string", "description": "Pass to `remember.if_version` for a conditional update."},
-            "derived_from": {"type": "array", "items": {"type": "string"}, "description": "Present for a memory derived from others."},
             "turn": {"type": "object", "description": "Present for a conversation turn.", "properties": {
                 "session_id": {"type": "string"},
                 "position": {"type": "integer"},
@@ -214,7 +213,6 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
                 "if_version": {"type": "string", "description": "Version from `remember` or `get`; write only if the stored version still matches. Cannot combine with `create_only`."},
                 "create_only": {"type": "boolean", "default": false, "description": "Reject the write if the chosen id already exists; cannot combine with `if_version`."},
                 "allow_empty": {"type": "boolean", "default": false, "description": "Permit blank text for file-like use; otherwise blank text is rejected."},
-                "derived_from": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 256}, "maxItems": 256, "description": "Ids of stored memories this one was made from, for example a summary's sources. `forget` with `include_derived` removes it with any of them. Like the other optional fields, omitted on an update it is cleared."},
                 "session_id": {"type": "string", "minLength": 1, "maxLength": MAX_SESSION_BYTES, "description": "Conversation that `turns` belong to."},
                 "start_position": {"type": "integer", "minimum": 0, "maximum": u32::MAX, "default": 0, "description": "Position of the first turn in its conversation."},
                 "turns": {"type": "array", "minItems": 1, "maxItems": MAX_TURNS, "description": "Instead of `text`: consecutive turns of one conversation, stored together or not at all. Sending the same turns again stores nothing; other content at a stored position is rejected.", "items": {"type": "object", "properties": {
@@ -306,18 +304,11 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
                 "ids": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 256}, "maxItems": limits.max_forget, "description": "Exact memory ids to delete in one call; cannot combine with `prefix`."},
                 "prefix": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Delete every id starting with this prefix; use `list` with the same prefix first."},
                 "confirm": {"type": "boolean", "description": "Set true to authorize prefix deletion; exact ids do not need it."},
-                "include_derived": {"type": "boolean", "default": false, "description": "Also delete every memory derived from a deleted one (see `remember.derived_from`)."},
-                "include_predecessors": {"type": "boolean", "default": false, "description": "Also delete every earlier version a deleted memory superseded, so that none becomes current again."},
-                "residual_check": {"type": "boolean", "default": false, "description": "Report surviving memories that still hold distinctive words of the deleted text. Reads every memory."},
                 "episode": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Remove every observation step of this episode (see `remember.observation`); cannot combine with ids or `prefix`. The text is scrubbed from the snapshot and journal before the call returns."}
             }), &[]),
             "outputSchema": output_schema(json!({
                 "deleted": {"type": "integer", "description": "Number of memories deleted."},
-                "missing": {"type": "array", "items": {"type": "string"}, "description": "Requested ids that were not present."},
-                "revived": {"type": "array", "items": {"type": "string"}, "description": "Facts that are current again because what superseded them was deleted."},
-                "derived_kept": {"type": "array", "items": {"type": "string"}, "description": "Surviving memories derived from a deleted one; they may repeat it."},
-                "residual": {"type": "array", "items": {"type": "string"}, "description": "With `residual_check`: surviving memories holding distinctive words of the deleted text, at most 100."},
-                "residual_truncated": {"type": "boolean", "description": "The residual check reached a limit and its list is incomplete."}
+                "missing": {"type": "array", "items": {"type": "string"}, "description": "Requested ids that were not present."}
             }), &["deleted", "missing"]),
             "annotations": {"title": "Delete memories", "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false}
         }),
@@ -405,8 +396,6 @@ struct RememberArgs {
     create_only: bool,
     #[serde(default)]
     allow_empty: bool,
-    #[serde(default)]
-    derived_from: Vec<String>,
     /// The conversation `turns` belong to.
     session_id: Option<String>,
     start_position: Option<u32>,
@@ -471,12 +460,6 @@ struct ForgetArgs {
     prefix: Option<String>,
     #[serde(default)]
     confirm: bool,
-    #[serde(default)]
-    include_derived: bool,
-    #[serde(default)]
-    include_predecessors: bool,
-    #[serde(default)]
-    residual_check: bool,
     namespace: Option<String>,
 }
 
@@ -561,7 +544,6 @@ pub fn call(
                     || a.if_version.is_some()
                     || a.create_only
                     || a.allow_empty
-                    || !a.derived_from.is_empty()
                 {
                     return Err(Fail::invalid(
                         "turns combine only with session_id, start_position and namespace",
@@ -584,12 +566,7 @@ pub fn call(
                 ));
             }
             if let Some(observation) = a.observation {
-                if a.text.is_some()
-                    || a.id.is_some()
-                    || a.title.is_some()
-                    || !a.tags.is_empty()
-                    || !a.derived_from.is_empty()
-                {
+                if a.text.is_some() || a.id.is_some() || a.title.is_some() || !a.tags.is_empty() {
                     return Err(Fail::invalid(
                         "an observation cannot combine with text, id, title or tags",
                     ));
@@ -609,7 +586,6 @@ pub fn call(
                 if_version: a.if_version,
                 create_only: a.create_only,
                 allow_empty: a.allow_empty,
-                derived_from: a.derived_from,
             };
             req.validate(limits)?;
             let out = backend.remember(&ns, req)?;
@@ -709,11 +685,6 @@ pub fn call(
                         "episode cannot combine with id, ids or prefix",
                     ));
                 }
-                if a.include_derived || a.include_predecessors || a.residual_check {
-                    return Err(Fail::invalid(
-                        "an episode has no lineage: include_derived, include_predecessors and residual_check apply to memories",
-                    ));
-                }
                 let out = backend.forget_episode(&ns, episode)?;
                 return Ok(Output::data(out));
             }
@@ -727,9 +698,6 @@ pub fn call(
             let req = ForgetReq {
                 ids,
                 prefix: a.prefix,
-                include_derived: a.include_derived,
-                include_predecessors: a.include_predecessors,
-                residual_check: a.residual_check,
             };
             req.validate(limits)?;
             let out = backend.forget(&ns, req)?;
@@ -922,7 +890,6 @@ mod tests {
                 .remember(
                     "default",
                     RememberReq {
-                        derived_from: Vec::new(),
                         id: Some(format!("item/{i}")),
                         text: format!("{} é雪\n\"quoted\"\\end", "x".repeat(1200)),
                         title: Some("A title".into()),
@@ -1488,214 +1455,5 @@ mod tests {
             "not_found"
         );
         assert!(found(json!({"query": "harbor ferry", "roles": ["user"]})).is_empty());
-    }
-
-    #[test]
-    fn forget_follows_derived_from_and_reports_what_it_leaves() {
-        let dir = tempfile::tempdir().unwrap();
-        let (backend, mut limits) = export_fixture(dir.path(), 0);
-        limits.max_page = 100;
-        let exposure = exposure(&[], false, false).unwrap();
-        let run = |name: &str, arguments: Value| {
-            let arguments = arguments.as_object().cloned();
-            call(&backend, &exposure, &limits, name, arguments).map(|o| o.structured)
-        };
-        let put = |id: &str, text: &str, from: Value| {
-            run(
-                "remember",
-                json!({"id": id, "text": text, "derived_from": from}),
-            )
-            .unwrap()
-        };
-        put("source", "passport K9931 for quillon", json!([]));
-        put("first", "a note about the trip", json!(["source"]));
-        put("second", "a note about the note", json!(["first"]));
-        put("copy", "quillon carries K9931", json!([]));
-        for (arguments, needle) in [
-            (
-                json!({"text": "x", "derived_from": ["absent"]}),
-                "not a stored memory",
-            ),
-            (
-                json!({"id": "x", "text": "x", "derived_from": ["x"]}),
-                "derived from itself",
-            ),
-        ] {
-            let error = run("remember", arguments).unwrap_err();
-            assert!(error.message.contains(needle), "{}", error.message);
-        }
-        // The lineage is a field of the memory, not user metadata.
-        let got = run("get", json!({"id": "first"})).unwrap();
-        assert_eq!(got["memory"]["derived_from"], json!(["source"]));
-        assert_eq!(got["memory"]["metadata"], json!({}));
-        let listed = run("list", json!({})).unwrap();
-        let lineage: Vec<&Value> = listed["memories"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|memory| memory.get("derived_from").is_some())
-            .collect();
-        assert_eq!(lineage.len(), 2, "{listed}");
-        let error = run("forget", json!({"episode": "e", "include_derived": true})).unwrap_err();
-        assert!(error.message.contains("no lineage"), "{}", error.message);
-
-        // Without the flag: derived memories stay, are reported, and take over the sources.
-        let out = run("forget", json!({"ids": ["first"]})).unwrap();
-        assert_eq!(
-            out,
-            json!({"deleted": 1, "missing": [], "derived_kept": ["second"]})
-        );
-        let out = run(
-            "forget",
-            json!({"ids": ["source", "gone"], "include_derived": true, "residual_check": true}),
-        )
-        .unwrap();
-        assert_eq!(
-            out,
-            json!({"deleted": 2, "missing": ["gone"], "residual": ["copy"]})
-        );
-        assert_eq!(run("list", json!({})).unwrap()["count"], 1);
-        // Nothing to report: the output is what it always was.
-        let out = run("forget", json!({"ids": ["copy"]})).unwrap();
-        assert_eq!(out, json!({"deleted": 1, "missing": []}));
-    }
-
-    #[test]
-    fn a_forget_cascade_larger_than_one_write_completes() {
-        let dir = tempfile::tempdir().unwrap();
-        let (backend, limits) = export_fixture(dir.path(), 0);
-        let exposure = exposure(&[], false, false).unwrap();
-        let run = |name: &str, arguments: Value| {
-            let arguments = arguments.as_object().cloned();
-            call(&backend, &exposure, &limits, name, arguments).map(|o| o.structured)
-        };
-        run("remember", json!({"id": "hub", "text": "hub"})).unwrap();
-        for i in 0..4100 {
-            run(
-                "remember",
-                json!({"id": format!("s{i}"), "text": "spoke", "derived_from": ["hub"]}),
-            )
-            .unwrap();
-        }
-        let out = run("forget", json!({"ids": ["hub"], "include_derived": true})).unwrap();
-        assert_eq!(out, json!({"deleted": 4101, "missing": []}));
-    }
-
-    #[test]
-    fn a_memory_without_text_takes_no_lineage() {
-        let dir = tempfile::tempdir().unwrap();
-        let (backend, limits) = export_fixture(dir.path(), 0);
-        let exposure = exposure(&[], false, false).unwrap();
-        let run = |name: &str, arguments: Value| {
-            let arguments = arguments.as_object().cloned();
-            call(&backend, &exposure, &limits, name, arguments).map(|o| o.structured)
-        };
-        run("remember", json!({"id": "a", "text": "alpha"})).unwrap();
-        let error = run(
-            "remember",
-            json!({"id": "b", "text": "  ", "derived_from": ["a"]}),
-        )
-        .unwrap_err();
-        assert!(error.message.contains("with text"), "{}", error.message);
-    }
-
-    /// The memory API writes ids longer than this server takes; a prefix reaches them.
-    #[test]
-    fn a_prefix_forget_deletes_ids_longer_than_this_server_writes() {
-        use writerslogic_warm::core::memory_api::{Memory, RememberInput};
-
-        let dir = tempfile::tempdir().unwrap();
-        let (backend, limits) = export_fixture(dir.path(), 0);
-        let exposure = exposure(&[], false, false).unwrap();
-        let core = backend
-            .core(&exposure.resolve_namespace(None).unwrap())
-            .unwrap();
-        let long = format!("doc/{}", "x".repeat(300));
-        Memory::new(core.clone())
-            .remember(RememberInput {
-                id: Some(long.clone()),
-                text: "quillon".into(),
-                ..RememberInput::default()
-            })
-            .unwrap();
-        let arguments = json!({"prefix": "doc/", "confirm": true});
-        let out = call(
-            &backend,
-            &exposure,
-            &limits,
-            "forget",
-            arguments.as_object().cloned(),
-        )
-        .unwrap()
-        .structured;
-        assert_eq!(out, json!({"deleted": 1, "missing": []}));
-        assert!(!core.has_document(&long));
-    }
-
-    #[test]
-    fn a_forget_reads_the_lineage_and_history_that_the_memory_api_does() {
-        use writerslogic_warm::core::memory_api::{Memory, RememberInput};
-
-        let dir = tempfile::tempdir().unwrap();
-        let (backend, limits) = export_fixture(dir.path(), 0);
-        let exposure = exposure(&[], false, false).unwrap();
-        let run = |name: &str, arguments: Value| {
-            let arguments = arguments.as_object().cloned();
-            call(&backend, &exposure, &limits, name, arguments).map(|o| o.structured)
-        };
-        let turns = json!([{"role": "user", "text": "hi"}]);
-        let error = run(
-            "remember",
-            json!({"session_id": "s", "turns": turns, "derived_from": ["a"]}),
-        )
-        .unwrap_err();
-        assert!(
-            error.message.contains("turns combine only"),
-            "{}",
-            error.message
-        );
-
-        // A summary from before lineage was recorded says what it replaced, nothing else.
-        run("remember", json!({"id": "source", "text": "quillon"})).unwrap();
-        run("remember", json!({"id": "older", "text": "first draft"})).unwrap();
-        let facts = Memory::new(
-            backend
-                .core(&exposure.resolve_namespace(None).unwrap())
-                .unwrap(),
-        );
-        let written = |id: &str, old: &str| RememberInput {
-            id: Some(id.into()),
-            text: format!("quillon {id}"),
-            supersedes: Some(vec![old.into()]),
-            ..RememberInput::default()
-        };
-        facts.remember(written("mem:merged:x", "source")).unwrap();
-        facts.remember(written("newer", "older")).unwrap();
-        let out = run(
-            "forget",
-            json!({"ids": ["source"], "include_derived": true}),
-        )
-        .unwrap();
-        assert_eq!(out, json!({"deleted": 2, "missing": []}));
-
-        let out = run(
-            "forget",
-            json!({"ids": ["newer"], "include_predecessors": true}),
-        )
-        .unwrap();
-        assert_eq!(out, json!({"deleted": 2, "missing": []}));
-
-        // A residual check lists memories, not observations.
-        run("remember", json!({"id": "gone", "text": "code Z7741"})).unwrap();
-        run(
-            "remember",
-            json!({"id": "copy", "text": "code Z7741 again"}),
-        )
-        .unwrap();
-        let tree = json!({"role": "main", "name": "code Z7741"});
-        let observation = json!({"episode": "e", "step": 0, "tree": tree});
-        run("remember", json!({"observation": observation})).unwrap();
-        let out = run("forget", json!({"ids": ["gone"], "residual_check": true})).unwrap();
-        assert_eq!(out["residual"], json!(["copy"]), "{out}");
     }
 }

@@ -636,8 +636,7 @@ impl Memory {
         let edges = index.edges(id);
         let status = evaluate(stamp.as_ref(), edges, now, None).unwrap_or(FactStatus::Current);
         let ingest_time = stamp.as_ref().map(|s| s.ingest);
-        let mut known = stamp.unwrap_or_default();
-        let derived_from = known.derived.take().unwrap_or_default();
+        let known = stamp.unwrap_or_default();
         Ok(Some(FactRecord {
             id: id.to_owned(),
             text: document.text,
@@ -653,7 +652,6 @@ impl Memory {
             superseded_by: sorted_ids(edges),
             metadata: user_metadata(document.metadata),
             turn: known.turn.map(|turn| index.turn_view(turn, None)),
-            derived_from,
         }))
     }
 

@@ -35,7 +35,7 @@ const turnView = shape({ sessionId: text, position: count, role: turnRole, previ
 const factFields = {
   id: text, text: maybe(text), status, ingestTime: maybe(millis), eventTime: maybe(millis),
   validFrom: maybe(millis), validTo: maybe(millis), subject: maybe(text), entities: strings,
-  supersedes: strings, supersededBy: strings, metadata: anything, turn: optional(turnView), derivedFrom: optional(strings),
+  supersedes: strings, supersededBy: strings, metadata: anything, turn: optional(turnView),
 }
 const fact = shape({ ...factFields, effectiveFrom: millis })
 const passage = shape({ startByte: count, endByte: count, startUtf16: count, endUtf16: count, startChar: count, endChar: count })
@@ -76,7 +76,7 @@ export const schemas = {
   explained: shape({ explanation }),
   get: shape({ fact: nullable(fact) }),
   history: shape({ history: list(fact) }),
-  forgotten: shape({ forgotten: strings, dryRun: bool, purged: bool, revived: optional(strings), derivedKept: optional(strings), residual: optional(strings), residualTruncated: optional(bool) }),
+  forgotten: shape({ forgotten: strings, dryRun: bool, purged: bool }),
   consolidated: shape({ created: list(remembered), forgotten: strings, dryRun: bool }),
 }
 

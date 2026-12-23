@@ -260,23 +260,6 @@ pub(crate) enum CapturedDocumentRead {
 }
 
 impl CapturedDocumentRead {
-    pub(crate) fn start_byte(&self) -> u32 {
-        match self {
-            Self::Chunk(chunk) => chunk.record.start_byte,
-            Self::Empty(_) => 0,
-        }
-    }
-
-    pub(crate) fn is_one_text_chunk(&self) -> bool {
-        match self {
-            Self::Chunk(chunk) => {
-                chunk.record.document.chunk_count == 1
-                    && (chunk.record.text.is_some() || chunk.segment.is_some())
-            }
-            Self::Empty(_) => false,
-        }
-    }
-
     pub(crate) fn read(self) -> (ChunkReadIdentity, Result<DocumentRecord>) {
         let (identity, result) = match self {
             Self::Chunk(chunk) => {
