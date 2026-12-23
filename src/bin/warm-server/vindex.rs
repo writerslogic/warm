@@ -1150,6 +1150,36 @@ mod tests {
         assert_eq!(top(&index, 0, 8)[0], "d0");
     }
 
+    /// The documented limit: a delete only appends to the vector log, so the vector stays in
+    /// it until maintenance rotates the log, and maintenance does not overwrite what it replaces.
+    #[test]
+    fn the_vector_log_keeps_a_deleted_vector_until_maintenance() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = core(dir.path(), 8);
+        let vdir = dir.path().join("vindex");
+        let index = VectorIndex::open(&vdir, 8, &core).unwrap();
+        ingest(&index, &core, 0, 2, 8);
+        let row: Vec<u8> = normalize(&vector(1, 8))
+            .unwrap()
+            .iter()
+            .flat_map(|x| x.to_le_bytes())
+            .collect();
+        let holding = || {
+            std::fs::read_dir(&vdir)
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .filter(|path| {
+                    std::fs::read(path).is_ok_and(|b| b.windows(row.len()).any(|w| w == row))
+                })
+                .count()
+        };
+        core.delete_document("d1").unwrap();
+        index.remove(&["d1"]).unwrap();
+        assert!(holding() > 0);
+        index.maintain(1, true).unwrap();
+        assert_eq!(holding(), 0);
+    }
+
     #[test]
     fn append_marks_dirty_under_log_lock() {
         let dir = tempfile::tempdir().unwrap();
