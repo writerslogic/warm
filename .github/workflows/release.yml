@@ -86,7 +86,7 @@ jobs:
             echo "::error::Crate archive is ${bytes} bytes; crates.io uploads are limited to 10 MiB"
             exit 1
           fi
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-cyclonedx
       - name: CycloneDX SBOM
@@ -264,7 +264,7 @@ jobs:
             exit 1
           fi
           echo "crate_name=$(basename target/package/warm-rust-*.crate)" >> "$GITHUB_OUTPUT"
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-cyclonedx
       - name: CycloneDX SBOM
