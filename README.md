@@ -162,9 +162,8 @@ table records where WARM is behind, for example index size on GloVe-100 and text
 SQLite FTS5. See [benchmarks](docs/benchmarks/index.md) for the protocol and the losses.
 
 In [open-vdbbench](https://github.com/infino-ai/open-vdbbench), which Infino runs and publishes, WARM
-0.7.5 has the highest peak throughput at recall of at least 0.95 on both sizes of the 768-dimension
-Cohere set: 33,634 QPS at 1M vectors (Infino 7,653) and 6,685 at 10M (Infino 5,664). At 10M Infino is
-faster from 20 concurrent clients up
+0.7.5 has the highest peak throughput at 0.95 recall with both 1 million and 10 million vectors. With
+10 million, Infino is faster from 20 concurrent clients up
 ([results](https://github.com/infino-ai/open-vdbbench/blob/6846020c344b4d45597bca570aae97a4e3e84821/data/measured_results.json)).
 
 ## Bindings and integrations
