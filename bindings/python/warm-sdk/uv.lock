@@ -6186,9 +6186,6 @@ dspy = [
     { name = "dspy" },
     { name = "filelock" },
 ]
-fast = [
-    { name = "orjson" },
-]
 haystack = [
     { name = "haystack-ai" },
 ]
@@ -6335,7 +6332,6 @@ requires-dist = [
     { name = "numpy", marker = "extra == 'import-files'", specifier = ">=1.26" },
     { name = "numpy", marker = "extra == 'import-hnswlib'", specifier = ">=1.26" },
     { name = "openai", marker = "extra == 'import-openai'", specifier = ">=1.40" },
-    { name = "orjson", marker = "extra == 'fast'", specifier = ">=3.9" },
     { name = "pinecone", marker = "extra == 'import-pinecone'", specifier = ">=5" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'import-pgvector'", specifier = ">=3.1" },
     { name = "pyarrow", marker = "extra == 'import-files'", specifier = ">=15" },
@@ -6350,7 +6346,7 @@ requires-dist = [
     { name = "sqlite-vec", marker = "extra == 'import-sqlite-vec'", specifier = ">=0.1.1" },
     { name = "zep-cloud", marker = "extra == 'import-zep'", specifier = ">=2" },
 ]
-provides-extras = ["langchain", "llamaindex", "haystack", "dspy", "crewai", "pydantic-ai", "smolagents", "import-files", "import-chroma", "import-sqlite-vec", "import-lancedb", "import-qdrant", "import-faiss", "import-hnswlib", "import-annoy", "import-pinecone", "import-milvus", "import-pgvector", "import-redis", "import-mongodb", "import-openai", "import-mem0", "import-zep", "import-letta", "import-llamaindex", "import-langchain", "fast"]
+provides-extras = ["langchain", "llamaindex", "haystack", "dspy", "crewai", "pydantic-ai", "smolagents", "import-files", "import-chroma", "import-sqlite-vec", "import-lancedb", "import-qdrant", "import-faiss", "import-hnswlib", "import-annoy", "import-pinecone", "import-milvus", "import-pgvector", "import-redis", "import-mongodb", "import-openai", "import-mem0", "import-zep", "import-letta", "import-llamaindex", "import-langchain"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.1.1" }]
