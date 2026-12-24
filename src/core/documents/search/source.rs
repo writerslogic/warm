@@ -17,6 +17,18 @@ pub(in super::super) trait LexicalSource {
     fn slot_word_count(&self, slot: usize) -> u32;
     /// `(document id, chunk index)` of the chunk in `slot`, the tie order of equal scores.
     fn slot_order(&self, slot: usize) -> (&str, usize);
+    /// The hits of ranked `(score, slot)` pairs.
+    fn hits(&self, ranked: &[(f64, u32)]) -> Vec<LexicalHit> {
+        let hits = ranked.iter().map(|&(score, slot)| {
+            let (document, chunk_index) = self.slot_order(slot as usize);
+            LexicalHit {
+                document_id: document.to_owned(),
+                chunk_index,
+                score,
+            }
+        });
+        hits.collect()
+    }
     /// The order of [`Self::slot_order`] as one integer, when this source can give it.
     fn slot_tie_key(&self, _slot: usize) -> Option<u64> {
         None

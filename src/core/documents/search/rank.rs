@@ -279,32 +279,40 @@ impl LexicalScratch {
 }
 
 /// `candidates` cut to the best `limit` and ordered by score descending, then by the source's
-/// tie order. A source that gives the order as an integer is read once per candidate rather
-/// than twice per comparison.
+/// tie order. Scores are compared as integers beside their slots; the tie order is read only for
+/// runs of equal scores.
 fn top_by_order<S: LexicalSource>(store: &S, candidates: &mut Vec<(f64, u32)>, limit: usize) {
-    let keyed: Option<Vec<(f64, u64, u32)>> = candidates
+    let mut keyed: Vec<u128> = candidates
         .iter()
         .map(|&(score, slot)| {
-            store
-                .slot_tie_key(slot as usize)
-                .map(|key| (score, key, slot))
+            u128::from(!super::super::screen::order_key(score)) << 32 | u128::from(slot)
         })
         .collect();
-    let Some(mut keyed) = keyed else {
-        top_ranked(candidates, limit, |a, b| {
-            b.0.total_cmp(&a.0).then_with(|| {
-                store
-                    .slot_order(a.1 as usize)
-                    .cmp(&store.slot_order(b.1 as usize))
-            })
-        });
-        return;
-    };
-    top_ranked(&mut keyed, limit, |a, b| {
-        b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1))
-    });
+    if limit > 0 && keyed.len() > limit {
+        // Every candidate tied with the last kept one stays until the ties are ordered.
+        let (_, &mut last, _) = keyed.select_nth_unstable(limit - 1);
+        keyed.retain(|&hit| hit >> 32 <= last >> 32);
+    }
+    keyed.sort_unstable();
+    let slot = |hit: u128| hit as u32 as usize;
+    for tied in keyed.chunk_by_mut(|a, b| a >> 32 == b >> 32) {
+        if tied.len() == 1 {
+            continue;
+        }
+        if store.slot_tie_key(slot(tied[0])).is_some() {
+            tied.sort_unstable_by_key(|&hit| store.slot_tie_key(slot(hit)));
+        } else {
+            tied.sort_unstable_by(|&a, &b| {
+                store.slot_order(slot(a)).cmp(&store.slot_order(slot(b)))
+            });
+        }
+    }
+    keyed.truncate(limit);
     candidates.clear();
-    candidates.extend(keyed.iter().map(|&(score, _, slot)| (score, slot)));
+    candidates.extend(keyed.into_iter().map(|hit| {
+        let score = super::super::screen::key_order(!((hit >> 32) as u64));
+        (score, hit as u32)
+    }));
 }
 
 pub(in super::super) const WEIGH_BLOCK: usize = 128;

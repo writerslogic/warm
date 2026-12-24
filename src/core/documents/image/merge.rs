@@ -23,6 +23,7 @@ use super::{
 use super::{u32_at, Section};
 use crate::core::documents::lists::{Cursor, ListRef, NO_DOC};
 use crate::core::documents::postings::{BlockInfo, CheckpointPacker};
+use crate::core::documents::search::LexicalSource;
 use crate::core::durable_file::{BlockWriter, Spool};
 
 /// Pages of the mapped checkpoint are released after this many bytes of it were read.
@@ -728,10 +729,14 @@ fn for_each_merged_term<'a>(
 
 /// Bytes [`bisection_order`] and the permuted [`merge`] hold beyond what a plain merge holds,
 /// from the counts alone: the forward index (`pairs` 4-byte entries and two offset arrays), the
-/// slot tables (owner, map, document slots, new word counts, the new slot table), the bisection's
-/// per-document arrays, and the longest list's postings sorted by new slot.
+/// slot tables (owner, map, document slots, new word counts, the new slot table), what the
+/// bisection holds (`reorder::order_bytes`), and the longest list's postings sorted by new slot.
 fn order_estimate(documents: usize, slots: usize, pairs: usize, longest: usize) -> usize {
-    pairs * 4 + documents * (2 * 8 + 4 + 4 + 16) + slots * (4 + 4 + 4 + 4 + 12) + longest * 24
+    pairs * 4
+        + documents * (2 * 8 + 4 + 12)
+        + crate::core::documents::reorder::order_bytes(documents, pairs)
+        + slots * (4 + 4 + 4 + 4 + 12)
+        + longest * 24
 }
 
 /// The slot order recursive graph bisection gives the merge of `base` and `store` (see
@@ -891,11 +896,31 @@ pub(crate) fn bisection_order(
     }
     offsets[documents] = write;
     terms.truncate(write);
+    // Each document's words per chunk.
+    let mut words = vec![0u64; documents];
+    let mut chunks = vec![0u32; documents];
+    for (slot, &document) in owner.iter().enumerate() {
+        if document != u32::MAX {
+            words[document as usize] += match base {
+                Some(image) if slot < split => {
+                    u64::from(LexicalSource::slot_word_count(image, slot))
+                }
+                _ => u64::from(DocumentStore::slot_word_count(store, slot - split)),
+            };
+            chunks[document as usize] += 1;
+        }
+    }
+    let words = words
+        .into_iter()
+        .zip(chunks)
+        .map(|(words, chunks)| (words / u64::from(chunks.max(1))) as u32)
+        .collect();
     let order =
         crate::core::documents::reorder::order(&crate::core::documents::reorder::ForwardIndex {
             offsets,
             terms,
             term_count,
+            words,
         });
 
     // Each document's slots, ascending (its chunks in order), then the map in bisection order.

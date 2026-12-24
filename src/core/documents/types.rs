@@ -243,6 +243,28 @@ impl Bm25 {
         let saturation = tf * (1.0 + self.k1.recip()) / (tf / self.k1 + norm);
         idf * saturation
     }
+
+    /// Adds to each of `sums` the [`Self::weight`] of a term seen `frequencies[i]` times in a
+    /// chunk of normalization `norms[i]`.
+    #[inline]
+    pub(crate) fn add_weights(
+        self,
+        idf: f64,
+        frequencies: &[u32],
+        norms: &[f64],
+        sums: &mut [f64],
+    ) {
+        let rows = frequencies.iter().zip(norms).zip(sums);
+        if !self.simple() {
+            rows.for_each(|((&tf, &norm), sum)| *sum += self.weight(idf, f64::from(tf), norm));
+            return;
+        }
+        for ((&tf, &norm), sum) in rows {
+            let tf = f64::from(tf);
+            let weight = idf * tf * self.k1_plus_one / (tf + self.k1 * norm);
+            *sum += if tf > 0.0 { weight } else { 0.0 };
+        }
+    }
 }
 
 #[cfg_attr(feature = "node-api", napi_derive::napi(object))]

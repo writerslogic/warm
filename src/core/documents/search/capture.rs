@@ -444,17 +444,7 @@ pub(super) fn ranked_hits<S: LexicalSource>(
     hot: bool,
 ) -> LexicalResults {
     let ranked = LEXICAL_SCRATCH.with(|scratch| scratch.borrow_mut().rank(source, prepared, hot));
-    let hits = ranked
-        .into_iter()
-        .map(|(score, slot)| {
-            let (document, chunk_index) = source.slot_order(slot as usize);
-            LexicalHit {
-                document_id: document.to_owned(),
-                chunk_index,
-                score,
-            }
-        })
-        .collect();
+    let hits = source.hits(&ranked);
     LexicalResults { hits, count: None }
 }
 

@@ -1492,8 +1492,10 @@ impl DocumentStore {
             pairs += list.len();
             longest = longest.max(list.len());
         }
-        pairs.min(REORDER_MAX_EDGES) * 4
-            + documents * 40
+        let pairs = pairs.min(REORDER_MAX_EDGES);
+        pairs * 4
+            + documents * 32
+            + super::reorder::order_bytes(documents, pairs)
             + self.slot_count * 48
             + rayon::current_num_threads() * longest * 40
     }
@@ -1587,10 +1589,14 @@ impl DocumentStore {
     fn forward_index(&self) -> super::reorder::ForwardIndex {
         let documents = self.slots.len();
         let mut owner = vec![u32::MAX; self.slot_count];
+        let mut words = vec![0u32; documents];
         for (index, slots) in self.slots.values().enumerate() {
+            let mut total = 0usize;
             for &slot in slots {
                 owner[slot] = index as u32;
+                total += self.word_counts[slot] as usize;
             }
+            words[index] = (total / slots.len().max(1)) as u32;
         }
         let min_len = (documents / 1024).clamp(2, 4096);
         let mut lengths: Vec<usize> = self
@@ -1657,6 +1663,7 @@ impl DocumentStore {
             offsets,
             terms,
             term_count: lists.len(),
+            words,
         }
     }
 

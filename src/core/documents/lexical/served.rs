@@ -13,14 +13,16 @@
 
 use std::cmp::Ordering;
 
+mod block;
 mod count;
 mod lazy;
 mod merge;
 
+use self::block::{keep, Matching, Sums};
 use self::count::{bitmap_common, keep_probed};
 use self::lazy::keep_common_lazy;
 use self::merge::merge_block;
-use super::wand::{sum_bound, Bound};
+use super::wand::{sum_bound, Bound, Reach};
 use super::*;
 use crate::core::documents::image::{Champions, ServingImage, CHAMPIONS};
 use crate::core::documents::impact::{prefetch, Dense};
@@ -306,12 +308,7 @@ fn worse_key(score: f64) -> u64 {
 
 /// The score `worse_key` was made from.
 fn key_score(key: u64) -> f64 {
-    let ordered = !key;
-    f64::from_bits(if ordered >> 63 == 1 {
-        ordered & !(1 << 63)
-    } else {
-        !ordered
-    })
+    crate::core::documents::screen::key_order(!key)
 }
 
 /// A hit in the top-k heap: its score key and its slot. The tie order is read from the image
@@ -464,28 +461,28 @@ impl<'a> Top<'a> {
         if self.lazy && self.heap.len() > self.k {
             self.settle();
         }
-        let mut keyed: Vec<(f64, u64, u32)> = self
+        // Best first by score as one integer compare, then runs of equal scores by id.
+        let mut keyed: Vec<u128> = self
             .heap
-            .into_iter()
-            .map(|hit| {
-                (
-                    key_score(hit.key),
-                    image.slot_tie_key(hit.slot as usize),
-                    hit.slot,
-                )
-            })
+            .iter()
+            .map(|hit| u128::from(hit.key) << 32 | u128::from(hit.slot))
             .collect();
-        // Best first: score descending, then the tie order.
-        keyed.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        keyed.sort_unstable();
+        let slot = |keyed: u128| keyed as u32;
+        for tied in keyed.chunk_by_mut(|a, b| a >> 32 == b >> 32) {
+            if tied.len() > 1 {
+                tied.sort_unstable_by_key(|&hit| image.slot_tie_key(slot(hit) as usize));
+            }
+        }
         keyed
             .into_iter()
-            .map(|(score, _, slot)| (score, slot))
+            .map(|hit| (key_score((hit >> 32) as u64), slot(hit)))
             .collect()
     }
 
     fn finish(self) -> Vec<LexicalHit> {
         let image = self.image;
-        hits_of(image, self.ranked().into_iter())
+        image.hits(&self.ranked())
     }
 }
 
@@ -515,20 +512,6 @@ pub(in crate::core::documents) fn build_champions(
         }
     }
     Ok(all.ranked())
-}
-
-/// The hits of ranked `(score, slot)` pairs.
-fn hits_of(image: &ServingImage, ranked: impl Iterator<Item = (f64, u32)>) -> Vec<LexicalHit> {
-    ranked
-        .map(|(score, slot)| {
-            let (id, chunk) = image.slot_order(slot as usize);
-            LexicalHit {
-                document_id: id.to_owned(),
-                chunk_index: chunk,
-                score,
-            }
-        })
-        .collect()
 }
 
 /// The score of the chunk in `slot` as the exhaustive scorer sums it.
@@ -920,6 +903,10 @@ struct Run<'a, 'q> {
 /// over the same lists cost more.
 const DEEP_CLASSES_K: usize = 100;
 
+/// From this `k` a query of required and two or more optional words reads its required lists
+/// once. The classes prune little under so low a floor, and each reads those lists again.
+const SINGLE_PASS_K: usize = 100;
+
 impl<'a> Run<'a, '_> {
     /// The word count of the chunk in `slot`.
     fn words(&self, slot: u32) -> u32 {
@@ -1125,6 +1112,7 @@ impl<'a> Run<'a, '_> {
         // Row 0: each candidate's index in the lead block; row `p`: its frequency in list
         // `sequence[p - 1]`.
         let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; lists];
+        let mut sums = Sums::new();
         let (lead, rest) = terms.split_first_mut().expect("two or more lists");
         let lead_bound = lead.bound.expect("a bounded term");
         // The other lists' ceilings: a lead block whose bound with them is below the k-th best
@@ -1134,6 +1122,14 @@ impl<'a> Run<'a, '_> {
             .zip(&times[1..])
             .map(|(rt, t)| rt.ceiling * t)
             .sum();
+        let plan = Matching {
+            lead: lead_bound,
+            clauses,
+            times: &times,
+            sequence: &sequence,
+            tabled,
+            rows: Matching::clause_rows(&ids, &sequence),
+        };
         'blocks: loop {
             let floor = top.floor();
             if !self.count && floor.is_some_and(|floor| ceiling < floor) {
@@ -1238,55 +1234,11 @@ impl<'a> Run<'a, '_> {
                 }
                 count += n;
                 if n > 0 {
-                    // The candidates are known: start loading their word counts together.
-                    for &slot in &slots[..n] {
-                        prefetch(self.word_counts, slot as usize);
-                    }
                     let frequencies = lead.cursors[0].block_frequencies();
-                    for (m, &slot) in slots[..n].iter().enumerate() {
-                        let lead_frequency = frequencies[rows[0][m] as usize];
-                        if rows[1..1 + tabled].iter().any(|row| row[m] == SATURATED) {
-                            // A tabled list holds this candidate fifteen times or more: bound
-                            // its weight by the list's largest frequency, and read the list only
-                            // when the bound reaches the k-th best score.
-                            if let Some(floor) = top.floor() {
-                                let words = self.words(slot);
-                                let mut sum = lead_bound.at(lead_frequency, words) * times[0];
-                                for (p, &l) in sequence.iter().enumerate() {
-                                    let other = &rest[l];
-                                    let bound = other.bound.expect("a bounded term");
-                                    let found = rows[p + 1][m];
-                                    let frequency = if p < tabled && found == SATURATED {
-                                        other.cursors[0].list_bounds().0
-                                    } else {
-                                        found
-                                    };
-                                    sum += bound.at(frequency, words) * times[l + 1];
-                                }
-                                if sum_bound(sum, clauses) < floor {
-                                    continue;
-                                }
-                            }
-                            for (p, &l) in sequence[..tabled].iter().enumerate() {
-                                if rows[p + 1][m] == SATURATED {
-                                    let cursor = &mut rest[l].cursors[0];
-                                    let at = cursor.advance_to(slot);
-                                    debug_assert_eq!(at, slot, "a tabled slot is in its list");
-                                    rows[p + 1][m] = cursor.frequency();
-                                }
-                            }
-                        }
-                        for &id in &ids[0] {
-                            self.frequencies[id] = lead_frequency;
-                        }
-                        for (p, &l) in sequence.iter().enumerate() {
-                            for &id in &ids[l + 1] {
-                                self.frequencies[id] = rows[p + 1][m];
-                            }
-                        }
-                        let score = self.score(slot)?;
-                        top.offer(score, slot);
+                    for value in &mut rows[0][..n] {
+                        *value = frequencies[*value as usize];
                     }
+                    self.offer_matches(&plan, rest, (&mut slots, &mut rows, n), 1, &mut sums, top)?;
                 }
             }
             if !live || !lead.cursors[0].advance_block(last.saturating_add(1)) {
@@ -1302,7 +1254,7 @@ impl<'a> Run<'a, '_> {
     /// first optional clause they lack, taking the optional clauses strongest first: class `j`
     /// has the first `j` and lacks the next, so a document is in one class only. Each class is
     /// walked with the floor found so far, and the strongest clause's class, the widest, is the
-    /// one its weight makes cheapest to prune. From [`LAZY_TOP_K`], with two optional clauses or
+    /// one its weight makes cheapest to prune. From [`SINGLE_PASS_K`], with two optional clauses or
     /// more, one pass over the required lists probes every optional list instead.
     /// `reopen` opens fresh cursors on a clause by its index.
     #[inline(never)]
@@ -1321,7 +1273,7 @@ impl<'a> Run<'a, '_> {
         strongest.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let musts: Vec<usize> = required.iter().map(|rt| rt.clause).collect();
         let order: Vec<usize> = strongest.iter().map(|&(_, clause)| clause).collect();
-        if self.k >= LAZY_TOP_K && optional.len() >= 2 {
+        if self.k >= SINGLE_PASS_K && optional.len() >= 2 {
             // From this k the floor stays low enough that the classes prune little, and each
             // walks the required lists again: one pass reads them once, probing every optional
             // list. With one optional clause there are only two classes, the cheaper plan.
@@ -1395,7 +1347,16 @@ impl<'a> Run<'a, '_> {
     ) -> Result<()> {
         // The other required lists, which filter the candidates, then the optional ones.
         let filtering = filters.len();
+        let mut optional = optional;
+        // The strongest first: a candidate's weight there decides most.
+        optional.sort_by(|a, b| b.ceiling.total_cmp(&a.ceiling));
         let mut optional = filters.into_iter().chain(optional).collect::<Vec<_>>();
+        // Row 0 is the lead's; each clause's row, in the order a score sums them.
+        let mut clause_rows: Vec<(usize, usize)> = std::iter::once(lead.clause)
+            .chain(optional.iter().map(|rt| rt.clause))
+            .zip(0..)
+            .collect();
+        clause_rows.sort_unstable();
         let tables: Vec<_> = optional
             .iter()
             .map(|rt| self.image.frequency_table(rt.cursors[0].list()))
@@ -1408,7 +1369,11 @@ impl<'a> Run<'a, '_> {
         );
         let mut slots = [0u32; CHECKPOINT_BLOCK];
         let mut index = [0u32; CHECKPOINT_BLOCK];
-        let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; optional.len()];
+        let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; 1 + optional.len()];
+        let mut kept = [0u32; CHECKPOINT_BLOCK];
+        let mut sums = Sums::new();
+        // The most each other list adds in the lead block.
+        let mut weights = vec![0.0f64; optional.len()];
         // See `terms_top_into`: a lead block below the floor with every other list's ceiling is
         // passed without moving the other cursors.
         let rest_ceiling: f64 = optional.iter().map(|rt| rt.ceiling).sum();
@@ -1456,6 +1421,7 @@ impl<'a> Run<'a, '_> {
                     };
                     sum += weight;
                     rest_sum += weight;
+                    weights[o] = weight;
                 }
                 if sum_bound(sum, clauses) < floor {
                     if !lead.cursors[0].advance_block(last.saturating_add(1)) {
@@ -1492,54 +1458,68 @@ impl<'a> Run<'a, '_> {
                     *value = i as u32;
                 }
             }
-            if let Some(dropped) = dropped.as_mut() {
-                n = drop_common(&mut dropped.cursors[0], &mut slots, &mut index, n);
+            let frequencies = lead.cursors[0].block_frequencies();
+            for (value, &at) in rows[0].iter_mut().zip(&index[..n]) {
+                *value = frequencies[at as usize];
             }
-            for f in 0..filtering {
+            let reach = floor.map(|floor| Reach::new(floor, clauses));
+            self.start(&slots[..n], &mut sums);
+            if let Some(reach) = reach {
+                self.add(lead.clause, &rows[0][..n], &mut sums);
+                let k = sums.reaching(n, reach, rest_sum, |_| true, &mut kept);
+                keep(&mut slots, &kept[..k], n);
+                keep(&mut rows[0], &kept[..k], n);
+                sums.keep(&kept[..k], n);
+                n = k;
+            }
+            if let (Some(dropped), true) = (dropped.as_mut(), n > 0) {
+                for (i, value) in index[..n].iter_mut().enumerate() {
+                    *value = i as u32;
+                }
+                let k = drop_common(&mut dropped.cursors[0], &mut slots, &mut index, n);
+                keep(&mut rows[0], &index[..k], n);
+                sums.keep(&index[..k], n);
+                n = k;
+            }
+            for (o, other) in optional.iter_mut().enumerate() {
                 if n == 0 {
                     break;
                 }
-                match &tables[f] {
-                    Some(table) => {
-                        probe_tabled(table, &mut optional[f].cursors[0], &slots, n, &mut rows[f]);
-                    }
-                    None => probe_common(&mut optional[f].cursors[0], &slots, n, &mut rows[f]),
+                let row = &mut rows[o + 1];
+                match &tables[o] {
+                    Some(table) => probe_tabled(table, &mut other.cursors[0], &slots, n, row),
+                    None => probe_common(&mut other.cursors[0], &slots, n, row),
                 }
-                let mut kept = 0usize;
-                for m in 0..n {
-                    slots[kept] = slots[m];
-                    index[kept] = index[m];
-                    for row in &mut rows[..=f] {
-                        row[kept] = row[m];
+                let row = &rows[o + 1];
+                let required = o < filtering;
+                let k = if let Some(reach) = reach {
+                    self.add(other.clause, &row[..n], &mut sums);
+                    let rest = weights[o + 1..].iter().sum();
+                    sums.reaching(n, reach, rest, |m| !required || row[m] > 0, &mut kept)
+                } else if required {
+                    let mut k = 0;
+                    for (m, &frequency) in row[..n].iter().enumerate() {
+                        kept[k] = m as u32;
+                        k += usize::from(frequency > 0);
                     }
-                    kept += usize::from(rows[f][m] > 0);
+                    k
+                } else {
+                    continue;
+                };
+                if k < n {
+                    keep(&mut slots, &kept[..k], n);
+                    for row in &mut rows[..=o + 1] {
+                        keep(row, &kept[..k], n);
+                    }
+                    sums.keep(&kept[..k], n);
+                    n = k;
                 }
-                n = kept;
             }
             if n > 0 {
-                for (o, (other, row)) in optional
-                    .iter_mut()
-                    .zip(rows.iter_mut())
-                    .enumerate()
-                    .skip(filtering)
-                {
-                    match &tables[o] {
-                        Some(table) => probe_tabled(table, &mut other.cursors[0], &slots, n, row),
-                        None => probe_common(&mut other.cursors[0], &slots, n, row),
-                    }
-                }
-                for &slot in &slots[..n] {
-                    prefetch(self.word_counts, slot as usize);
-                }
-                let frequencies = lead.cursors[0].block_frequencies();
-                for (m, &slot) in slots[..n].iter().enumerate() {
-                    self.frequencies[lead.clause] = frequencies[index[m] as usize];
-                    for (other, row) in optional.iter().zip(&rows) {
-                        self.frequencies[other.clause] = row[m];
-                    }
-                    let score = self.score(slot)?;
-                    top.offer(score, slot);
-                }
+                let rows = clause_rows
+                    .iter()
+                    .map(|&(clause, row)| (clause, &rows[row]));
+                self.offer_rows(&slots[..n], rows, &mut sums, top)?;
             }
             if !lead.cursors[0].advance_block(last.saturating_add(1)) {
                 break;
@@ -1691,6 +1671,7 @@ impl<'a> Run<'a, '_> {
         // Row 0: each candidate's index in the lead block; row `p`: its frequency in list
         // `sequence[p - 1]`.
         let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; lists];
+        let mut sums = Sums::new();
         let (lead, rest) = terms.split_first_mut().expect("two or more lists");
         let scoring = self.k > 0;
         let lead_bound = lead.bound.unwrap_or_else(|| {
@@ -1749,6 +1730,14 @@ impl<'a> Run<'a, '_> {
                 top,
             );
         }
+        let plan = Matching {
+            lead: lead_bound,
+            clauses,
+            times: &times,
+            sequence: &sequence,
+            tabled,
+            rows: Matching::clause_rows(&ids, &sequence),
+        };
         'blocks: loop {
             let floor = top.floor();
             if !self.count && floor.is_some_and(|floor| ceiling < floor) {
@@ -1860,59 +1849,18 @@ impl<'a> Run<'a, '_> {
                 );
                 count += n;
                 if n > 0 {
-                    // The candidates are known: start loading their word counts together.
-                    for &slot in &slots[..n] {
-                        prefetch(self.word_counts, slot as usize);
-                    }
                     let frequencies = lead.cursors[0].block_frequencies();
-                    for (m, &slot) in slots[..n].iter().enumerate() {
-                        let lead_frequency = frequencies[rows[0][m] as usize];
-                        if lead_frequency < need {
-                            // Counted, but too light to enter the top.
-                            continue;
-                        }
-                        if rows[1..1 + tabled].iter().any(|row| row[m] == SATURATED) {
-                            // A tabled list holds this candidate fifteen times or more: bound
-                            // its weight by the list's largest frequency, and read the list only
-                            // when the bound reaches the k-th best score.
-                            if let Some(floor) = top.floor() {
-                                let words = self.words(slot);
-                                let mut sum = lead_bound.at(lead_frequency, words) * times[0];
-                                for (p, &l) in sequence.iter().enumerate() {
-                                    let other = &rest[l];
-                                    let bound = other.bound.expect("a bounded term");
-                                    let found = rows[p + 1][m];
-                                    let frequency = if p < tabled && found == SATURATED {
-                                        other.cursors[0].list_bounds().0
-                                    } else {
-                                        found
-                                    };
-                                    sum += bound.at(frequency, words) * times[l + 1];
-                                }
-                                if sum_bound(sum, clauses) < floor {
-                                    continue;
-                                }
-                            }
-                            for (p, &l) in sequence[..tabled].iter().enumerate() {
-                                if rows[p + 1][m] == SATURATED {
-                                    let cursor = &mut rest[l].cursors[0];
-                                    let at = cursor.advance_to(slot);
-                                    debug_assert_eq!(at, slot, "a tabled slot is in its list");
-                                    rows[p + 1][m] = cursor.frequency();
-                                }
-                            }
-                        }
-                        for &id in &ids[0] {
-                            self.frequencies[id] = lead_frequency;
-                        }
-                        for (p, &l) in sequence.iter().enumerate() {
-                            for &id in &ids[l + 1] {
-                                self.frequencies[id] = rows[p + 1][m];
-                            }
-                        }
-                        let score = self.score(slot)?;
-                        top.offer(score, slot);
+                    for value in &mut rows[0][..n] {
+                        *value = frequencies[*value as usize];
                     }
+                    self.offer_matches(
+                        &plan,
+                        rest,
+                        (&mut slots, &mut rows, n),
+                        need,
+                        &mut sums,
+                        top,
+                    )?;
                 }
             }
             if !live || !lead.cursors[0].advance_block(last.saturating_add(1)) {
@@ -1962,6 +1910,7 @@ impl<'a> Run<'a, '_> {
         }
         weights.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
         let mut rows = [[0u32; CHECKPOINT_BLOCK]; 1];
+        let mut sums = Sums::new();
         for &(weight, block) in &weights {
             let floor = top.floor();
             if floor.is_some_and(|floor| sum_bound(weight, clauses) < floor) {
@@ -2002,18 +1951,13 @@ impl<'a> Run<'a, '_> {
                 kept += ((mask >> index) & 1) as usize;
             }
             n = kept;
-            for &slot in &slots[..n] {
-                prefetch(self.word_counts, slot as usize);
-            }
             let frequencies = cursor.block_frequencies();
-            for (m, &slot) in slots[..n].iter().enumerate() {
-                let frequency = frequencies[rows[0][m] as usize];
-                for &id in ids {
-                    self.frequencies[id] = frequency;
-                }
-                let score = self.score(slot)?;
-                top.offer(score, slot);
+            for value in &mut rows[0][..n] {
+                *value = frequencies[*value as usize];
             }
+            self.start(&slots[..n], &mut sums);
+            let clauses = ids.iter().map(|&clause| (clause, &rows[0]));
+            self.offer_rows(&slots[..n], clauses, &mut sums, top)?;
         }
         Ok(count)
     }
@@ -2031,6 +1975,7 @@ impl<'a> Run<'a, '_> {
         // Row 0: each candidate's index in the lead block; rows `2c - 1` and `2c`: where the
         // positions of cursor `c` start and end.
         let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; 2 * words - 1];
+        let mut sums = Sums::new();
         let mut bytes: Vec<&'a [u8]> = vec![&[]; words];
         let mut iters = Vec::with_capacity(words);
         let mut order = Vec::with_capacity(words);
@@ -2127,6 +2072,21 @@ impl<'a> Run<'a, '_> {
                     break;
                 }
             }
+            if let (true, false, Some(floor)) = (scored, self.count, top.floor()) {
+                // The same test at each candidate's own word count, before positions are read.
+                let frequencies = lead.block_frequencies();
+                let mut own = [0u32; CHECKPOINT_BLOCK];
+                for (own, &at) in own.iter_mut().zip(&rows[0][..n]) {
+                    *own = frequencies[at as usize];
+                }
+                self.start(&slots[..n], &mut sums);
+                self.add(rt.clause, &own[..n], &mut sums);
+                let mut kept = [0u32; CHECKPOINT_BLOCK];
+                let k = sums.reaching(n, Reach::new(floor, 1), 0.0, |_| true, &mut kept);
+                keep(&mut slots, &kept[..k], n);
+                keep(&mut rows[0], &kept[..k], n);
+                n = k;
+            }
             let mut live = true;
             for (c, other) in rest.iter_mut().enumerate() {
                 if twin[c + 1].is_some() || n == 0 {
@@ -2216,7 +2176,8 @@ impl<'a> Run<'a, '_> {
         };
         let image = self.image;
         if let Some(found) = self.champions(cursor) {
-            return Ok(hits_of(image, found.iter(0..self.k.min(found.len()))));
+            let found: Vec<_> = found.iter(0..self.k.min(found.len())).collect();
+            return Ok(image.hits(&found));
         }
         if let Some(table) = image.rank_table(cursor, self.shape.bm25, self.shape.average) {
             for &run in table.order.iter() {
@@ -2303,7 +2264,7 @@ impl<'a> Run<'a, '_> {
             }
             examined = end;
         }
-        Ok((kept.len() == self.k).then(|| hits_of(self.image, kept.into_iter())))
+        Ok((kept.len() == self.k).then(|| self.image.hits(&kept)))
     }
 
     /// Scores a block for the query's only clause with matching postings.
