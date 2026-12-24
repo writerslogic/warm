@@ -821,19 +821,9 @@ pub(in crate::core::documents) fn execute(
         }
         if excluded.is_empty()
             && ranker.is_some()
-            && (2..=6).contains(&optional.len())
             // The classes of n terms number 2^n - 2, and each opens its lists afresh, while the
-            // ranker's windows read every list once whatever n is. Past three terms (six
-            // classes) the classes are taken only at k = 10, whose cover is a different plan.
-            // Two lists of a fifth of the chunks or more leave the classes as costly as the
-            // ranker's windows: the narrow ones are not skipped and each walks a dense list.
-            && (optional.len() <= 3
-                || (k == 10
-                    && optional
-                        .iter()
-                        .filter(|rt| rt.rarest() * 5 >= image.chunk_count())
-                        .count()
-                        <= 1))
+            // ranker's windows read every list once whatever n is.
+            && (2..=3).contains(&optional.len())
             && optional.iter().all(|rt| !rt.phrase && rt.bound.is_some())
             && distinct_words(query, form, &optional)
         {
@@ -1634,10 +1624,6 @@ impl<'a> Run<'a, '_> {
         mut terms: Vec<Rt<'a>>,
         reopen: &dyn Fn(usize) -> Option<Rt<'a>>,
     ) -> Result<Option<Vec<LexicalHit>>> {
-        // Decided here rather than in `execute`, whose inlined body the extra branch reshapes.
-        if self.k == 10 && !self.count && terms.len() >= 4 {
-            return self.union_classes_cover(terms, reopen);
-        }
         // The ranking never counts.
         self.count = false;
         let n = terms.len();
@@ -1647,7 +1633,7 @@ impl<'a> Run<'a, '_> {
         merge_twins(&mut terms);
         self.terms_top_into(&mut terms, &mut top)?;
         drop(terms);
-        if top.floor().is_none() && !(self.k >= DEEP_CLASSES_K && n <= 3) {
+        if top.floor().is_none() && self.k < DEEP_CLASSES_K {
             #[cfg(test)]
             reached(8);
             return Ok(None);
@@ -3164,7 +3150,6 @@ fn reached(path: usize) {
 
 #[cfg(test)]
 thread_local! {
-    static CLASS_COVERS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static PATHS: std::cell::Cell<[usize; 13]> = const { std::cell::Cell::new([0; 13]) };
     /// Blocks whose candidates `terms_top` filtered by lead frequency, on this thread.
     static PREFILTERED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -3981,53 +3966,6 @@ mod tests {
             (10, "best-first class"),
         ] {
             assert!(paths[path] > 0, "{name} never ran: {paths:?}");
-        }
-    }
-
-    #[test]
-    fn class_cover_only_ranks_top_ten_long_unions_and_keeps_ties() {
-        let declined = || -> Result<Option<Vec<LexicalHit>>> { Ok(None) };
-        for words in 3u8..=7 {
-            let mut docs = vec![vec![90u8]; 3000];
-            let mut full: Vec<u8> = (0..words).collect();
-            full.extend(std::iter::repeat_n(90, 160));
-            docs.extend(std::iter::repeat_n(full, 22));
-            for mask in 1..(1usize << words) - 1 {
-                let mut doc = Vec::new();
-                for word in 0..words {
-                    if mask & (1 << word) != 0 {
-                        let frequency = 1 + (mask + usize::from(word) * 11) % 20;
-                        doc.extend(std::iter::repeat_n(word, frequency));
-                    }
-                }
-                docs.extend(std::iter::repeat_n(doc, 3));
-            }
-            let live = corpus(&docs, true);
-            let image = image_of(&live);
-            let text = (0..words)
-                .map(|word| format!("w{word}"))
-                .collect::<Vec<_>>()
-                .join(" ");
-            let query = LexicalQuery::parse(&text).unwrap();
-            for (k, count) in [(0, true), (9, false), (10, false), (10, true), (11, false)] {
-                let options = LexicalOptions {
-                    k,
-                    count,
-                    ..Default::default()
-                };
-                CLASS_COVERS.with(|calls| calls.set(0));
-                let ranker =
-                    (k > 0).then_some(&declined as &dyn Fn() -> Result<Option<Vec<LexicalHit>>>);
-                let ranked = assert_same_ranked(&image, &live, &query, &options, ranker);
-                // Past three terms the classes rank only at k = 10; other k go to the ranker.
-                let classes = words <= 3 || (k == 10 && words <= 6);
-                assert_eq!(ranked, classes || k == 0, "{text} {options:?}");
-                assert_eq!(
-                    CLASS_COVERS.with(|calls| calls.get()),
-                    usize::from(k == 10 && !count && (4..=6).contains(&words)),
-                    "{text} {options:?}"
-                );
-            }
         }
     }
 
@@ -5252,4 +5190,3 @@ mod tests {
 }
 
 mod best_first;
-mod class_cover;

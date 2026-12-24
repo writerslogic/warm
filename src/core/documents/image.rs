@@ -58,6 +58,7 @@ pub(crate) fn known_magic(magic: &[u8]) -> bool {
 }
 mod champions;
 mod derived;
+mod ranges;
 pub(super) use champions::{Champions, CHAMPIONS};
 mod merge;
 mod weighted;
@@ -960,6 +961,10 @@ pub(crate) struct ServingImage {
     union_windows: Box<[(usize, WindowBounds)]>,
     /// Champion postings of the longest lists, set at open.
     champions: champions::ChampionIndex,
+    /// Range bounds of the longest lists, set at open.
+    ranges: ranges::RangeIndex,
+    /// Per slot, the class of its word count the multi-term ranker bounds by.
+    fine_classes: std::sync::OnceLock<Vec<u8>>,
 }
 
 /// Where a chunk's text is.
@@ -1163,6 +1168,8 @@ impl ServingImage {
             decoded: DecodedBlocks::default(),
             union_windows: Box::default(),
             champions: champions::ChampionIndex::default(),
+            ranges: ranges::RangeIndex::default(),
+            fine_classes: std::sync::OnceLock::new(),
         };
         if text_blocks {
             image.text_stream()?;
@@ -2307,6 +2314,13 @@ impl ServingImage {
                 .map(|slot| class_of[(self.slot(slot).0 as usize).min(last)])
                 .collect()
         })
+    }
+
+    /// Per slot the class of its word count that [`super::impact::slot_classes`] gives, computed
+    /// once by the first query that ranks through them.
+    pub(super) fn fine_classes(&self) -> &[u8] {
+        self.fine_classes
+            .get_or_init(|| super::impact::slot_classes(self.word_counts()))
     }
 
     /// Per slot its word count, `u16::MAX` for counts that do not fit (read the slot table then):

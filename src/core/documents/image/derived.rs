@@ -16,7 +16,7 @@
 //! Format 2 follows the tables with padding to eight bytes, a count of blocks and that many
 //! `(kind, offset, len)` words, then the blocks, which end the section (kind 3: champion
 //! postings, see `champions`; kind 4: the per-slot norms and pre-weighted lists of a checkpoint
-//! the unpruned ranker serves, see `weighted`). A reader skips kinds it does not know, and a
+//! the unpruned ranker serves, see `weighted`; kind 5: range bounds, see `ranges`). A reader skips kinds it does not know, and a
 //! reader that knows neither format (or whose constants differ) computes every table, so an
 //! unknown layout is never refused.
 //!
@@ -82,6 +82,14 @@ fn small_enabled() -> bool {
 /// The per-slot norms and pre-weighted lists of a checkpoint.
 type Small = (Vec<f64>, Vec<(usize, Weighted)>);
 
+/// What the blocks of a format 2 section hold, by kind.
+#[derive(Default)]
+struct StoredBlocks {
+    champions: super::champions::ChampionIndex,
+    small: Option<Small>,
+    ranges: super::ranges::RangeIndex,
+}
+
 /// Every table, in memory.
 pub(super) struct Parts {
     ranks: Ranks,
@@ -93,6 +101,7 @@ pub(super) struct Parts {
     /// By postings offset in the postings section.
     dense: Vec<(usize, Dense)>,
     champions: super::champions::ChampionIndex,
+    ranges: super::ranges::RangeIndex,
     /// Length normalization of every slot; empty for a checkpoint the pruned ranker serves.
     slot_norms: Vec<f64>,
     /// Pre-weighted lists by postings offset, ascending.
@@ -114,7 +123,7 @@ fn class_checksum() -> u64 {
 
 impl ServingImage {
     /// The postings of `span`.
-    fn span_postings(&self, span: &ListSpan) -> Postings<'_> {
+    pub(super) fn span_postings(&self, span: &ListSpan) -> Postings<'_> {
         Postings {
             bytes: &self.section(Section::Postings)[span.posting..span.posting + span.entry.len],
             count: span.entry.count as u32,
@@ -160,6 +169,7 @@ impl ServingImage {
             norms,
             dense,
             champions: Default::default(),
+            ranges: Default::default(),
             slot_norms,
             weighted,
         }
@@ -422,6 +432,9 @@ impl ServingImage {
         if let Some(block) = Self::small_block(&parts.slot_norms, &parts.weighted, self.chunks) {
             blocks.push((weighted::KIND, block));
         }
+        if let Some(block) = self.range_block(&parts.norms) {
+            blocks.push((super::ranges::KIND, block));
+        }
         blocks.extend(extra.iter().cloned());
         while out.len() % 8 != 0 {
             out.push(0);
@@ -585,9 +598,13 @@ impl ServingImage {
                 dense.push((offset, unsafe { Dense::mapped(nibbles) }));
             }
         }
-        let (champions, small) = if format == FORMAT_TABLES_ONLY {
+        let StoredBlocks {
+            champions,
+            small,
+            ranges,
+        } = if format == FORMAT_TABLES_ONLY {
             ensure!(reader.0.is_empty(), "derived tables have trailing bytes");
-            (Default::default(), None)
+            StoredBlocks::default()
         } else {
             self.stored_blocks(bytes, &mut reader, average)?
         };
@@ -604,6 +621,7 @@ impl ServingImage {
             norms,
             dense,
             champions,
+            ranges,
         }))
     }
 
@@ -614,7 +632,7 @@ impl ServingImage {
         bytes: &[u8],
         reader: &mut Reader<'_>,
         average: f64,
-    ) -> Result<(super::champions::ChampionIndex, Option<Small>)> {
+    ) -> Result<StoredBlocks> {
         let pad = (8 - (bytes.len() - reader.0.len()) % 8) % 8;
         ensure!(
             reader.take(pad)?.iter().all(|&byte| byte == 0),
@@ -630,8 +648,7 @@ impl ServingImage {
             ));
         }
         let mut at = bytes.len() - reader.0.len();
-        let mut champions = Default::default();
-        let mut small = None;
+        let mut found = StoredBlocks::default();
         let mut seen = HashSet::new();
         for (kind, offset, len) in entries {
             ensure!(
@@ -641,13 +658,15 @@ impl ServingImage {
             let block = reader.take(len)?;
             at = offset.checked_add(len).context("derived tables size")?;
             if kind == super::champions::KIND {
-                champions = self.parse_champions(block, offset)?;
+                found.champions = self.parse_champions(block, offset)?;
             } else if kind == weighted::KIND {
-                small = self.parse_small(block, offset, average)?;
+                found.small = self.parse_small(block, offset, average)?;
+            } else if kind == super::ranges::KIND {
+                found.ranges = self.parse_ranges(block, offset)?;
             }
         }
         ensure!(reader.0.is_empty(), "derived tables have trailing bytes");
-        Ok((champions, small))
+        Ok(found)
     }
 
     /// The postings offsets of the lists that get direct tables, a function of the index alone.
@@ -725,6 +744,7 @@ impl ServingImage {
         if super::champions::enabled() {
             self.champions = parts.champions;
         }
+        self.ranges = parts.ranges;
         self.norms = parts.norms;
         self.slot_norms = parts.slot_norms;
         self.weighted = parts
