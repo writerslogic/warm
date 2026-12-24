@@ -361,6 +361,14 @@ impl WarmCore {
                 }
             }
         }
+        let mut prepared: Vec<_> = mutations
+            .iter_mut()
+            .filter_map(|mutation| match mutation {
+                Mutation::Document(document) => Some(document),
+                _ => None,
+            })
+            .collect();
+        documents::DocumentStore::share_document_terms(&mut prepared);
         Ok(mutations)
     }
 

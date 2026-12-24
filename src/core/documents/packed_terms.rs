@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::positions::Offsets;
+use rayon::prelude::*;
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::cmp::Ordering;
@@ -284,7 +285,7 @@ impl StoredTerms {
         }
     }
 
-    fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         match self.terms.as_deref() {
             None => 0,
             Some(TermData::Packed(table)) => table.frequencies.len(),
@@ -406,29 +407,54 @@ impl StoredTerms {
 }
 
 impl StoredTerms {
-    /// The terms as ids of their shared dictionary, in ascending id order, when they have one and
-    /// carry no positions; the id replaces hashing the term's text where a scan only counts terms.
+    /// The terms as ids of their shared dictionary, in ascending id order, when they have
+    /// one; the id replaces hashing the term's text where a scan only counts terms.
     pub(super) fn shared_ids(
         &self,
     ) -> Option<(
         &Arc<SharedDictionary>,
         impl Iterator<Item = (u32, u32)> + '_,
     )> {
-        if self.positions.is_some() {
+        self.shared_ids_from(0)
+    }
+
+    /// [`Self::shared_ids`] from the first term whose id is at least `low`.
+    pub(super) fn shared_ids_from(
+        &self,
+        low: u32,
+    ) -> Option<(
+        &Arc<SharedDictionary>,
+        impl Iterator<Item = (u32, u32)> + '_,
+    )> {
+        let Some(TermData::Shared(table)) = self.terms.as_deref() else {
             return None;
+        };
+        let id = |index: usize| super::postings::unpack(&table.ids, index, table.bits) as u32;
+        Some((
+            &table.dictionary,
+            (self.shared_rank(low)..table.frequencies.len())
+                .map(move |index| (id(index), table.frequencies.get(index))),
+        ))
+    }
+
+    /// How many of the terms have an id below `low`; 0 without a shared dictionary.
+    pub(super) fn shared_rank(&self, low: u32) -> usize {
+        let Some(TermData::Shared(table)) = self.terms.as_deref() else {
+            return 0;
+        };
+        if low == 0 {
+            return 0;
         }
-        match self.terms.as_deref() {
-            Some(TermData::Shared(table)) => Some((
-                &table.dictionary,
-                (0..table.frequencies.len()).map(move |index| {
-                    (
-                        super::postings::unpack(&table.ids, index, table.bits) as u32,
-                        table.frequencies.get(index),
-                    )
-                }),
-            )),
-            _ => None,
+        let (mut from, mut to) = (0, table.frequencies.len());
+        while from < to {
+            let middle = from + (to - from) / 2;
+            if (super::postings::unpack(&table.ids, middle, table.bits) as u32) < low {
+                from = middle + 1;
+            } else {
+                to = middle;
+            }
         }
+        from
     }
 }
 impl StoredTerms {
@@ -457,7 +483,7 @@ impl StoredTerms {
         }
     }
 
-    pub(super) fn share_documents(documents: &mut [Arc<super::StoredDocument>]) {
+    pub(super) fn share_documents(documents: &mut [&mut Arc<super::StoredDocument>]) {
         if documents.iter().all(|d| {
             d.chunks
                 .iter()
@@ -466,23 +492,35 @@ impl StoredTerms {
             return;
         }
         let (dictionary, ids) =
-            super::binary::FrameTerms::new(documents.iter().map(Arc::as_ref)).into_shared();
+            super::binary::FrameTerms::new(documents.iter().map(|document| &***document))
+                .into_shared();
         let mut at = 0;
-        for document in documents {
-            for chunk in &mut Arc::make_mut(document).chunks {
-                let count = chunk.terms.len();
-                let frequencies = (&chunk.terms).into_iter().map(|(_, &f)| f).collect();
-                let mut shared = Self::from_dictionary(
-                    Arc::clone(&dictionary),
-                    &ids[at..at + count],
-                    frequencies,
-                );
-                shared.positions = chunk.terms.positions.take();
-                chunk.terms = shared;
-                at += count;
-            }
-        }
+        let starts: Vec<usize> = documents
+            .iter()
+            .map(|document| {
+                let start = at;
+                at += document.chunks.iter().map(|c| c.terms.len()).sum::<usize>();
+                start
+            })
+            .collect();
         assert_eq!(at, ids.len(), "shared dictionary cursor mismatch");
+        documents
+            .par_iter_mut()
+            .zip(starts)
+            .for_each(|(document, mut at)| {
+                for chunk in &mut Arc::make_mut(document).chunks {
+                    let count = chunk.terms.len();
+                    let frequencies = (&chunk.terms).into_iter().map(|(_, &f)| f).collect();
+                    let mut shared = Self::from_dictionary(
+                        Arc::clone(&dictionary),
+                        &ids[at..at + count],
+                        frequencies,
+                    );
+                    shared.positions = chunk.terms.positions.take();
+                    chunk.terms = shared;
+                    at += count;
+                }
+            });
     }
 }
 

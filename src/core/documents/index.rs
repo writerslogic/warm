@@ -907,7 +907,7 @@ impl DocumentStore {
         &mut self,
         mut documents: Vec<Arc<StoredDocument>>,
     ) -> anyhow::Result<()> {
-        Self::share_document_terms(&mut documents);
+        Self::share_document_terms(&mut documents.iter_mut().collect::<Vec<_>>());
         let documents = documents
             .into_iter()
             .map(|document| self.stripped(document))
@@ -915,7 +915,9 @@ impl DocumentStore {
         self.install_batch(documents)
     }
 
-    fn share_document_terms(documents: &mut [Arc<StoredDocument>]) {
+    /// Puts the terms of each batch of whole-article documents on one dictionary, which the
+    /// journal frame and the postings are then built from by id.
+    pub(crate) fn share_document_terms(documents: &mut [&mut Arc<StoredDocument>]) {
         for group in documents.chunks_mut(super::MAX_BATCH_ITEMS) {
             if group
                 .iter()
@@ -1774,7 +1776,7 @@ impl DocumentStore {
             self.text = text;
             self.encode_gate = encode_gate;
             let mut documents: Vec<_> = documents.into_values().collect();
-            Self::share_document_terms(&mut documents);
+            Self::share_document_terms(&mut documents.iter_mut().collect::<Vec<_>>());
             self.install_new(documents);
         }
         self.refresh_screen();
