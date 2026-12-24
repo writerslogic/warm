@@ -35,7 +35,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   disk space in addition to it. The journal stays, so retained history (`queryHistory`,
   `POST /api/v1/history`) still starts at the store's first write or last compaction. Text
   hypervectors are read from the journal at the first call that needs them. Read-only opens still
-  replay the journal.
+  replay the journal. `document_checkpoint.index_memory_budget` does not apply to these stores:
+  what a process writes stays in memory until it closes the store.
 - Recall over a whole store reads the facts that are superseded, expired or not yet valid off its
   index and excludes them, where one such fact used to make every recall list and check all facts.
 - Forgetting with a deferred purge syncs the purge ledger once per call instead of twice while

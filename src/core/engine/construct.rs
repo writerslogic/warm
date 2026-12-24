@@ -345,7 +345,7 @@ impl WarmCore {
         core.mark_opened();
         // The history of a compacted generation starts at this open, so folding the frames a
         // process that never closed left behind costs none.
-        if !read_only && core.keeps_journal() && core.has_checkpoint_file() {
+        if core.has_checkpoint_file() && core.fold_is_due() && core.holds_facts()? {
             if let Err(error) = core.fold_if_due() {
                 tracing::warn!(%error, "document checkpoint not written at open");
             }

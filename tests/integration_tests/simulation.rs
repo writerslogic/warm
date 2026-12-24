@@ -335,6 +335,8 @@ struct Sim {
     path: PathBuf,
     config: WarmConfig,
     tiny_checkpoint: bool,
+    /// A fact was live after some step since the last compaction, or at it.
+    held_facts: bool,
     core: Option<Arc<WarmCore>>,
     memory: Option<Memory>,
     clock: Arc<ManualClock>,
@@ -382,6 +384,7 @@ impl Sim {
             path,
             config,
             tiny_checkpoint,
+            held_facts: false,
             core: Some(core),
             memory: Some(memory),
             clock,
@@ -477,6 +480,7 @@ impl Sim {
     }
 
     fn record(&mut self) {
+        self.held_facts |= !self.model.facts.is_empty();
         let core = Arc::clone(self.core());
         let at = core.journal_position();
         let snap = snapshot(&core);
@@ -1085,6 +1089,7 @@ impl Sim {
     /// A compaction published: positions of the old generation are refused, the new one's
     /// history starts here, and the synthetic prefix carries the live facts' stamps.
     fn after_publication(&mut self, uncertain: bool) {
+        self.held_facts = !self.model.facts.is_empty();
         let core = Arc::clone(self.core());
         let live_max = self.model.facts.values().map(|f| f.ingest).max();
         let hi = if uncertain { self.max_stamp } else { live_max };
@@ -1199,14 +1204,14 @@ impl Sim {
 
     /// After a reopen or flush: a never-compacted journal keeps its whole history; a
     /// compacted one restarts it at the end when it is reopened, where a due document
-    /// checkpoint may publish another generation.
+    /// checkpoint may publish another generation. A store without facts writes one at any time.
     fn after_maintenance(&mut self, before: JournalPosition, reopened: bool) {
         let core = Arc::clone(self.core());
         let bounds = core.history_bounds().unwrap();
         assert_eq!(bounds.latest, core.journal_position(), "{}", self.ctx());
         if bounds.oldest.generation != self.epoch.generation {
             assert!(
-                self.tiny_checkpoint && reopened && !self.epoch.fresh,
+                self.tiny_checkpoint && (reopened && !self.epoch.fresh || !self.held_facts),
                 "{bounds:?}; {}",
                 self.ctx()
             );

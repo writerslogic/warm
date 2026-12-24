@@ -60,7 +60,7 @@ refresh at 3.8 ms, 4.0 ms and 2.7 ms for 21 MB, 172 MB and 1.7 GB stores, with t
 index folding disabled so the generation stayed put).
 
 How often a generation changes: only an explicit `compact`, a purge, a `flush` or `close` that
-finds a checkpoint due, and index folding once the in-memory index passes `index_memory_budget`
+finds a checkpoint due (never a `flush` of a store of memory facts), and index folding, also not for memory facts, once the in-memory index passes `index_memory_budget`
 (default 64 MiB). An ingest of about 400 MB at the default configuration published no new
 generation. A reader that sees one reopens, which costs the size of the store; the MCP server
 runs that reopen on one call at a time and serves the other calls from the engine it has, and

@@ -910,6 +910,11 @@ impl PersistentArena {
         Ok(())
     }
 
+    #[cfg(test)]
+    pub(crate) fn rotate_at_next_write(&self) {
+        self.rotation_pending.store(true, Ordering::Release);
+    }
+
     /// Rotate to a new segment. Caller must hold the write lock on active_segment
     /// and pass the guard so we can swap the mmap in place.
     fn rotate_segment_locked(

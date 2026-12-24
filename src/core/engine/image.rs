@@ -474,7 +474,11 @@ impl WarmCore {
         };
         // Rounding the fractional threshold down is harmless: it only folds a byte early.
         let threshold = budget.max((fraction.max(0.0) * base_bytes as f64) as usize);
-        if resident < threshold || self.keeps_journal() || !self.takes_checkpoint() {
+        if resident < threshold
+            || self.keeps_journal()
+            || !self.takes_checkpoint()
+            || self.holds_facts().unwrap_or(true)
+        {
             return;
         }
         if let Err(error) = self.compact_without_reorder() {
@@ -498,27 +502,37 @@ impl WarmCore {
     /// journal of a store that keeps it: folding ends the history the journal holds.
     pub(super) fn checkpoint_if_due(&self) -> Result<()> {
         if self.keeps_journal() {
-            return self.write_journal_image_if_due(false);
-        }
-        self.fold_if_due()
-    }
-
-    /// Writes a checkpoint when the engine fully opened, a compaction would write one
-    /// ([`Self::takes_checkpoint`]), and at least `document_checkpoint.min_journal_bytes` of
-    /// frames are in the live generation (the frames a checkpoint would fold in). At close this
-    /// costs a compacted generation no history: it starts again at the next open.
-    pub(super) fn fold_if_due(&self) -> Result<()> {
-        if self.read_only || !self.image.opened.load(Ordering::Acquire) {
+            // The journal is synced and the image is a cache of it.
+            if let Err(error) = self.write_journal_image_if_due(false) {
+                tracing::warn!(error = %format!("{error:#}"), "document image not written at flush");
+            }
             return Ok(());
         }
-        let used = self.arena.stats().used_bytes;
-        if used == 0 || used < self.config.document_checkpoint.min_journal_bytes {
-            return Ok(());
-        }
-        if !self.takes_checkpoint() {
+        if !self.fold_is_due() || self.holds_facts()? {
             return Ok(());
         }
         self.compact_without_reorder()
+    }
+
+    /// Writes a checkpoint when one is due. At close or open this costs a compacted generation
+    /// no history, which starts again at each open.
+    pub(super) fn fold_if_due(&self) -> Result<()> {
+        if !self.fold_is_due() {
+            return Ok(());
+        }
+        self.compact_without_reorder()
+    }
+
+    /// Whether the engine fully opened, a compaction would write a checkpoint
+    /// ([`Self::takes_checkpoint`]), and at least `document_checkpoint.min_journal_bytes` of
+    /// frames are in the live generation (the frames a checkpoint would fold in).
+    pub(super) fn fold_is_due(&self) -> bool {
+        let used = self.arena.stats().used_bytes;
+        !self.read_only
+            && self.is_opened()
+            && used > 0
+            && used >= self.config.document_checkpoint.min_journal_bytes
+            && self.takes_checkpoint()
     }
 
     /// At close: when the live generation is a checkpoint with no frames after it, every

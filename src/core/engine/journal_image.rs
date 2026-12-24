@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use super::WarmCore;
 use crate::core::documents::{CheckpointBase, DocumentStore, StoredDocument};
 use crate::core::durable_file;
+use crate::core::memory_api::is_fact;
 
 /// The image is in one of two files, so that a new one can be written while the other is mapped.
 const IMAGES: [&str; 2] = ["seg_documents.a.bin", "seg_documents.b.bin"];
@@ -126,6 +127,9 @@ impl WarmCore {
         self.journal_image
             .omits
             .store(described.omits, Ordering::Release);
+        self.journal_image
+            .frame
+            .store(described.frame, Ordering::Release);
         self.journal_image.covered.store(from, Ordering::Release);
         self.journal_image.facts.store(true, Ordering::Release);
         Ok(from)
@@ -137,6 +141,26 @@ impl WarmCore {
         self.journal_image.facts.load(Ordering::Acquire)
     }
 
+    /// [`Self::keeps_journal`], for a store whose facts may all be in its checkpoint, where no
+    /// frame shows them: looks at each document of the checkpoint until it finds one, forgotten
+    /// ones too, which its history still has.
+    pub(super) fn holds_facts(&self) -> Result<bool> {
+        if self.keeps_journal() {
+            return Ok(true);
+        }
+        let Some(base) = self.history_base()? else {
+            return Ok(false);
+        };
+        for info in base.document_infos() {
+            let (info, _) = info?;
+            if is_fact(&info.version, &info.metadata) {
+                self.journal_image.facts.store(true, Ordering::Release);
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Writes an image of the store when enough frames follow the last one: at close
     /// `document_checkpoint.min_journal_bytes` of them, and at a flush also a quarter of what
     /// the last one covers, so that all flushes together write a bounded multiple of the journal.
@@ -145,16 +169,13 @@ impl WarmCore {
         let pending = self.arena.stats().used_bytes.saturating_sub(covered);
         let least = self.config.document_checkpoint.min_journal_bytes;
         if pending == 0
-            || pending < if closing { least } else { least.max(covered / 4) }
-            || self.read_only
-            || !self.is_opened()
-            || !self.writes_checkpoints()
-            // The purge drops the image; an audit record still to be delivered is in a frame the
-            // image would skip.
-            || self.purge_pending()
-            || !self.audit_pending.read().is_empty()
-            // A checkpoint is the state before the first frame of this generation.
-            || self.has_checkpoint_file()
+            || pending
+                < if closing {
+                    least
+                } else {
+                    least.max(covered / 4)
+                }
+            || !self.takes_journal_image()
         {
             return Ok(());
         }
@@ -178,6 +199,20 @@ impl WarmCore {
             Ok(false) | Err(_) => remove_image(&directory, file)?,
         }
         written.map(drop)
+    }
+
+    /// Whether an image may stand for every frame so far. Holds while the caller keeps commits
+    /// out.
+    fn takes_journal_image(&self) -> bool {
+        !self.read_only
+            && self.is_opened()
+            && self.writes_checkpoints()
+            // The purge drops the image.
+            && !self.purge_pending()
+            // A record still to be delivered is in a frame the image would skip.
+            && self.audit_pending.read().is_empty()
+            // A checkpoint is the state before the first frame of this generation.
+            && !self.has_checkpoint_file()
     }
 
     /// Unmaps the image this engine opened from and removes it if a newer one was written.
@@ -205,7 +240,14 @@ impl WarmCore {
         let Some((end, omits)) = self.write_image_file(directory, &path)? else {
             return Ok(false);
         };
-        let mut frame = self.journal_image.covered.load(Ordering::Acquire);
+        // From the last covered frame, not the offset after it: a rotation since then leaves the
+        // end of a segment there.
+        let mut frame = match self.journal_image.covered.load(Ordering::Acquire) {
+            0 => 0,
+            _ => self
+                .arena
+                .next_offset(self.journal_image.frame.load(Ordering::Acquire))?,
+        };
         loop {
             match self.arena.next_offset(frame)? {
                 next if next >= end => break,
@@ -225,6 +267,7 @@ impl WarmCore {
         let description = serde_json::to_vec(&described)?;
         let description = self.maybe_encrypt(&description)?;
         durable_file::atomic_write(&directory.join(DESCRIPTION), &description)?;
+        self.journal_image.frame.store(frame, Ordering::Release);
         self.journal_image.covered.store(end, Ordering::Release);
         self.journal_image.superseded.store(true, Ordering::Release);
         Ok(true)
@@ -249,6 +292,10 @@ impl WarmCore {
         // What the image covers must survive a crash before the image does.
         self.arena.flush()?;
         let end = self.arena.stats().used_bytes;
+        // Commits ran until the lease was taken.
+        if !self.takes_journal_image() {
+            return Ok(None);
+        }
         let merges = merges();
         let store = self.documents.read();
         if store.has_base() && !merges {
@@ -338,6 +385,8 @@ pub(super) struct JournalImage {
     omits: std::sync::atomic::AtomicBool,
     /// The journal offset the image covers; 0 without one.
     covered: std::sync::atomic::AtomicUsize,
+    /// The last frame before `covered`.
+    frame: std::sync::atomic::AtomicUsize,
     /// The file last written, or the one this engine opened from while that is mapped.
     file: std::sync::atomic::AtomicUsize,
     /// Whether this engine opened from `file`, which then stays until it closes.
@@ -348,9 +397,7 @@ pub(super) struct JournalImage {
 
 impl JournalImage {
     pub(super) fn note(&self, document: &StoredDocument) {
-        if !self.facts.load(Ordering::Relaxed)
-            && crate::core::memory_api::is_fact(&document.version, &document.metadata)
-        {
+        if !self.facts.load(Ordering::Relaxed) && is_fact(&document.version, &document.metadata) {
             self.facts.store(true, Ordering::Release);
         }
     }
@@ -369,7 +416,7 @@ mod tests {
     use crate::core::memory_api::{
         ForgetOptions, ForgetScope, ManualClock, Memory, MemoryConfig, RecallOptions, RememberInput,
     };
-    use crate::core::WarmConfig;
+    use crate::core::{documents, WarmConfig};
     use serde_json::{json, Value};
 
     fn config(plaintext: bool) -> WarmConfig {
@@ -657,6 +704,155 @@ mod tests {
                 std::fs::copy(entry.path(), target).unwrap();
             }
         }
+    }
+
+    /// An image never covers a frame with other state than documents, though the frame commits
+    /// after the write was found due.
+    #[test]
+    fn a_commit_beside_the_write_of_an_image_is_not_skipped() {
+        for served in [false, true] {
+            for audited in [false, true] {
+                let dir = tempfile::tempdir().unwrap();
+                let mut config = config(true);
+                config.security.audit_enabled = audited;
+                write(&open(dir.path(), &config), true, 0..20);
+                if !served {
+                    std::fs::remove_file(dir.path().join("vectors_data.bin").join(DESCRIPTION))
+                        .unwrap();
+                }
+                let core = open(dir.path(), &config);
+                assert_eq!(core.serves_from_checkpoint(), served);
+                let journal = core.arena.data_dir();
+                let path =
+                    journal.join(IMAGES[1 - core.journal_image.file.load(Ordering::Acquire)]);
+                let _ = std::fs::remove_file(&path);
+                if audited {
+                    let intent = core.audit_intent(crate::core::audit::AuditOp::Delete, "x");
+                    core.audit_pending.write().push_back(intent.unwrap());
+                } else {
+                    let vector = core.encode_text("raw");
+                    core.memorize("raw".into(), vector).unwrap();
+                }
+                assert!(core.write_image_file(&journal, &path).unwrap().is_none());
+                assert!(!path.exists());
+            }
+        }
+    }
+
+    /// A new segment after an image starts neither the next image nor the replay at the end of
+    /// the last one.
+    #[test]
+    fn images_cover_frames_across_a_rotation() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = config(true);
+        write(&open(dir.path(), &config), true, 0..20);
+        let core = open(dir.path(), &config);
+        for round in 1..4 {
+            core.arena.rotate_at_next_write();
+            write(&core, true, round * 20..round * 20 + 20);
+            let copies = [(); 2].map(|()| {
+                let copy = tempfile::tempdir().unwrap();
+                copy_store(dir.path(), copy.path());
+                core.flush().unwrap();
+                copy
+            });
+            assert_eq!(
+                core.journal_image.covered.load(Ordering::Acquire),
+                core.arena.stats().used_bytes
+            );
+            for copy in copies {
+                let other = open(copy.path(), &config);
+                assert!(other.serves_from_checkpoint());
+                assert_eq!(documents(&other), documents(&core));
+                assert_eq!(vectors(&other), vectors(&core));
+                assert_eq!(other.history_bounds().unwrap().oldest.offset, 0);
+            }
+        }
+    }
+
+    /// Facts stored with vectors by an earlier release, then superseded, bridged and forgotten
+    /// by one that stores none, while the vectors are still in the journal only.
+    #[test]
+    fn facts_with_vectors_are_rewritten_as_without_an_image() {
+        let (with, without) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let imaged = config(true);
+        let mut replayed = imaged.clone();
+        replayed.document_checkpoint.enabled = false;
+        let stores = || [open(with.path(), &imaged), open(without.path(), &replayed)];
+        for core in stores() {
+            write(&core, true, 0..30);
+        }
+        let cores = stores();
+        assert!(cores[0].omits_vectors());
+        for core in &cores {
+            let clock = Arc::new(ManualClock::new(2_000));
+            let memory = Memory::new(core.clone()).with_clock(clock);
+            let input = RememberInput {
+                id: Some("newer".into()),
+                text: "fact newer group1".into(),
+                supersedes: Some(vec!["f20".into(), "f29".into()]),
+                ..Default::default()
+            };
+            memory.remember(input).unwrap();
+            // f23 supersedes f20 and f29 supersedes f26: the survivors are written again.
+            let ids = vec!["f29".into(), "f23".into()];
+            let options = ForgetOptions {
+                purge: false,
+                ..Default::default()
+            };
+            memory.forget(&ForgetScope::Ids { ids }, &options).unwrap();
+        }
+        assert!(cores[0].omits_vectors());
+        assert_eq!(documents(&cores[0]), documents(&cores[1]));
+        drop(cores);
+        let cores = stores();
+        assert!(cores[0].omits_vectors());
+        assert_eq!(vectors(&cores[0]), vectors(&cores[1]));
+        assert!(cores[0].vector_count() > 0);
+        for core in &cores {
+            core.compact().unwrap();
+        }
+        drop(cores);
+        let cores = stores();
+        assert_eq!(vectors(&cores[0]), vectors(&cores[1]));
+        assert_eq!(documents(&cores[0]), documents(&cores[1]));
+    }
+
+    /// A flush never ends the history of a compacted store of facts either, though only its
+    /// checkpoint shows that it holds any. The next open folds what no close did.
+    #[test]
+    fn a_flush_keeps_the_history_of_a_compacted_fact_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = config(true);
+        let core = open(dir.path(), &config);
+        write(&core, false, 0..20);
+        core.compact().unwrap();
+        drop(core);
+        let core = open(dir.path(), &config);
+        let start = core.journal_position();
+        let scope = ForgetScope::Ids {
+            ids: (0..20).map(|i| format!("f{i}")).collect(),
+        };
+        let options = ForgetOptions {
+            purge: false,
+            ..Default::default()
+        };
+        Memory::new(core.clone()).forget(&scope, &options).unwrap();
+        let document = json!({ "id": "note", "text": "a note" });
+        let options = documents::IngestOptions {
+            encode: documents::EncodeMode::Lexical,
+            ..Default::default()
+        };
+        let input = serde_json::from_value(document).unwrap();
+        core.memorize_document_with(input, &options).unwrap();
+        core.flush().unwrap();
+        assert_eq!(core.history_bounds().unwrap().oldest, start);
+        let expected = documents(&core);
+        let copy = tempfile::tempdir().unwrap();
+        copy_store(dir.path(), copy.path());
+        let other = open(copy.path(), &config);
+        assert_eq!(other.arena.stats().used_bytes, 0, "folded at open");
+        assert_eq!(documents(&other), expected);
     }
 
     /// The image holds text a purge must erase: every way of purging removes and overwrites it.

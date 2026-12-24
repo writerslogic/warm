@@ -89,7 +89,8 @@ pub struct DocumentCheckpointConfig {
     /// "Streaming folds"). The estimate counts postings and per-chunk records, so the process
     /// holds roughly this much more than its base footprint, not exactly this much. 0 never
     /// folds: the index then grows with the corpus until the engine closes. Folding applies
-    /// to unencrypted lexical-only stores that take checkpoints.
+    /// to unencrypted lexical-only stores that take checkpoints, and not to a store of memory
+    /// facts, whose history a fold would end.
     pub index_memory_budget: usize,
     /// A fold rewrites the whole checkpoint, so folding at a fixed budget does work quadratic
     /// in the corpus. Ingest therefore folds once the estimate reaches the larger of
