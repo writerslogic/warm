@@ -907,6 +907,14 @@ const DEEP_CLASSES_K: usize = 100;
 /// once. The classes prune little under so low a floor, and each reads those lists again.
 const SINGLE_PASS_K: usize = 100;
 
+/// Optional words with at most one posting per this many of the required word's are read whole
+/// and looked up in its list, instead of walking that list.
+const RARE_OPTIONAL: usize = 32;
+
+/// Excluded words with at most one posting per this many of the required word's are counted by
+/// what they take away from it.
+const RARE_EXCLUDED: usize = 4;
+
 impl<'a> Run<'a, '_> {
     /// The word count of the chunk in `slot`.
     fn words(&self, slot: u32) -> u32 {
@@ -1273,6 +1281,12 @@ impl<'a> Run<'a, '_> {
         strongest.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let musts: Vec<usize> = required.iter().map(|rt| rt.clause).collect();
         let order: Vec<usize> = strongest.iter().map(|&(_, clause)| clause).collect();
+        if let ([lead], true) = (required.as_slice(), self.k > 0) {
+            if self.rare_optional(lead, &optional, &mut top)? {
+                let found = if count { lead.rarest() } else { 0 };
+                return Ok((top.finish(), found));
+            }
+        }
         if self.k >= SINGLE_PASS_K && optional.len() >= 2 {
             // From this k the floor stays low enough that the classes prune little, and each
             // walks the required lists again: one pass reads them once, probing every optional
@@ -1330,6 +1344,86 @@ impl<'a> Run<'a, '_> {
             0
         };
         Ok((top.finish(), found))
+    }
+
+    /// The top `k` of one required word whose optional words are rare: the documents with an
+    /// optional word, found from those words' lists, and of the others the word's best, read
+    /// from its champions. `false`, with `top` untouched, when that plan does not apply.
+    fn rare_optional(
+        &mut self,
+        lead: &Rt<'a>,
+        optional: &[Rt<'a>],
+        top: &mut Top<'a>,
+    ) -> Result<bool> {
+        let lists = || std::iter::once(lead).chain(optional);
+        let postings: usize = optional.iter().map(Rt::rarest).sum();
+        if postings.saturating_mul(RARE_OPTIONAL) > lead.rarest()
+            || lists().any(|rt| rt.cursors.len() != 1 || !rt.twins.is_empty())
+        {
+            return Ok(false);
+        }
+        let Some(others) = self.surviving_champions(lead, optional)? else {
+            return Ok(false);
+        };
+        #[cfg(test)]
+        reached(11);
+        for (score, slot) in others {
+            top.offer(score, slot);
+        }
+        let mut found: Vec<(u32, usize, u32)> = Vec::with_capacity(postings);
+        for rt in optional {
+            let mut cursor = Cursor::open(rt.cursors[0].list());
+            while cursor.doc() != NO_DOC {
+                found.push((cursor.doc(), rt.clause, cursor.frequency()));
+                cursor.next();
+            }
+        }
+        found.sort_unstable();
+        let mut required = Cursor::open(lead.cursors[0].list());
+        for words in found.chunk_by(|a, b| a.0 == b.0) {
+            let slot = words[0].0;
+            if required.advance_to(slot) != slot {
+                continue;
+            }
+            self.frequencies.fill(0);
+            self.frequencies[lead.clause] = required.frequency();
+            for &(_, clause, frequency) in words {
+                self.frequencies[clause] = frequency;
+            }
+            top.offer(self.score(slot)?, slot);
+        }
+        self.frequencies.fill(0);
+        Ok(true)
+    }
+
+    /// The documents one required word matches and no excluded word does: its postings less
+    /// those the excluded words share. `None` when that is not the cheaper way to count.
+    fn count_less(&self, terms: &[Rt<'a>], excluded: &[Rt<'a>]) -> Option<usize> {
+        let [lead] = terms else { return None };
+        let total = lead.rarest();
+        if lead.cursors.len() != 1
+            || excluded.len() > 2
+            || excluded
+                .iter()
+                .any(|rt| rt.rarest().saturating_mul(RARE_EXCLUDED) > total)
+        {
+            return None;
+        }
+        #[cfg(test)]
+        reached(12);
+        let shared = |words: &[&Rt<'a>]| {
+            let mut cursors: Vec<Cursor<'a>> = std::iter::once(&lead)
+                .chain(words)
+                .map(|rt| Cursor::open(rt.cursors[0].list()))
+                .collect();
+            cursors.sort_by_key(|cursor| cursor.list().count);
+            intersect_count(self.image, &mut cursors)
+        };
+        Some(match excluded {
+            [one] => total - shared(&[one]),
+            [one, other] => total + shared(&[one, other]) - shared(&[one]) - shared(&[other]),
+            _ => return None,
+        })
     }
 
     /// Offers to `top` the documents `lead` has and `dropped` (when given) lacks, scored with the
@@ -1625,9 +1719,19 @@ impl<'a> Run<'a, '_> {
         terms: &mut [Rt<'a>],
         excluded: &mut [Rt<'a>],
     ) -> Result<(Vec<LexicalHit>, usize)> {
-        if !self.count && terms.len() == 1 && terms[0].twins.is_empty() {
-            if let Some(hits) = self.negated_champions(&mut terms[0], &*excluded)? {
-                return Ok((hits, 0));
+        let known = if self.count {
+            self.count_less(terms, excluded)
+        } else {
+            Some(0)
+        };
+        if let (Some(count), [lead]) = (known, &*terms) {
+            if self.k == 0 {
+                return Ok((Vec::new(), count));
+            }
+            if lead.twins.is_empty() {
+                if let Some(kept) = self.surviving_champions(lead, excluded)? {
+                    return Ok((self.image.hits(&kept), count));
+                }
             }
         }
         let mut top = Top::new(self.image, self.k);
@@ -2230,11 +2334,11 @@ impl<'a> Run<'a, '_> {
     /// other chunk ranks after the last champion. Ranks are examined in windows that double from
     /// `k`, so the work is at most twice that of the last window. `None` when the champions run
     /// out before `k` survive.
-    fn negated_champions(
+    fn surviving_champions(
         &self,
-        lead: &mut Rt<'a>,
+        lead: &Rt<'a>,
         excluded: &[Rt<'a>],
-    ) -> Result<Option<Vec<LexicalHit>>> {
+    ) -> Result<Option<Vec<(f64, u32)>>> {
         let Some(found) = self.champions(&lead.cursors[0]) else {
             return Ok(None);
         };
@@ -2264,7 +2368,7 @@ impl<'a> Run<'a, '_> {
             }
             examined = end;
         }
-        Ok((kept.len() == self.k).then(|| self.image.hits(&kept)))
+        Ok((kept.len() == self.k).then_some(kept))
     }
 
     /// Scores a block for the query's only clause with matching postings.
@@ -3061,7 +3165,7 @@ fn reached(path: usize) {
 #[cfg(test)]
 thread_local! {
     static CLASS_COVERS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    static PATHS: std::cell::Cell<[usize; 11]> = const { std::cell::Cell::new([0; 11]) };
+    static PATHS: std::cell::Cell<[usize; 13]> = const { std::cell::Cell::new([0; 13]) };
     /// Blocks whose candidates `terms_top` filtered by lead frequency, on this thread.
     static PREFILTERED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Excluded lists `negated_top` scattered into a bitmap, on this thread.
@@ -3754,7 +3858,7 @@ mod tests {
             .collect();
         let live = corpus(&docs, true);
         let image = image_of(&live);
-        PATHS.with(|c| c.set([0; 11]));
+        PATHS.with(|c| c.set([0; 13]));
         for text in [
             "+w0 w1",
             "+w1 w0",
@@ -3818,7 +3922,7 @@ mod tests {
                 })
                 .collect()
         };
-        PATHS.with(|c| c.set([0; 11]));
+        PATHS.with(|c| c.set([0; 13]));
         // The ranker declines, so a result means the class path served the query.
         let declined = || -> Result<Option<Vec<LexicalHit>>> { Ok(None) };
         for every in [false, true] {
@@ -3956,7 +4060,7 @@ mod tests {
         let live = corpus(&docs, true);
         let image = image_of(&live).with_derived_tables().unwrap();
         assert!(image.list(0, "w0").unwrap().blocks() >= 256);
-        PATHS.with(|c| c.set([0; 11]));
+        PATHS.with(|c| c.set([0; 13]));
         for text in ["+w0 w1 w9", "+w0 w9", "+w9 w0 w1", "+w1 w2 w9 w0"] {
             let query = LexicalQuery::parse(text).unwrap();
             for k in [1, 10, 100, LAZY_TOP_K - 1, LAZY_TOP_K, LAZY_TOP_K + 1] {
@@ -4907,6 +5011,69 @@ mod tests {
                     assert!(assert_same(&image, &live, &query, &options), "{text}");
                 }
             }
+        }
+    }
+
+    /// One common required word with rare optional or excluded ones, which are read whole and
+    /// looked up in its list: the exhaustive scorer's result to the bit, with and without counts,
+    /// either side of the ratios, with a word given twice and with rare words that meet.
+    #[test]
+    fn rare_words_beside_a_common_one_keep_the_result() {
+        let hash = |x: u32| {
+            x.wrapping_mul(2654435761)
+                .rotate_left(7)
+                .wrapping_mul(40503)
+        };
+        let docs: Vec<Vec<u8>> = (0..40_000u32)
+            .map(|i| {
+                let mut words: Vec<u8> = (0..2 + hash(i) % 30)
+                    .map(|j| ((hash(i * 97 + j) >> 8) % 8).min((hash(i * 97 + j) >> 20) % 8) as u8)
+                    .collect();
+                for (word, every) in [(8, 3001), (9, 1500), (10, 41), (11, 7), (12, 3)] {
+                    if hash(i + u32::from(word)) % every == 0 || i % 9000 == 7 {
+                        words.extend([word].repeat(1 + (i % 3) as usize));
+                    }
+                }
+                words
+            })
+            .collect();
+        let live = corpus(&docs, false);
+        let image = image_of(&live).with_derived_tables().unwrap();
+        PATHS.with(|c| c.set([0; 13]));
+        for text in [
+            "+w0 w8",
+            "+w0 w8 w9",
+            "+w0 w9 w9",
+            "+w0 w8 w10",
+            "+w0 w11",
+            "+w0 w8 w1",
+            "+w8 w9",
+            "+w0 +w0 w8",
+            "+w0 -w8",
+            "+w0 -w8 -w9",
+            "+w0 -w9 -w9",
+            "+w0 -w11",
+            "+w0 -w12",
+            "+w0 -w11 -w10",
+            "+w0 -w8 -w9 -w10",
+            "+w0 +w0 -w8",
+            "+w8 -w9",
+        ] {
+            let query = LexicalQuery::parse(text).unwrap();
+            for k in [0, 1, 10, 100, 1000] {
+                for count in [false, true] {
+                    let options = LexicalOptions {
+                        k,
+                        count,
+                        ..Default::default()
+                    };
+                    assert!(assert_same(&image, &live, &query, &options), "{text}");
+                }
+            }
+        }
+        let paths = PATHS.with(|c| c.get());
+        for path in [11, 12] {
+            assert!(paths[path] > 0, "path {path} never ran: {paths:?}");
         }
     }
 
