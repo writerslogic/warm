@@ -401,6 +401,6 @@ pub(super) use self::capture::{
 use self::execute::*;
 pub(crate) use self::execute::{execute_search, rank_search, read_ranked};
 use self::rank::*;
-pub(super) use self::rank::{weigh_list, WEIGH_BLOCK};
+pub(super) use self::rank::{rank_listed, weigh_list, WEIGH_BLOCK};
 use self::source::*;
 pub(super) use self::source::{LexicalSource, PostingSet, StoredWeights};

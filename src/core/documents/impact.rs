@@ -299,7 +299,7 @@ const WIDE_WINDOW: u32 = 8192;
 /// every query the [`sieve`] serves.
 const PAIR_WINDOW: u32 = 16384;
 /// The largest `limit` ranked in [`WIDE_WINDOW`] or [`PAIR_WINDOW`] windows.
-const WIDE_LIMIT: usize = 10;
+pub(super) const WIDE_LIMIT: usize = 10;
 
 /// Maximum unit bound per aligned window, used only by the union ranker.
 pub(super) struct WindowBounds(Box<[f64]>);
@@ -534,6 +534,9 @@ struct Term {
     bound: Bound,
     /// A bound of every weight of the list.
     ceiling: f64,
+    /// Added to the bounds of a required term: more than all ceilings together, so that a sum
+    /// without it is below the cut, which holds it once per required term.
+    bonus: f64,
     /// Whether the list is long enough for a direct table, and the table once it is built.
     tabled: bool,
     dense: Option<std::sync::Arc<Dense>>,
@@ -1052,8 +1055,8 @@ fn restart<'a>(
 /// postings in the window are weighed into a dense accumulator; a chunk whose accumulated
 /// weight plus the quiet terms' ceilings falls short of the threshold is dropped, the others
 /// are scored exactly (quiet terms looked up by table or cursor, weights summed in query
-/// term order). Once the heap is full, the windows of a query of several terms go through the
-/// [`sieve`] instead, which weighs only the chunks its whole-number bounds cannot rule out.
+/// term order). Once some score is known to be needed, the windows of a query of several terms go
+/// through the [`sieve`] instead, which weighs only the chunks its whole-number bounds cannot rule out.
 pub(super) fn rank<S: LexicalSource>(
     source: &S,
     terms: &[BTreeSet<String>; 2],
@@ -1064,6 +1067,46 @@ pub(super) fn rank<S: LexicalSource>(
     let image = source.impact_image()?;
     let n = image.chunk_count() as f64;
     let average = (image.word_count() as f64 / n).max(1.0);
+    let mut lists = Vec::new();
+    for (form, set) in terms.iter().enumerate() {
+        for word in set {
+            let Some((list, skips)) = image.postings_with_skips(form, word) else {
+                continue;
+            };
+            let idf = Bm25::idf(n, f64::from(list.count));
+            lists.push(Listed {
+                list,
+                skips,
+                idf,
+                bound: Bound::new(idf, average, bm25)?,
+                required: false,
+            });
+        }
+    }
+    rank_lists(image, lists, bm25, average, limit, scratch)
+}
+
+/// One term of [`rank_lists`].
+pub(super) struct Listed<'a> {
+    pub(super) list: Postings<'a>,
+    /// The list with its skip table, when it has one.
+    pub(super) skips: Option<ListRef<'a>>,
+    pub(super) idf: f64,
+    pub(super) bound: Bound,
+    /// Whether every hit holds the term.
+    pub(super) required: bool,
+}
+
+/// [`rank`] over explicit lists, whose order is the one a score is summed in. Required terms need
+/// the [`sieve`]: `None` when it does not take the query.
+pub(super) fn rank_lists<'a>(
+    image: &'a ServingImage,
+    listed: Vec<Listed<'a>>,
+    bm25: Bm25,
+    average: f64,
+    limit: usize,
+    scratch: &mut PruneScratch,
+) -> Option<()> {
     let slots = image.slot_total();
     scratch.candidates.clear();
     scratch.best.clear();
@@ -1074,26 +1117,23 @@ pub(super) fn rank<S: LexicalSource>(
     let mut windows = Vec::new();
     let mut tops = Vec::new();
     let mut aligned = [None; MAX_TERMS];
-    for (form, set) in terms.iter().enumerate() {
-        for word in set {
-            let Some((list, skips)) = image.postings_with_skips(form, word) else {
-                continue;
-            };
-            let idf = Bm25::idf(n, f64::from(list.count));
-            let bound = Bound::new(idf, average, bm25)?;
-            lists.push((list, idf, bound));
-            spans.push(skips);
-            let next_aligned = aligned.get_mut(windows.len());
-            windows.push(skips.map(|skips| {
-                let table = image.rank_table_for(skips.skips, bm25, average);
-                if let (Some(entry), Some(_)) = (next_aligned, table) {
-                    *entry = image.union_window_bounds(skips.skips);
-                }
-                BlockBounds::new(skips, table)
-            }));
-            tops.push(skips.and_then(|skips| image.range_tops(skips.skips, bm25, average)));
-        }
+    let mut required = Vec::with_capacity(listed.len());
+    for term in listed {
+        let skips = term.skips;
+        lists.push((term.list, term.idf, term.bound));
+        required.push(term.required);
+        spans.push(skips);
+        let next_aligned = aligned.get_mut(windows.len());
+        windows.push(skips.map(|skips| {
+            let table = image.rank_table_for(skips.skips, bm25, average);
+            if let (Some(entry), Some(_)) = (next_aligned, table) {
+                *entry = image.union_window_bounds(skips.skips);
+            }
+            BlockBounds::new(skips, table)
+        }));
+        tops.push(skips.and_then(|skips| image.range_tops(skips.skips, bm25, average)));
     }
+    let needed = required.iter().filter(|&&required| required).count();
     if limit == 0 || lists.is_empty() {
         return Some(());
     }
@@ -1115,6 +1155,7 @@ pub(super) fn rank<S: LexicalSource>(
             idf: *idf,
             bound: *bound,
             ceiling: bound.at(cursor.list_max_frequency, cursor.list_min_words),
+            bonus: 0.0,
             tabled: tabled(postings, slots),
             dense: None,
             dense_tried: false,
@@ -1161,21 +1202,35 @@ pub(super) fn rank<S: LexicalSource>(
     let slot_table = image.slot_table();
     let word_counts = image.word_counts();
     let classes8 = image.word_classes(&classes().1);
+    let total: f64 = terms.iter().map(|term| term.ceiling).sum();
+    let bonus = total * 1.01;
+    for (term, _) in terms
+        .iter_mut()
+        .zip(&required)
+        .filter(|(_, &required)| required)
+    {
+        term.bonus = bonus;
+    }
+    let base = needed as f64 * bonus;
     by_bound.clear();
     by_bound.extend(0..count);
-    by_bound.sort_by(|&a, &b| terms[a].ceiling.total_cmp(&terms[b].ceiling));
+    let most = |i: usize| terms[i].ceiling + terms[i].bonus;
+    by_bound.sort_by(|&a, &b| most(a).total_cmp(&most(b)));
     prefix.clear();
     prefix.push(0.0);
     for &i in by_bound.iter() {
-        prefix.push(prefix[prefix.len() - 1] + terms[i].ceiling);
+        prefix.push(prefix[prefix.len() - 1] + most(i));
     }
     // Two or three terms rank a short list as fast by weighing every chunk they touch. The sieve
     // keeps a frequency in sixteen bits.
-    let sieved = (count > 3 || (count > 1 && limit > WIDE_LIMIT))
+    let sieved = (count > 3 || (count > 1 && (limit > WIDE_LIMIT || needed > 0)))
         && cursors
             .iter()
             .all(|cursor| cursor.list_max_frequency < 1 << 16)
-        && sieve.open(count, prefix[count], average, bm25);
+        && sieve.open(count, needed, total, average, bm25);
+    if needed > 0 && !sieved {
+        return None;
+    }
     let window: u32 = match count {
         _ if sieved => PAIR_WINDOW,
         _ if limit > WIDE_LIMIT => WINDOW,
@@ -1213,6 +1268,7 @@ pub(super) fn rank<S: LexicalSource>(
         scorer: &scorer,
         norms,
         classes: if sieved { image.fine_classes() } else { &[] },
+        base,
         cut_factor: 1.0 - (2.0 * count as f64 + 4.0) * f64::EPSILON,
     };
     // A score `limit` chunks are sure to reach, from the weights of the rarest term's first
@@ -1223,12 +1279,13 @@ pub(super) fn rank<S: LexicalSource>(
         let mut cursor = ImpactCursor::new();
         cursor.open(&lists[top].0);
         pilot.clear();
+        // With one required term it is the last; with more, no list holds only matches.
         let idf = terms[top].idf;
         cursor.drain_first(PILOT_POSTINGS, |slot, frequency| {
             let norm = norm_for(norms, slot);
             pilot.push(weigh(idf, f64::from(frequency), norm));
         });
-        if pilot.len() >= limit {
+        if pilot.len() >= limit && needed < 2 {
             let (_, nth, _) = pilot.select_nth_unstable_by(limit - 1, |a, b| b.total_cmp(a));
             pilot_floor = *nth;
         }
@@ -1236,8 +1293,11 @@ pub(super) fn rank<S: LexicalSource>(
     // A long list's `limit`-th best weight is a score `limit` chunks are sure to reach: a chunk's
     // score is at least any one of its weights.
     if limit <= CHAMPIONS && image.tables_for(bm25) {
-        for span in &spans {
+        for (span, &required) in spans.iter().zip(&required) {
             let Some(list) = *span else { continue };
+            if needed > usize::from(required) {
+                continue;
+            }
             if let Some(found) = image.champions(list.skips, average) {
                 if limit <= found.len() {
                     pilot_floor = pilot_floor.max(found.hit(limit - 1).0);
@@ -1278,7 +1338,7 @@ pub(super) fn rank<S: LexicalSource>(
         );
     }
     loop {
-        let effective = threshold.max(pilot_floor);
+        let effective = base + threshold.max(pilot_floor);
         while quiet < count && sum_bound(prefix[quiet + 1], count) < effective {
             quiet += 1;
         }
@@ -1320,6 +1380,9 @@ pub(super) fn rank<S: LexicalSource>(
                     None => term.ceiling,
                 }
             };
+            if window_bounds[i] > 0.0 {
+                window_bounds[i] += term.bonus;
+            }
         }
         // Essential terms whose window bounds, with the quiet terms', stay below the threshold
         // are demoted for the window: looked up per candidate, not accumulated.
@@ -1346,7 +1409,7 @@ pub(super) fn rank<S: LexicalSource>(
             }
             continue;
         }
-        if sieved && best.len() == limit && effective > 0.0 {
+        if sieved && effective > 0.0 {
             scored += sieve.rank(
                 &sieve_lists,
                 &sieve::Window {
@@ -1367,6 +1430,7 @@ pub(super) fn rank<S: LexicalSource>(
                     floor: &mut floor,
                     threshold: &mut threshold,
                     sure: pilot_floor,
+                    limit,
                 },
                 stats,
             );

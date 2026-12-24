@@ -278,6 +278,23 @@ impl LexicalScratch {
     }
 }
 
+/// The best `limit` slots of `image` by the summed weights of `listed`, those lacking a required
+/// term left out; `None` when the pruned ranker does not take the query.
+pub(in super::super) fn rank_listed<'a>(
+    image: &'a super::super::image::ServingImage,
+    listed: Vec<super::super::impact::Listed<'a>>,
+    bm25: Bm25,
+    average: f64,
+    limit: usize,
+) -> Option<Vec<(f64, u32)>> {
+    LEXICAL_SCRATCH.with_borrow_mut(|scratch| {
+        let pruned = &mut scratch.pruned;
+        super::super::impact::rank_lists(image, listed, bm25, average, limit, pruned)?;
+        top_by_order(image, &mut pruned.candidates, limit);
+        Some(pruned.candidates.clone())
+    })
+}
+
 /// `candidates` cut to the best `limit` and ordered by score descending, then by the source's
 /// tie order. Scores are compared as integers beside their slots; the tie order is read only for
 /// runs of equal scores.

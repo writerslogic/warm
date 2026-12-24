@@ -1652,6 +1652,82 @@ fn many_term_unions_rank_as_the_exhaustive_ranking_does() {
     );
 }
 
+/// With some words required, what ranks is the exhaustive ranking of all the words less the chunks
+/// that lack one of those, however few remain.
+#[test]
+fn required_words_rank_as_the_exhaustive_ranking_does() {
+    use super::super::{impact::Listed, lexical::wand::Bound};
+    let [plain, ranged, _] = ranged_checkpoints()
+        .each_ref()
+        .map(|bytes| ServingImage::new(super::super::Backing::Owned(bytes.clone())).unwrap());
+    let ranged = ranged.with_derived_tables().unwrap();
+    let n = ranged.chunk_count() as f64;
+    let average = (ranged.word_count() as f64 / n).max(1.0);
+    let all = SearchOptions {
+        k: Some(10),
+        candidate_limit: Some(10),
+        ..Default::default()
+    };
+    let (mut skipped, mut short) = (0usize, 0usize);
+    for (must, may) in [
+        ("u0 u1 u2", ""),
+        ("u0", "u1 u2 u3"),
+        ("u17", "u0 u1 u2"),
+        ("u2 u5", "u1 u9 u14"),
+        ("u8 u9 u10 u11 u12", ""),
+        ("u3 u9 u12 u15 u16 u17", "u0 u1"),
+        ("u0 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 u11", "u12 u13"),
+    ] {
+        for bm25 in [Bm25::DEFAULT, Bm25::new(2.5, 1.0).unwrap()] {
+            let every = |text: &str| {
+                let mut prepared = prepare_search(text, &all, None).unwrap();
+                prepared.bm25 = bm25;
+                prepared.limit = plain.slot_total();
+                LEXICAL_SCRATCH.with_borrow_mut(|scratch| scratch.rank(&plain, &prepared, false))
+            };
+            let mut exact = every(&format!("{must} {may}"));
+            for word in must.split(' ') {
+                let holders: std::collections::HashSet<u32> =
+                    every(word).into_iter().map(|(_, slot)| slot).collect();
+                exact.retain(|(_, slot)| holders.contains(slot));
+            }
+            let exact: Vec<(u64, u32)> = exact
+                .iter()
+                .map(|&(score, slot)| (score.to_bits(), slot))
+                .collect();
+            for k in [1usize, 10, 100, 1000] {
+                let prepared = prepare_search(&format!("{must} {may}"), &all, None).unwrap();
+                let mut listed = Vec::new();
+                for (form, set) in prepared.query_terms.iter().enumerate() {
+                    for word in set {
+                        let Some((list, skips)) = ranged.postings_with_skips(form, word) else {
+                            continue;
+                        };
+                        let idf = Bm25::idf(n, f64::from(list.count));
+                        listed.push(Listed {
+                            list,
+                            skips,
+                            idf,
+                            bound: Bound::new(idf, average, bm25).unwrap(),
+                            required: must.split(' ').any(|m| m == word),
+                        });
+                    }
+                }
+                let ranked = rank_listed(&ranged, listed, bm25, average, k).unwrap();
+                let fast: Vec<(u64, u32)> = ranked
+                    .iter()
+                    .map(|&(score, slot)| (score.to_bits(), slot))
+                    .collect();
+                assert_eq!(fast, exact[..k.min(exact.len())], "+[{must}] {may:?} k {k}");
+                let stats = LEXICAL_SCRATCH.with_borrow(|scratch| scratch.pruned.stats);
+                skipped += stats.skipped_blocks + stats.skipped_windows;
+                short += usize::from(exact.len() < k);
+            }
+        }
+    }
+    assert!(skipped > 0 && short > 0, "skipped {skipped} short {short}");
+}
+
 /// Range bounds a query could index with are checked at open: a block for another list count,
 /// list or shape is refused.
 #[test]

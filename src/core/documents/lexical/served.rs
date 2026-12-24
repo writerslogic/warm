@@ -25,12 +25,12 @@ use self::merge::merge_block;
 use super::wand::{sum_bound, Bound, Reach};
 use super::*;
 use crate::core::documents::image::{Champions, ServingImage, CHAMPIONS};
-use crate::core::documents::impact::{prefetch, Dense};
+use crate::core::documents::impact::{prefetch, Dense, Listed, WIDE_LIMIT};
 use crate::core::documents::lists::{
     dense_word, holds, Cursor, ListRef, PositionIter, RankTable, NO_DOC, RUN_BLOCKS,
 };
-use crate::core::documents::postings::CHECKPOINT_BLOCK;
-use crate::core::documents::search::LexicalSource;
+use crate::core::documents::postings::{Postings, CHECKPOINT_BLOCK};
+use crate::core::documents::search::{rank_listed, LexicalSource};
 
 /// One clause with its cursors: a single word, or a phrase's words rarest first.
 struct Rt<'a> {
@@ -729,6 +729,18 @@ pub(in crate::core::documents) fn execute(
             .chain(&optional)
             .all(|rt| !rt.phrase && rt.bound.is_some())
     {
+        if run.windowed(&required, &optional) {
+            if let Some(hits) = run.rank_required(form, &required, &optional) {
+                let count = options.count.then(|| {
+                    if required.len() == 1 {
+                        required[0].rarest()
+                    } else {
+                        intersect_count(image, &mut required)
+                    }
+                });
+                return Ok(Some(LexicalResults { hits, count }));
+            }
+        }
         let (hits, count) = run.required_optional(required, optional, options.count, &reopen)?;
         return Ok(Some(LexicalResults {
             hits,
@@ -788,6 +800,12 @@ pub(in crate::core::documents) fn execute(
         && optional.is_empty()
         && required.iter().all(|rt| !rt.phrase && rt.bound.is_some());
     if terms_only {
+        if run.windowed(&required, &[]) {
+            if let Some(hits) = run.rank_required(form, &required, &[]) {
+                let count = options.count.then(|| intersect_count(image, &mut required));
+                return Ok(Some(LexicalResults { hits, count }));
+            }
+        }
         merge_twins(&mut required);
         let (hits, count) = run.terms_top(&mut required)?;
         return Ok(Some(LexicalResults {
@@ -906,6 +924,73 @@ const RARE_OPTIONAL: usize = 32;
 const RARE_EXCLUDED: usize = 4;
 
 impl<'a> Run<'a, '_> {
+    /// Whether scoring every document of a window at once beats walking the rarest required word:
+    /// that word has to be common, the more so the better a few best documents rule others out.
+    fn windowed(&self, required: &[Rt<'_>], optional: &[Rt<'_>]) -> bool {
+        let share = match (optional.is_empty(), self.k > WIDE_LIMIT) {
+            (true, false) => 80,
+            (true, true) => 40,
+            (false, true) => 64,
+            (false, false) => return false,
+        };
+        let rarest = required.iter().map(Rt::rarest).min().unwrap_or(0);
+        required.len() + optional.len() > 2
+            && rarest.saturating_mul(share) >= self.word_counts.len()
+    }
+
+    /// The top `k` of the documents that match every clause of `required`, scored with those of
+    /// `optional` too; `None` when the windowed ranker does not take them.
+    fn rank_required(
+        &self,
+        form: usize,
+        required: &[Rt<'a>],
+        optional: &[Rt<'a>],
+    ) -> Option<Vec<LexicalHit>> {
+        let mut terms: Vec<(&Rt<'a>, bool)> = required
+            .iter()
+            .map(|rt| (rt, true))
+            .chain(optional.iter().map(|rt| (rt, false)))
+            .collect();
+        terms.sort_by_key(|(rt, _)| rt.clause);
+        let words = |rt: &Rt<'_>| &self.query.clauses[rt.clause].words[form];
+        if (1..terms.len()).any(|i| {
+            terms[..i]
+                .iter()
+                .any(|(b, _)| words(b) == words(terms[i].0))
+        }) {
+            return None;
+        }
+        let listed = terms
+            .iter()
+            .map(|&(rt, required)| {
+                let list = rt.cursors[0].list();
+                Some(Listed {
+                    list: Postings {
+                        bytes: list.bytes,
+                        count: list.count,
+                        blocked: true,
+                        impacts: true,
+                    },
+                    skips: Some(list),
+                    idf: self.idfs[rt.clause],
+                    bound: rt.bound?,
+                    required,
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let ranked = rank_listed(
+            self.image,
+            listed,
+            self.shape.bm25,
+            self.shape.average,
+            self.k,
+        );
+        let hits = self.image.hits(&ranked?);
+        #[cfg(test)]
+        reached(13);
+        Some(hits)
+    }
+
     /// The word count of the chunk in `slot`.
     fn words(&self, slot: u32) -> u32 {
         match self.word_counts[slot as usize] {
@@ -3150,7 +3235,7 @@ fn reached(path: usize) {
 
 #[cfg(test)]
 thread_local! {
-    static PATHS: std::cell::Cell<[usize; 13]> = const { std::cell::Cell::new([0; 13]) };
+    static PATHS: std::cell::Cell<[usize; 14]> = const { std::cell::Cell::new([0; 14]) };
     /// Blocks whose candidates `terms_top` filtered by lead frequency, on this thread.
     static PREFILTERED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Excluded lists `negated_top` scattered into a bitmap, on this thread.
@@ -3843,7 +3928,7 @@ mod tests {
             .collect();
         let live = corpus(&docs, true);
         let image = image_of(&live);
-        PATHS.with(|c| c.set([0; 13]));
+        PATHS.with(|c| c.set([0; 14]));
         for text in [
             "+w0 w1",
             "+w1 w0",
@@ -3907,7 +3992,7 @@ mod tests {
                 })
                 .collect()
         };
-        PATHS.with(|c| c.set([0; 13]));
+        PATHS.with(|c| c.set([0; 14]));
         // The ranker declines, so a result means the class path served the query.
         let declined = || -> Result<Option<Vec<LexicalHit>>> { Ok(None) };
         for every in [false, true] {
@@ -3988,6 +4073,9 @@ mod tests {
                 if hash(i + 5) % 16 == 0 {
                     words.push(9);
                 }
+                if hash(i + 13) % 100 == 0 {
+                    words.push(10);
+                }
                 if hash(i + 9) % 40 == 0 {
                     // Saturates a frequency table's nibble.
                     words.extend([0, 1, 2].repeat(18));
@@ -3998,8 +4086,19 @@ mod tests {
         let live = corpus(&docs, true);
         let image = image_of(&live).with_derived_tables().unwrap();
         assert!(image.list(0, "w0").unwrap().blocks() >= 256);
-        PATHS.with(|c| c.set([0; 13]));
-        for text in ["+w0 w1 w9", "+w0 w9", "+w9 w0 w1", "+w1 w2 w9 w0"] {
+        PATHS.with(|c| c.set([0; 14]));
+        for text in [
+            "+w0 w1 w9",
+            "+w0 w9",
+            "+w9 w0 w1",
+            "+w1 w2 w9 w0",
+            "+w0 +w1 w2 w9",
+            "+w0 +w1 +w2",
+            "+w3 +w9 +w0 +w1",
+            "+w0 +w1 +w0 +w2",
+            "+w10 w0 w1",
+            "+w10 +w0 +w2 w1",
+        ] {
             let query = LexicalQuery::parse(text).unwrap();
             for k in [1, 10, 100, LAZY_TOP_K - 1, LAZY_TOP_K, LAZY_TOP_K + 1] {
                 for count in [false, true] {
@@ -4013,7 +4112,7 @@ mod tests {
             }
         }
         let paths = PATHS.with(|c| c.get());
-        for path in [0, 3, 4, 5, 6] {
+        for path in [0, 3, 4, 5, 6, 13] {
             assert!(paths[path] > 0, "path {path} never ran: {paths:?}");
         }
     }
@@ -4977,7 +5076,7 @@ mod tests {
             .collect();
         let live = corpus(&docs, false);
         let image = image_of(&live).with_derived_tables().unwrap();
-        PATHS.with(|c| c.set([0; 13]));
+        PATHS.with(|c| c.set([0; 14]));
         for text in [
             "+w0 w8",
             "+w0 w8 w9",

@@ -3,7 +3,7 @@
 
 //! Whole-number upper bounds that rule chunks out of a window.
 //!
-//! Once the heap is full, nearly every chunk a window touches is read only to be dropped. A
+//! Once some score is known to be needed, nearly every chunk a window touches is read only to be dropped. A
 //! chunk's sum of `u16` bounds, each a term's weight scaled and rounded up, is at least its
 //! scaled score, so a sum below the scaled threshold proves the chunk is no hit. The sums of a
 //! window fit the first-level cache and compare many at a time; only the chunks they keep are
@@ -109,6 +109,8 @@ pub(super) struct Lists<'q, 'a> {
     pub(super) classes: &'q [u8],
     /// What a cut on summed bounds is multiplied by to cover the sums' rounding.
     pub(super) cut_factor: f64,
+    /// The bonuses a hit has, one per required term.
+    pub(super) base: f64,
 }
 
 impl Lists<'_, '_> {
@@ -136,7 +138,7 @@ pub(super) struct Window<'w, 'a> {
     pub(super) quiet: &'w [usize],
 }
 
-/// The query's best chunks so far, `limit` or more.
+/// The query's best chunks so far.
 pub(super) struct Best<'w> {
     pub(super) candidates: &'w mut Vec<(f64, u32)>,
     pub(super) heap: &'w mut BinaryHeap<Reverse<u64>>,
@@ -144,6 +146,8 @@ pub(super) struct Best<'w> {
     pub(super) threshold: &'w mut f64,
     /// A score as many chunks as the query wants are sure to reach.
     pub(super) sure: f64,
+    /// The chunks the query wants, and the most `heap` holds.
+    pub(super) limit: usize,
 }
 
 impl Best<'_> {
@@ -159,10 +163,16 @@ impl Best<'_> {
             return false;
         }
         self.candidates.push((score, slot));
-        if bits == *self.floor {
+        if self.heap.len() < self.limit {
+            self.heap.push(Reverse(bits));
+        } else if bits == *self.floor {
+            return false;
+        } else {
+            *self.heap.peek_mut().expect("full heap") = Reverse(bits);
+        }
+        if self.heap.len() < self.limit {
             return false;
         }
-        *self.heap.peek_mut().expect("full heap") = Reverse(bits);
         *self.floor = self.heap.peek().expect("full heap").0;
         *self.threshold = f64::from_bits(*self.floor);
         true
@@ -175,6 +185,9 @@ pub(super) struct Sieve {
     unit: Vec<f32>,
     unit_key: Option<[u64; 4]>,
     scale: f64,
+    /// A required term's bonus once scaled, and the bonuses a hit has.
+    bonus: u32,
+    base: u32,
     /// Scaled bounds, [`TABLE`] per term and two spare for a wide read of the last.
     tables: Vec<u16>,
     /// The terms whose table this query filled, a bit each.
@@ -204,6 +217,8 @@ impl Default for Sieve {
             unit: Vec::new(),
             unit_key: None,
             scale: 0.0,
+            bonus: 0,
+            base: 0,
             tables: Vec::new(),
             ready: 0,
             acc: Vec::new(),
@@ -223,8 +238,23 @@ impl Default for Sieve {
 impl Sieve {
     /// Readies a query of `count` terms whose ceilings sum to `total`; false when it admits no
     /// scaled bounds.
-    pub(super) fn open(&mut self, count: usize, total: f64, average: f64, bm25: Bm25) -> bool {
-        self.scale = SCALED / total;
+    pub(super) fn open(
+        &mut self,
+        count: usize,
+        needed: usize,
+        total: f64,
+        average: f64,
+        bm25: Bm25,
+    ) -> bool {
+        let room = (SCALED / (needed + 1) as f64).floor() - 2.0 * count as f64;
+        self.scale = room / total;
+        // Above what every term's bound, rounded up, can sum to.
+        self.bonus = if needed > 0 {
+            room as u32 + count as u32 + 1
+        } else {
+            0
+        };
+        self.base = needed as u32 * self.bonus;
         if !(self.scale.is_finite() && self.scale > 0.0) {
             return false;
         }
@@ -255,7 +285,7 @@ impl Sieve {
         true
     }
 
-    /// Ranks the chunks of `window` into `best`, whose heap is full, and returns how many it
+    /// Ranks the chunks of `window` into `best`, whose cut is above zero, and returns how many it
     /// scored. Leaves the essential terms' cursors anywhere up to the window's end.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn rank<'a>(
@@ -270,9 +300,9 @@ impl Sieve {
     ) -> usize {
         let count = terms.len();
         let (lo, hi) = (window.lo, window.hi);
-        let effective = best.cut();
-        let mut need = self.need(effective * lists.cut_factor);
-        if !self.bound_ranges(lists, window, need) {
+        let effective = lists.base + best.cut();
+        let mut need = self.need(best.cut() * lists.cut_factor);
+        if !self.bound_ranges(lists, window, terms, need) {
             stats.skipped_windows += 1;
             return 0;
         }
@@ -290,14 +320,14 @@ impl Sieve {
                 continue;
             }
             let term = &terms[i];
-            self.ready(i, term.idf, term.ceiling);
+            self.ready(i, term.idf, term.ceiling, self.bonus_of(term));
             let others = before[i] + after[i];
             let blocks = window.blocks[i].as_ref();
             // Passed over: a block no chunk of which can reach the threshold, by its own bound
             // or by those of the ranges it lies in.
             let pass = |block: usize| {
                 blocks.is_some_and(|blocks| {
-                    let bound = blocks.block(block, term.bound, term.ceiling);
+                    let bound = blocks.block(block, term.bound, term.ceiling) + term.bonus;
                     sum_bound(others + bound, count) < effective
                         || blocks.span(block).is_some_and(|(first, last)| {
                             let from = first.saturating_sub(lo) as usize >> SHIFT;
@@ -332,7 +362,7 @@ impl Sieve {
             }
             let term = &mut terms[i];
             let postings = &lists.postings[i].0;
-            self.ready(i, term.idf, term.ceiling);
+            self.ready(i, term.idf, term.ceiling, self.bonus_of(term));
             term.load_dense(lists.image, postings);
             if let Some(table) = term.dense.as_ref() {
                 stats.table_lookups += self.offsets.len();
@@ -382,7 +412,9 @@ impl Sieve {
                 if table.is_none() {
                     // `upper` holds the term's range bound until its weight is known.
                     upper -= self.caps[i * RANGES + (offset as usize >> SHIFT)];
-                    upper += self.up(weights[i]);
+                    if tf > 0 {
+                        upper += self.up(weights[i]) + self.bonus_of(&terms[i]);
+                    }
                     if upper < need {
                         weights[..count].fill(0.0);
                         continue 'chunks;
@@ -410,10 +442,21 @@ impl Sieve {
     }
 
     /// Fills `caps` and `live` for the window; false when no range can hold a hit.
-    fn bound_ranges(&mut self, lists: &Lists<'_, '_>, window: &Window<'_, '_>, need: u32) -> bool {
+    fn bound_ranges(
+        &mut self,
+        lists: &Lists<'_, '_>,
+        window: &Window<'_, '_>,
+        terms: &[Term],
+        need: u32,
+    ) -> bool {
         let mut totals = [0u32; RANGES];
         for (i, &bound) in window.bounds.iter().enumerate() {
-            let cap = self.up(bound);
+            let bonus = if bound > 0.0 {
+                self.bonus_of(&terms[i])
+            } else {
+                0
+            };
+            let cap = self.up(bound - terms[i].bonus);
             let caps: &mut [u32; RANGES] = (&mut self.caps[i * RANGES..][..RANGES])
                 .try_into()
                 .expect("a term's ranges");
@@ -423,10 +466,10 @@ impl Sieve {
                     caps.fill(0);
                     for (cell, &top) in caps.iter_mut().zip(&tops[window.lo as usize >> SHIFT..]) {
                         let scaled = (f32::from(top) * factor) as i32 + 1;
-                        *cell = (scaled as u32).min(cap) * u32::from(top > 0);
+                        *cell = ((scaled as u32).min(cap) + bonus) * u32::from(top > 0);
                     }
                 }
-                _ => caps.fill(cap),
+                _ => caps.fill(cap + bonus),
             }
             for (total, &cap) in totals.iter_mut().zip(caps.iter()) {
                 *total += cap;
@@ -436,6 +479,15 @@ impl Sieve {
             *live = total >= need;
         }
         self.live.contains(&true)
+    }
+
+    /// The scaled bonus of `term`.
+    fn bonus_of(&self, term: &Term) -> u32 {
+        if term.bonus > 0.0 {
+            self.bonus
+        } else {
+            0
+        }
     }
 
     /// A bound scaled up.
@@ -449,20 +501,21 @@ impl Sieve {
 
     /// The least scaled sum a chunk scoring `cut` can have.
     fn need(&self, cut: f64) -> u32 {
-        (cut * self.scale * (1.0 - 1e-9)) as u32
+        self.base + (cut * self.scale * (1.0 - 1e-9)) as u32
     }
 
     /// Fills the table of term `i` unless this query already did.
-    fn ready(&mut self, i: usize, idf: f64, ceiling: f64) {
+    fn ready(&mut self, i: usize, idf: f64, ceiling: f64, bonus: u32) {
         if self.ready & (1 << i) != 0 {
             return;
         }
         self.ready |= 1 << i;
         let cap = self.up(ceiling) as i32;
+        let bonus = bonus as u16;
         let factor = (idf * self.scale) as f32;
         let table = &mut self.tables[i * TABLE..(i + 1) * TABLE];
         for (scaled, &unit) in table[CLASSES..].iter_mut().zip(&self.unit[CLASSES..]) {
-            *scaled = ((unit * factor) as i32 + 1).min(cap) as u16;
+            *scaled = ((unit * factor) as i32 + 1).min(cap) as u16 + bonus;
         }
         table[..CLASSES].fill(0);
     }
@@ -809,7 +862,7 @@ mod tests {
     #[test]
     fn frequencies_expire_with_their_window_when_the_stamp_wraps() {
         let mut sieve = Sieve::default();
-        assert!(sieve.open(2, 10.0, 8.0, Bm25::DEFAULT));
+        assert!(sieve.open(2, 0, 10.0, 8.0, Bm25::DEFAULT));
         sieve.stamp = 0xFFFE_0000;
         sieve.next_window();
         sieve.keep(1, 0, &[3], &[7]);
@@ -854,10 +907,10 @@ mod tests {
             },
         );
         let mut sieve = Sieve::default();
-        assert!(sieve.open(3, 12.0, 40.0, Bm25::DEFAULT));
+        assert!(sieve.open(3, 0, 12.0, 40.0, Bm25::DEFAULT));
         sieve.next_window();
         for i in 0..3 {
-            sieve.ready(i, 1.0 + i as f64, 4.0);
+            sieve.ready(i, 1.0 + i as f64, 4.0, 0);
             for range in 0..RANGES {
                 sieve.caps[i * RANGES + range] = 5_000 + next(12_000) as u32;
             }
