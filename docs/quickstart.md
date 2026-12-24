@@ -7,7 +7,8 @@ index, so no embedding model is needed.
 |---|---|---|
 | Rust | `warm-rust` | no, in process |
 | Embedded Node | `warm-memory` | no, in process |
-| Python | `warm-sdk` | yes, `warm-server` |
+| Python | `warm-python` | no, in process |
+| Python client | `warm-sdk` | yes, `warm-server` |
 | JavaScript or TypeScript client | `warm-sdk` (npm) | yes, `warm-server` |
 | MCP client | `warm-mcp` (npm or PyPI) | no, the launcher runs it |
 
@@ -62,6 +63,22 @@ async function main() {
 main().catch(error => { console.error(error); process.exit(1) })
 ```
 
+## Embedded Python
+
+```sh
+uv pip install warm-python
+```
+
+```python
+from writerslogic_warm import Warm
+
+warm = Warm(4096, "./store")
+warm.memorize_document({"id": "udhr-14",
+                        "text": "Everyone has the right to seek and to enjoy asylum from persecution."})
+hit = warm.search_documents("asylum from persecution")[0]
+print(hit["documentId"], hit["score"], hit["text"])
+```
+
 ## Python and JavaScript clients
 
 Both clients talk to `warm-server`. Build and start it:
@@ -98,8 +115,8 @@ The server is described in [server](server/index.md). Runnable versions are in
 ## MCP
 
 ```sh
-npx -y warm-mcp          # stdio, for clients that start a local command
-uvx warm-mcp                          # the same server from PyPI
+npx -y warm-mcp    # stdio, for clients that start a local command
+uvx warm-mcp       # the same server from PyPI
 ```
 
 Client configuration for Claude Code, Codex CLI, Gemini CLI, VS Code, Cursor and others is in

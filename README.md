@@ -7,8 +7,8 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/writerslogic/warm/ci.yml?branch=main&label=CI)](https://github.com/writerslogic/warm/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/warm-rust)](https://crates.io/crates/warm-rust)
-[![npm](https://img.shields.io/npm/v/warm-sdk?label=npm)](https://www.npmjs.com/package/warm-sdk)
-[![PyPI](https://img.shields.io/pypi/v/warm-sdk)](https://pypi.org/project/warm-sdk/)
+[![npm](https://img.shields.io/npm/v/warm-memory?label=npm)](https://www.npmjs.com/package/warm-memory)
+[![PyPI](https://img.shields.io/pypi/v/warm-python)](https://pypi.org/project/warm-python/)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/warm)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/warm)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/13977/badge)](https://www.bestpractices.dev/projects/13977)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](#license)
@@ -53,7 +53,7 @@ at Assurance Level 1, assessed on WARM 0.8.2.
 | npm | [`warm-sdk`](https://www.npmjs.com/package/warm-sdk) | HTTP client for a running WARM service |
 | npm | [`warm-mcp`](https://www.npmjs.com/package/warm-mcp) | MCP server launcher: persistent local memory for MCP clients |
 | npm | [`@writerslogic/warm-claude-tool`](https://www.npmjs.com/package/@writerslogic/warm-claude-tool) | Backend for Anthropic's client-side memory tool (`memory_20250818`) |
-| PyPI | [`warm-python`](https://pypi.org/project/warm-python/) | Native Python bindings: vector search and vector-symbolic algebra |
+| PyPI | [`warm-python`](https://pypi.org/project/warm-python/) | Native engine for Python: local document search, the memory API and vector search, in process |
 | PyPI | [`warm-models`](https://pypi.org/project/warm-models/) | Offline embedding model pack for `warm-python` |
 | PyPI | [`warm-sdk`](https://pypi.org/project/warm-sdk/) | HTTP client and agent-framework adapters for a running WARM service |
 | PyPI | [`warm-integrations`](https://pypi.org/project/warm-integrations/) | Agent and RAG framework adapters for Python |
@@ -160,6 +160,12 @@ parity. <!-- BENCH-HEADLINE:START -->Two single-machine examples from that table
 least 0.95): WARM 17,431 QPS against hnswlib (native C++) 8,072, and p99 78 microseconds against 177.<!-- BENCH-HEADLINE:END --> The same
 table records where WARM is behind, for example index size on GloVe-100 and text build memory against
 SQLite FTS5. See [benchmarks](docs/benchmarks/index.md) for the protocol and the losses.
+
+In [open-vdbbench](https://github.com/infino-ai/open-vdbbench), which Infino runs and publishes, WARM
+0.7.5 has the highest peak throughput at recall of at least 0.95 on both sizes of the 768-dimension
+Cohere set: 33,634 QPS at 1M vectors (Infino 7,653) and 6,685 at 10M (Infino 5,664). At 10M Infino is
+faster from 20 concurrent clients up
+([results](https://github.com/infino-ai/open-vdbbench/blob/6846020c344b4d45597bca570aae97a4e3e84821/data/measured_results.json)).
 
 ## Bindings and integrations
 
