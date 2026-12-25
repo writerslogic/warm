@@ -76,7 +76,6 @@ client.close()
 | `smolagents` | `smolagents>=1.26.0` | `WarmSearchTool` |
 | `pydantic-ai` | `pydantic-ai-slim>=2.64.0` | add your provider extra, e.g. `pydantic-ai-slim[openai]` |
 | `llamaindex` | `llama-index-core>=0.10.0` | |
-| `fast` | `orjson>=3.9` | cheaper request encoding for embeddings |
 | `import-*` | one source library each | used by `warm-import` |
 
 Extras bring their own dependency trees; audit the environment you deploy. See the [dependency security notes](https://github.com/writerslogic/warm/blob/main/docs/SECURITY.md#optional-python-integration-dependencies).
