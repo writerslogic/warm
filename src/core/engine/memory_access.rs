@@ -174,6 +174,7 @@ impl WarmCore {
         inputs: Vec<crate::DocumentInput>,
         deleted: &[String],
         revision: u64,
+        encode: documents::EncodeMode,
     ) -> Result<bool> {
         anyhow::ensure!(
             inputs
@@ -185,7 +186,11 @@ impl WarmCore {
         let mut mutations = if inputs.is_empty() {
             Vec::new()
         } else {
-            self.prepare_batch(inputs, &Default::default())?.0
+            let options = documents::IngestOptions {
+                encode,
+                ..Default::default()
+            };
+            self.prepare_batch(inputs, &options)?.0
         };
         mutations.extend(
             deleted
@@ -332,6 +337,166 @@ mod tests {
         Ok(())
     }
 
+    /// Excluding documents gives the results, scores included, of a search restricted to all
+    /// the others: on a live store, on one served from its checkpoint, and on one served and
+    /// written to since, for lexical and hybrid queries.
+    #[test]
+    fn excluding_documents_equals_restricting_to_the_rest() -> Result<()> {
+        use crate::SearchOptions;
+        use serde_json::json;
+        use std::collections::HashSet;
+        let input = |i: usize, salt: usize, embedded: bool| -> crate::DocumentInput {
+            let words = |from: usize, n: usize| {
+                (0..n)
+                    .map(|j| format!("w{}", (i * 7 + j * j * 3 + salt + from) % 23))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            let mut value = json!({
+                "id": format!("d{i:04}"),
+                "text": words(0, 3 + i % 21),
+                "metadata": {"g": i % 3},
+            });
+            if embedded {
+                let angle = (i * 37 + salt) as f64;
+                value["embeddings"] = json!([[angle.sin(), angle.cos()]]);
+            } else {
+                // Several chunks in the longer documents.
+                value["chunkWords"] = json!(10);
+                value["overlapWords"] = json!(0);
+            }
+            serde_json::from_value(value).unwrap()
+        };
+        for (count, embedded) in [(40, false), (700, false), (40, true), (700, true)] {
+            let directory = tempfile::tempdir()?;
+            let mut config = crate::core::WarmConfig::default();
+            config.document_checkpoint.min_journal_bytes = 0;
+            if embedded {
+                config.embedding_space = Some(serde_json::from_value(json!({
+                    "model": "test", "revision": "1", "dimensions": 2,
+                    "normalization": "l2", "metric": "cosine"
+                }))?);
+            }
+            let options = documents::IngestOptions {
+                encode: documents::EncodeMode::Lexical,
+                ..Default::default()
+            };
+            let open = || {
+                WarmCore::new(
+                    256,
+                    Some(directory.path().display().to_string()),
+                    Some(config.clone()),
+                )
+            };
+            let mut core = open()?;
+            core.memorize_documents_with(
+                (0..count).map(|i| input(i, 0, embedded)).collect(),
+                &options,
+            )?;
+            for stage in ["live", "served", "written"] {
+                let mut live = count;
+                if stage == "served" {
+                    core.compact()?;
+                    drop(core);
+                    core = open()?;
+                } else if stage == "written" {
+                    core.memorize_documents_with(
+                        (count - 5..count + 9)
+                            .map(|i| input(i, 11, embedded))
+                            .collect(),
+                        &options,
+                    )?;
+                    core.delete_document("d0002")?;
+                    live += 9;
+                }
+                let served = core.documents.read().has_base();
+                assert_eq!(served, !embedded && stage != "live", "{stage}");
+                let base = SearchOptions {
+                    k: Some(7),
+                    candidate_limit: Some(20),
+                    ..Default::default()
+                };
+                let mut queries = vec![
+                    base.clone(),
+                    SearchOptions {
+                        fusion: Some("rrf".into()),
+                        ..base.clone()
+                    },
+                ];
+                if embedded {
+                    for (lexical, semantic) in [(1.0, 1.0), (0.0, 1.0), (1.0, 0.0)] {
+                        queries.push(SearchOptions {
+                            embedding: Some(vec![0.6, 0.8]),
+                            lexical_weight: Some(lexical),
+                            semantic_weight: Some(semantic),
+                            ..base.clone()
+                        });
+                    }
+                }
+                // Results of every exclusion first: a restricted search rebuilds the store.
+                let cases: [&dyn Fn(usize) -> bool; 5] = [
+                    &|i| i == 3,
+                    &|i| i % 7 == 1,
+                    &|i| i + 6 > count,
+                    &|i| i != 4 && i != count + 2,
+                    &|_| true,
+                ];
+                let search = |excluded: &dyn Fn(usize) -> bool, exclude: bool| -> Result<Vec<_>> {
+                    let id = |i: usize| format!("d{i:04}");
+                    let mut results = Vec::new();
+                    for options in &queries {
+                        for text in ["w1 w4 w9", "w20", "absent"] {
+                            let hits = if exclude {
+                                // An id that is not stored changes nothing.
+                                let ids: HashSet<_> = (0..live)
+                                    .filter(|&i| excluded(i))
+                                    .map(id)
+                                    .chain(["missing".into()])
+                                    .collect();
+                                core.search_documents_excluding(
+                                    text,
+                                    options,
+                                    Some(&std::sync::Arc::new(ids)),
+                                )?
+                            } else {
+                                let options = SearchOptions {
+                                    document_ids: Some(
+                                        (0..live).filter(|&i| !excluded(i)).map(id).collect(),
+                                    ),
+                                    ..options.clone()
+                                };
+                                core.search_documents(text, &options)?
+                            };
+                            results.push(serde_json::to_string(&hits)?);
+                        }
+                    }
+                    Ok(results)
+                };
+                let actual: Vec<_> = cases
+                    .iter()
+                    .map(|case| search(*case, true))
+                    .collect::<Result<_>>()?;
+                assert_eq!(
+                    core.documents.read().has_base(),
+                    served,
+                    "rebuilt the store"
+                );
+                assert!(actual[0].iter().any(|hits| hits != "[]"));
+                let restricted: Vec<_> = cases
+                    .iter()
+                    .map(|case| search(*case, false))
+                    .collect::<Result<_>>()?;
+                assert_eq!(actual, restricted, "{count} {embedded} {stage}");
+                if stage == "served" {
+                    // The restricted searches rebuilt the store; serve it again.
+                    drop(core);
+                    core = open()?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn metadata_scan_merges_checkpoint_and_overlay_without_hydration() -> Result<()> {
         use serde_json::json;
@@ -410,6 +575,44 @@ mod tests {
             assert_eq!(ids, expected);
         }
         assert!(core.serves_from_checkpoint());
+        Ok(())
+    }
+
+    /// Facts are stored without hypervectors unless asked for. A compacted store opens from a
+    /// checkpoint without them, and from an image beside its journal with them.
+    #[test]
+    fn compacted_stores_open_without_replay_with_and_without_text_vectors() -> Result<()> {
+        use crate::core::memory_api::{Memory, MemoryConfig, RecallOptions, RememberInput};
+        for text_vectors in [false, true] {
+            let directory = tempfile::tempdir()?;
+            let path = directory.path().display().to_string();
+            let mut config = crate::core::WarmConfig::default();
+            config.document_checkpoint.min_journal_bytes = 0;
+            let open = || crate::WarmCore::new(256, Some(path.clone()), Some(config.clone()));
+            let core = std::sync::Arc::new(open()?);
+            let memory = Memory::with_config(
+                core.clone(),
+                MemoryConfig {
+                    text_vectors,
+                    ..Default::default()
+                },
+            )?;
+            memory.remember(RememberInput {
+                id: Some("fact".into()),
+                text: "stored evidence".into(),
+                ..Default::default()
+            })?;
+            assert!(core.get_document("fact")?.is_some());
+            core.compact()?;
+            drop(memory);
+            drop(core);
+            let core = std::sync::Arc::new(open()?);
+            assert!(core.serves_from_checkpoint());
+            assert_eq!(core.has_checkpoint_file(), !text_vectors);
+            assert_eq!(core.omits_vectors(), text_vectors);
+            let found = Memory::new(core).recall("evidence", &RecallOptions::default())?;
+            assert_eq!(found[0].id, "fact");
+        }
         Ok(())
     }
 }

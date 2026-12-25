@@ -152,6 +152,8 @@ const preview = await warm.memory.forget(
 ```
 
 Forget scopes are discriminated by `kind`: `ids`, `subject`, `entity`, `ingestedBefore`, `eventBefore`, or `matching`. The time scopes take `time`; matching takes an exact metadata `filter`. Explicit `forget` defaults to `dryRun: false`, `includeChain: false`, and `purge: false`. `applyForgetting` defaults to a dry run. `consolidate` defaults to `dryRun: true` and `allowDestructive: false`. Policies execute on the server; the default policies select no destructive work.
+With `purge: false` the deleted text stays in the journal until a compaction, which does
+not overwrite it unless the server runs with `--scrub-every-compaction` or a purge is waiting; the other clients default to `purge: true`.
 
 ## Validation and errors
 

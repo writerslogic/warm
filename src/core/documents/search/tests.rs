@@ -1529,6 +1529,231 @@ fn pruned_ranking_matches_exhaustive_when_essential_blocks_are_passed_over() {
     }
     assert!(passed > 0, "no essential block was passed over");
 }
+
+/// Checkpoints of a store whose words `u0` to `u2` are long enough to have range bounds: in
+/// version 2, as this build writes it, and as a writer without the bounds did.
+fn ranged_checkpoints() -> &'static [Vec<u8>; 3] {
+    static BYTES: std::sync::OnceLock<[Vec<u8>; 3]> = std::sync::OnceLock::new();
+    BYTES.get_or_init(build_ranged_checkpoints)
+}
+
+fn build_ranged_checkpoints() -> [Vec<u8>; 3] {
+    let mut state = 0x1f83_d9ab_fb41_bd6bu64;
+    let mut next = |below: u64| super::super::xorshift64(&mut state) % below;
+    let mut store = DocumentStore::default();
+    for id in 0..44_000usize {
+        // Every third stretch of slots favours other words, so range bounds differ.
+        let region = (id / 700) as u64 % 3;
+        let mut words: Vec<String> = Vec::new();
+        for rank in 0..3 {
+            if (id / 700 + rank) % 16 != 4 && next(12) != 0 {
+                words.push(format!("u{rank}"));
+            }
+        }
+        for _ in 0..2 + next(9) {
+            let spread = next(5);
+            let rank = next(1 << spread) + region;
+            let run = match next(400) {
+                0 => 15 + next(30),
+                1..=30 => 2 + next(6),
+                _ => 1,
+            };
+            words.extend((0..run).map(|_| format!("u{rank}")));
+        }
+        // A few stretches repeat the long words, the others dilute them, so whole blocks and
+        // ranges fall short of the best scores.
+        if (id / 700) % 16 == 5 {
+            words = words.iter().flat_map(|w| vec![w.clone(); 6]).collect();
+        } else {
+            words.extend((0..20).map(|_| "pad".to_owned()));
+        }
+        if id % 1000 == 7 {
+            words.extend((0..300).map(|_| "u2".to_owned()));
+        }
+        // Repeated texts tie.
+        let input = serde_json::from_value(json!({
+            "id": format!("u{id:05}"), "text": words.join(" "), "chunkWords": 4096, "overlapWords": 0,
+        }))
+        .unwrap();
+        let mut document =
+            super::super::prepare(input, 1024, None, TextEncoder::default()).unwrap();
+        for chunk in &mut document.chunks {
+            chunk.vector_state = super::super::VectorState::Lexical;
+            chunk.vector = crate::core::entangled::EntangledHVec::from_indices(Vec::new(), 1024);
+        }
+        store.insert(document.id.clone(), document);
+    }
+    [
+        super::super::image::encode_v2(&store, 1, 1024),
+        super::super::image::encode(&store, 1, 1024),
+        super::super::image::encode_derived_v1(&store, 1, 1024),
+    ]
+    .map(|bytes| bytes.unwrap().unwrap())
+}
+
+/// Unions of many terms rank to the bit as the exhaustive ranking does once the heap is full:
+/// with the stored range bounds, with a checkpoint written before they were, under constants they
+/// were not made for, and with frequencies past the bound tables' last row.
+#[test]
+fn many_term_unions_rank_as_the_exhaustive_ranking_does() {
+    let [plain, ranged, older] = ranged_checkpoints()
+        .each_ref()
+        .map(|bytes| ServingImage::new(super::super::Backing::Owned(bytes.clone())).unwrap());
+    let ranged = ranged.with_derived_tables().unwrap();
+    let older = older.with_derived_tables().unwrap();
+    assert!(ranged.range_lists_stored() > 0);
+    assert_eq!(older.range_lists_stored(), 0);
+    let (mut skipped, mut scored, mut survivors) = (0usize, 0usize, 0usize);
+    for text in [
+        "u0 u1 u2 u3",
+        "u4 u5 u6 u7 u8",
+        "u0 u3 u9 u12 u15 u17",
+        "u16 u15 u14 u13 u12 u11 u10 u9 u8 u7",
+        "u0 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 u11 u12 u13 u14 u15 u16 u17",
+        "u1 u17",
+        "u2 u11 u16",
+        "u5 missing u13 u17 u1",
+    ] {
+        for k in [1u32, 10, 100, 1000] {
+            let options = SearchOptions {
+                k: Some(k),
+                candidate_limit: Some(k),
+                ..Default::default()
+            };
+            for bm25 in [None, Some((0.7, 0.4)), Some((2.5, 1.0))] {
+                let mut prepared = prepare_search(text, &options, None).unwrap();
+                if let Some((k1, b)) = bm25 {
+                    prepared.bm25 = Bm25::new(k1, b).unwrap();
+                }
+                let rank = |image: &ServingImage| {
+                    LEXICAL_SCRATCH.with(|scratch| {
+                        let mut scratch = scratch.borrow_mut();
+                        let ranked: Vec<(u64, u32)> = scratch
+                            .rank(image, &prepared, true)
+                            .iter()
+                            .map(|&(score, slot)| (score.to_bits(), slot))
+                            .collect();
+                        (ranked, scratch.pruned.stats)
+                    })
+                };
+                let (exact, _) = rank(&plain);
+                let (fast, stats) = rank(&ranged);
+                assert_eq!(fast, exact, "{text:?} k {k} {bm25:?}");
+                assert_eq!(rank(&older).0, exact, "older {text:?} k {k} {bm25:?}");
+                skipped += stats.skipped_blocks + stats.skipped_windows;
+                scored += stats.scored;
+                survivors += stats.survivors;
+            }
+        }
+    }
+    assert!(
+        skipped > 0 && scored > 0 && survivors > 0,
+        "skipped {skipped} scored {scored} survivors {survivors}"
+    );
+}
+
+/// With some words required, what ranks is the exhaustive ranking of all the words less the chunks
+/// that lack one of those, however few remain.
+#[test]
+fn required_words_rank_as_the_exhaustive_ranking_does() {
+    use super::super::{impact::Listed, lexical::wand::Bound};
+    let [plain, ranged, _] = ranged_checkpoints()
+        .each_ref()
+        .map(|bytes| ServingImage::new(super::super::Backing::Owned(bytes.clone())).unwrap());
+    let ranged = ranged.with_derived_tables().unwrap();
+    let n = ranged.chunk_count() as f64;
+    let average = (ranged.word_count() as f64 / n).max(1.0);
+    let all = SearchOptions {
+        k: Some(10),
+        candidate_limit: Some(10),
+        ..Default::default()
+    };
+    let (mut skipped, mut short) = (0usize, 0usize);
+    for (must, may) in [
+        ("u0 u1 u2", ""),
+        ("u0", "u1 u2 u3"),
+        ("u17", "u0 u1 u2"),
+        ("u2 u5", "u1 u9 u14"),
+        ("u8 u9 u10 u11 u12", ""),
+        ("u3 u9 u12 u15 u16 u17", "u0 u1"),
+        ("u0 u1 u2 u3 u4 u5 u6 u7 u8 u9 u10 u11", "u12 u13"),
+    ] {
+        for bm25 in [Bm25::DEFAULT, Bm25::new(2.5, 1.0).unwrap()] {
+            let every = |text: &str| {
+                let mut prepared = prepare_search(text, &all, None).unwrap();
+                prepared.bm25 = bm25;
+                prepared.limit = plain.slot_total();
+                LEXICAL_SCRATCH.with_borrow_mut(|scratch| scratch.rank(&plain, &prepared, false))
+            };
+            let mut exact = every(&format!("{must} {may}"));
+            for word in must.split(' ') {
+                let holders: std::collections::HashSet<u32> =
+                    every(word).into_iter().map(|(_, slot)| slot).collect();
+                exact.retain(|(_, slot)| holders.contains(slot));
+            }
+            let exact: Vec<(u64, u32)> = exact
+                .iter()
+                .map(|&(score, slot)| (score.to_bits(), slot))
+                .collect();
+            for k in [1usize, 10, 100, 1000] {
+                let prepared = prepare_search(&format!("{must} {may}"), &all, None).unwrap();
+                let mut listed = Vec::new();
+                for (form, set) in prepared.query_terms.iter().enumerate() {
+                    for word in set {
+                        let Some((list, skips)) = ranged.postings_with_skips(form, word) else {
+                            continue;
+                        };
+                        let idf = Bm25::idf(n, f64::from(list.count));
+                        listed.push(Listed {
+                            list,
+                            skips,
+                            idf,
+                            bound: Bound::new(idf, average, bm25).unwrap(),
+                            required: must.split(' ').any(|m| m == word),
+                        });
+                    }
+                }
+                let ranked = rank_listed(&ranged, listed, bm25, average, k).unwrap();
+                let fast: Vec<(u64, u32)> = ranked
+                    .iter()
+                    .map(|&(score, slot)| (score.to_bits(), slot))
+                    .collect();
+                assert_eq!(fast, exact[..k.min(exact.len())], "+[{must}] {may:?} k {k}");
+                let stats = LEXICAL_SCRATCH.with_borrow(|scratch| scratch.pruned.stats);
+                skipped += stats.skipped_blocks + stats.skipped_windows;
+                short += usize::from(exact.len() < k);
+            }
+        }
+    }
+    assert!(skipped > 0 && short > 0, "skipped {skipped} short {short}");
+}
+
+/// Range bounds a query could index with are checked at open: a block for another list count,
+/// list or shape is refused.
+#[test]
+fn misplaced_range_bounds_are_refused() {
+    let bytes = &ranged_checkpoints()[1];
+    let probe = ServingImage::new(super::super::Backing::Owned(bytes.clone())).unwrap();
+    let derived = probe.derived_bytes().unwrap();
+    let opened = ServingImage::new(super::super::Backing::Owned(bytes.clone()))
+        .unwrap()
+        .with_derived_tables()
+        .unwrap();
+    let lists = opened.range_lists_stored();
+    assert!(lists > 0);
+    // The block ends the section: its header, a word per list, then the lists' bytes.
+    let body = lists * probe.slot_total().div_ceil(super::super::impact::RANGE);
+    let start = derived.len() - body - 8 * lists - 24;
+    for word in 0..3 + lists {
+        assert!(
+            ServingImage::open_with_flipped_derived(bytes, start + 8 * word, 0x01)
+                .map(|_| ())
+                .is_err(),
+            "word {word} was accepted"
+        );
+    }
+}
+
 /// The cost model switches to the pruned ranker exactly above the serving floor, and every
 /// store too large for a dense slot table is above it.
 #[test]
@@ -2011,7 +2236,7 @@ fn unknown_derived_formats_and_kinds_are_skipped_not_refused() {
     .with_derived_tables_options(true, true)
     .unwrap();
     let junk: Vec<u8> = (0..37u8).map(|byte| byte.wrapping_mul(151)).collect();
-    let unknown = [(0, junk.clone()), (5, Vec::new()), (u64::MAX, junk)];
+    let unknown = [(0, junk.clone()), (6, Vec::new()), (u64::MAX, junk)];
     type Blocks<'a> = &'a [(u64, Vec<u8>)];
     let cases: [(u64, Blocks); 5] = [
         (2, &unknown[..]),

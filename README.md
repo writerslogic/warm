@@ -161,8 +161,8 @@ In [open-vdbbench](https://github.com/infino-ai/open-vdbbench), which Infino run
 - One writer per store; a second writing process fails at open with a lock error naming the holder.
   Any number of read-only readers open the same store beside the writer
   ([one writer, many readers](docs/reference/concurrency.md)).
-- Sketches and term counts are not encryption, and `storeText: false` is not a privacy control
-  ([security](docs/security.md)).
+- Sketches and term counts are not encryption, and `storeText: false` is not a privacy control:
+  the term dictionary decodes to every stemmed term ([security](docs/security.md)).
 - Capacity numbers are sweeps over a tested range, not guarantees.
 - Benchmarks are single machines; conditions are in each results file.
 

@@ -630,7 +630,7 @@ pub async fn delete_doc(
     // that erases the text runs later (the next compaction, the 64th waiting purge, or the next
     // open) unless `?synchronous=true` asks for it before the response. `?purge=false` opts out:
     // the text segment is scrubbed but the deleted frame stays in the journal until a later
-    // compaction.
+    // compaction. Neither touches the vector log (`vindex.rs`), which only gets a delete frame.
     let Query(DeleteParams {
         purge,
         synchronous,
@@ -1449,8 +1449,13 @@ pub async fn stats(State(state): State<Arc<AppState>>, req: Request) -> ApiResul
     let (_, tenant) = admit(&state, &req, Scope::Read)?;
     let headers = req.headers().clone();
     let name = tenant.clone();
+    let data_dir = state.cfg.data_dir.clone();
     cached_read(state, tenant, headers, move |core| {
         let health = core.storage_health();
+        // Inside the data directory counts too: a copy of it then opens the tenant.
+        let key_beside_data = core
+            .key_beside_data()
+            .map(|beside| beside || core.master_key_within(&data_dir) == Some(true));
         Ok(body(&Stats {
             tenant: name,
             documents: core.document_count(),
@@ -1459,6 +1464,7 @@ pub async fn stats(State(state): State<Arc<AppState>>, req: Request) -> ApiResul
             vector_index: vector_index_body(core),
             used_bytes: health.used_bytes,
             capacity_bytes: health.capacity_bytes,
+            key_beside_data,
         }))
     })
     .await

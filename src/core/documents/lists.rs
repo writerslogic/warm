@@ -160,6 +160,17 @@ impl<'a> BlockBounds<'a> {
         self.at = 0;
     }
 
+    /// The first and last slot `block` may hold postings in, when the list has a skip table.
+    pub(super) fn span(&self, block: usize) -> Option<(u32, u32)> {
+        (self.blocks >= 2).then(|| {
+            let first = match block {
+                0 => 0,
+                _ => self.skip(0, block - 1) + 1,
+            };
+            (first, self.skip(0, block))
+        })
+    }
+
     /// Adds to `totals[slot / window]` the bound of the heaviest block ending in that window,
     /// under `bound` and never above `ceiling`. A guide for choosing windows, not a proof.
     pub(super) fn add_window_bounds(
@@ -232,7 +243,7 @@ impl<'a> BlockBounds<'a> {
 }
 
 /// `value` rounded up to an `f32`.
-fn up_f32(value: f64) -> f32 {
+pub(super) fn up_f32(value: f64) -> f32 {
     let rounded = value as f32;
     if f64::from(rounded) < value {
         rounded.next_up()

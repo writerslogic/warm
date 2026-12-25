@@ -106,65 +106,33 @@ impl SelfModifier {
 
     /// Approve a pending proposal. Returns true if it was pending.
     pub fn approve(&self, id: usize) -> bool {
-        let changed = {
-            let mut proposals = self.proposals.write();
-            if let Some(p) = proposals.get_mut(id) {
-                if p.status == ProposalStatus::Pending {
-                    p.status = ProposalStatus::Approved;
-                    true
-                } else {
-                    false
-                }
-            } else {
-                false
-            }
-        };
-        if changed {
-            self.log_action(id, "approved");
-        }
-        changed
+        self.advance(id, ProposalStatus::Pending, ProposalStatus::Approved)
     }
 
     /// Reject a pending proposal. Returns true if it was pending.
     pub fn reject(&self, id: usize) -> bool {
-        let changed = {
-            let mut proposals = self.proposals.write();
-            if let Some(p) = proposals.get_mut(id) {
-                if p.status == ProposalStatus::Pending {
-                    p.status = ProposalStatus::Rejected;
-                    true
-                } else {
-                    false
-                }
-            } else {
-                false
-            }
-        };
-        if changed {
-            self.log_action(id, "rejected");
-        }
-        changed
+        self.advance(id, ProposalStatus::Pending, ProposalStatus::Rejected)
     }
 
     /// Mark an approved proposal as applied. Returns true if it was approved.
     pub fn mark_applied(&self, id: usize) -> bool {
-        let changed = {
-            let mut proposals = self.proposals.write();
-            if let Some(p) = proposals.get_mut(id) {
-                if p.status == ProposalStatus::Approved {
-                    p.status = ProposalStatus::Applied;
-                    true
-                } else {
-                    false
-                }
-            } else {
-                false
-            }
+        self.advance(id, ProposalStatus::Approved, ProposalStatus::Applied)
+    }
+
+    /// Moves a proposal from `from` to `to` and logs it. False if it was not in `from`.
+    fn advance(&self, id: usize, from: ProposalStatus, to: ProposalStatus) -> bool {
+        let action = match to {
+            ProposalStatus::Pending => "proposed",
+            ProposalStatus::Approved => "approved",
+            ProposalStatus::Rejected => "rejected",
+            ProposalStatus::Applied => "applied",
         };
-        if changed {
-            self.log_action(id, "applied");
+        match self.proposals.write().get_mut(id) {
+            Some(proposal) if proposal.status == from => proposal.status = to,
+            _ => return false,
         }
-        changed
+        self.log_action(id, action);
+        true
     }
 
     fn log_action(&self, proposal_id: usize, action: &str) {

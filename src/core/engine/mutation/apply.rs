@@ -91,6 +91,9 @@ impl WarmCore {
                     .other_state
                     .store(true, std::sync::atomic::Ordering::Release);
             }
+            if let Mutation::Document(document) = mutation {
+                self.journal_image.note(document);
+            }
             let document_id = match (mutation, &prepared) {
                 (Mutation::Document(_), Prepared::Document { document, .. }) => {
                     Some(document.id.clone())

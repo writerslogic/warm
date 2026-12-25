@@ -163,6 +163,7 @@ impl WarmCore {
         {
             return Ok(());
         }
+        self.load_omitted_vectors()?;
         let (revision, snapshot) = {
             let _transaction = self.mutation_gate.read();
             let shards = self.shards.read();
@@ -199,6 +200,7 @@ impl WarmCore {
 
     /// Returns the total number of stored vectors across all shards.
     pub fn vector_count(&self) -> u64 {
+        self.try_load_omitted_vectors();
         self.shards.read().count()
     }
 
@@ -236,6 +238,7 @@ impl WarmCore {
         max_depth: u32,
         at_time: f64,
     ) -> Vec<GraphPath> {
+        self.try_load_omitted_vectors();
         let _transaction = self.mutation_gate.read();
         let shards = self.shards.read();
         self.graph

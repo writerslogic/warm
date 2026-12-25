@@ -47,7 +47,9 @@ pub(crate) use image::{
     ServingImage, CRC_START as CHECKPOINT_CRC_START, HEADER_LEN as CHECKPOINT_HEADER_LEN,
 };
 pub(crate) use index::DocumentWithText;
-pub(crate) use index::{canonical_staging_path, opaque_counter_start, DocumentStore};
+pub(crate) use index::{
+    canonical_staging_path, opaque_counter_start, retired_text_path, DocumentStore,
+};
 pub(crate) use lexical::execute as execute_lexical;
 pub(crate) use lexical::plain_search as plain_lexical_search;
 pub(crate) use lexical::served as served_lexical;
@@ -65,6 +67,9 @@ pub(crate) use search::{
     validate_search, CapturedSearch, PreparedSearch,
 };
 pub(crate) use text::TextSegment;
+#[cfg(not(target_arch = "wasm32"))]
+#[doc(hidden)]
+pub use vector_index::dot;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use vector_index::{
     build_configured_vector_snapshot, capture_vector_rows, search_vector_snapshot_with_report,

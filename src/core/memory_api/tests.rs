@@ -284,7 +284,12 @@ fn conditional_changes_never_overwrite_a_raw_core_write() {
     .unwrap();
     core.memorize_document(replacement.clone()).unwrap();
     assert!(!core
-        .change_memory_documents(vec![replacement], &["shared".into()], revision)
+        .change_memory_documents(
+            vec![replacement],
+            &["shared".into()],
+            revision,
+            Default::default()
+        )
         .unwrap());
     assert_eq!(
         core.get_document("shared")

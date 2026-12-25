@@ -56,6 +56,14 @@ pub struct Cli {
         value_delimiter = ','
     )]
     pub allow_origins: Vec<String>,
+    /// Zero and sync every file a store retires before unlinking it, at every compaction and
+    /// checkpoint. Off by default: it writes as many zeros as the retired files hold.
+    #[arg(long, env = writerslogic_warm::compatibility::env_name("WARM_SCRUB_EVERY_COMPACTION", "HMS_SCRUB_EVERY_COMPACTION"))]
+    pub scrub_every_compaction: bool,
+    /// Keep each namespace's master key at `<DIR>/<namespace>.key` (`store.key` with a single
+    /// store directory), outside the store directory, instead of `master.key` in the store.
+    #[arg(long, env = writerslogic_warm::compatibility::env_name("WARM_MASTER_KEY_DIR", "HMS_MASTER_KEY_DIR"))]
+    pub master_key_dir: Option<PathBuf>,
     /// Permit binding a non-loopback address (requires static bearer or OAuth authorization).
     #[arg(long, env = writerslogic_warm::compatibility::env_name("WARM_MCP_ALLOW_REMOTE", "HMS_MCP_ALLOW_REMOTE"))]
     pub allow_remote: bool,

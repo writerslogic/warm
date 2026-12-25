@@ -8,7 +8,7 @@
 #
 # This shows that no byte of the deleted text is left in the filesystem's blocks, journal
 # included. It does not show anything about flash translation layers, copy-on-write
-# snapshots or backups; see docs/reference/api.md.
+# snapshots or backups; see docs/reference/deletion-semantics.md.
 set -euo pipefail
 
 work="${RUNNER_TEMP:-$(mktemp -d)}/raw-image-erase"
@@ -16,20 +16,24 @@ image="$work/store.img"
 mount_point="$work/mnt"
 markers="$work/markers.json"
 mkdir -p "$mount_point"
-truncate -s 256M "$image"
-mkfs.ext4 -q -F "$image"
-sudo mount -o loop "$image" "$mount_point"
 cleanup() { sudo umount "$mount_point" 2>/dev/null || true; }
 trap cleanup EXIT
-sudo chown "$(id -u):$(id -g)" "$mount_point"
 
-WARM_RAW_MOUNT="$mount_point" WARM_RAW_MARKERS="$markers" \
-  cargo test --features failpoints --test raw_image -- --exact write_stores_for_the_raw_image_scan --nocapture
+# One image per store: in a shared one a later store can reuse the blocks an earlier one freed.
+for store in erased crashed control; do
+  echo "== image: $store"
+  rm -f "$image" "$markers"
+  truncate -s 256M "$image"
+  mkfs.ext4 -q -F "$image"
+  sudo mount -o loop "$image" "$mount_point"
+  sudo chown "$(id -u):$(id -g)" "$mount_point"
 
-sync
-sudo umount "$mount_point"
-trap - EXIT
-python3 - "$image" "$markers" <<'PY'
+  WARM_RAW_MOUNT="$mount_point" WARM_RAW_STORE="$store" WARM_RAW_MARKERS="$markers" \
+    cargo test --features failpoints --test raw_image -- --exact write_stores_for_the_raw_image_scan --nocapture
+
+  sync
+  sudo umount "$mount_point"
+  python3 - "$image" "$markers" <<'PY'
 import json, sys
 image = open(sys.argv[1], "rb").read()
 spec = json.load(open(sys.argv[2]))
@@ -50,3 +54,4 @@ for marker in spec["present"]:
         failed = True
 sys.exit(1 if failed else 0)
 PY
+done

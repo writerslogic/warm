@@ -18,6 +18,7 @@
 
 use anyhow::Result;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use super::index::{Edge, Index};
 use super::stamp::{user_metadata, Stamp};
@@ -759,7 +760,25 @@ impl Memory {
         if history == HistoryMode::Historical && !needs_status && !force_wide {
             return Ok((None, indexed));
         }
-        if temporal {
+        // Unrestricted, the facts that are not current are read off the index: excluding them
+        // costs what they do, where listing the current ones would visit the whole store.
+        // `known_at` depends on every fact's ingest time, which the index does not hold.
+        let mut excluded = None;
+        let mut statuses = temporal;
+        if temporal && restrict.is_none() && options.known_at.is_none() {
+            let index = self.index.read();
+            if index.revision != Some(revision) {
+                return Ok((None, false));
+            }
+            let ids = index.ineligible(now, &mut budget)?;
+            if history == HistoryMode::Current {
+                excluded = Some(Arc::new(ids));
+                statuses = false;
+            } else {
+                restrict = Some(ids.into_iter().collect());
+            }
+        }
+        if statuses {
             let scope = restrict
                 .take()
                 .map(|ids| ids.into_iter().collect::<BTreeSet<_>>());
@@ -813,7 +832,9 @@ impl Memory {
             document_ids: restrict,
             ..options.search_options(fetch)
         };
-        let hits = self.core.search_documents(query, &search)?;
+        let hits = self
+            .core
+            .search_documents_excluding(query, &search, excluded.as_ref())?;
         let index = self.index.read();
         // Commits bump the revision inside the gate that excludes the search's capture, so an
         // unchanged revision across the search means the capture saw exactly `revision`.
@@ -1320,6 +1341,55 @@ mod scope_budget_tests {
                 .unwrap(),
             vec!["a", "b", "c"]
         );
+    }
+
+    /// Recall over the whole store reads the facts that are not current off the index; scoped to
+    /// an entity every fact mentions it checks each fact. Both must answer alike.
+    #[test]
+    fn unscoped_recall_equals_recall_scoped_to_every_fact() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().display().to_string();
+        let memory = Memory::new(Arc::new(crate::WarmCore::new(256, Some(path), None)?));
+        for i in 0..60_i64 {
+            memory.remember(RememberInput {
+                id: Some(format!("f{i}")),
+                text: format!("shared w{} w{} w{}", i % 5, i % 7, i % 11),
+                entities: Some(vec!["all".into()]),
+                event_time: Some(i),
+                valid_from: (i % 6 == 0).then_some(i),
+                valid_to: (i % 4 == 0).then_some(i + 20),
+                supersedes: (i % 9 == 8).then(|| vec![format!("f{}", i - 3)]),
+                ..Default::default()
+            })?;
+        }
+        memory.forget(
+            &ForgetScope::Ids {
+                ids: vec!["f8".into(), "f17".into(), "f20".into()],
+            },
+            &ForgetOptions::default(),
+        )?;
+        for as_of in [None, Some(0), Some(15), Some(30), Some(64)] {
+            for history in [HistoryMode::Current, HistoryMode::Historical] {
+                for query in ["shared w1", "w2 w3", "absent"] {
+                    let options = RecallOptions {
+                        as_of,
+                        history: Some(history),
+                        k: Some(8),
+                        ..Default::default()
+                    };
+                    let scoped = RecallOptions {
+                        entities: Some(vec!["all".into()]),
+                        ..options.clone()
+                    };
+                    assert_eq!(
+                        serde_json::to_value(memory.recall(query, &options)?)?,
+                        serde_json::to_value(memory.recall(query, &scoped)?)?,
+                        "{query} {history:?} at {as_of:?}"
+                    );
+                }
+            }
+        }
+        Ok(())
     }
 
     /// The ceilings `docs/concepts.md` states for role recall under the default query budget.

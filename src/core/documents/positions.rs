@@ -19,6 +19,7 @@ pub(super) struct Positions {
     pub(super) data: Box<[u8]>,
 }
 
+/// Integers held at the narrowest width that fits them all.
 #[derive(Clone)]
 pub(super) enum Offsets {
     Byte(Box<[u8]>),
@@ -47,7 +48,15 @@ impl Offsets {
             Self::Word(v) => v.len(),
         }
     }
-    fn get(&self, index: usize) -> u32 {
+    #[cfg(test)]
+    pub(super) fn bytes(&self) -> usize {
+        match self {
+            Self::Byte(v) => size_of_val(&**v),
+            Self::Short(v) => size_of_val(&**v),
+            Self::Word(v) => size_of_val(&**v),
+        }
+    }
+    pub(super) fn get(&self, index: usize) -> u32 {
         match self {
             Self::Byte(v) => u32::from(v[index]),
             Self::Short(v) => u32::from(v[index]),
@@ -99,14 +108,7 @@ impl Positions {
         census.bytes("positions.records", size_of_val(self));
         census.bytes("positions.arc_headers", 2 * size_of::<usize>());
         census.bytes("positions.data", self.data.len());
-        census.bytes(
-            "positions.offsets",
-            match &self.offsets {
-                Offsets::Byte(v) => size_of_val(&**v),
-                Offsets::Short(v) => size_of_val(&**v),
-                Offsets::Word(v) => size_of_val(&**v),
-            },
-        );
+        census.bytes("positions.offsets", self.offsets.bytes());
     }
 
     /// The positions of a chunk's terms from the rank of each of its words' terms (the term's

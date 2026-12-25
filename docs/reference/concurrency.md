@@ -60,7 +60,7 @@ refresh at 3.8 ms, 4.0 ms and 2.7 ms for 21 MB, 172 MB and 1.7 GB stores, with t
 index folding disabled so the generation stayed put).
 
 How often a generation changes: only an explicit `compact`, a purge, a `flush` or `close` that
-finds a checkpoint due, and index folding once the in-memory index passes `index_memory_budget`
+finds a checkpoint due (never a `flush` of a store of memory facts), and index folding, also not for memory facts, once the in-memory index passes `index_memory_budget`
 (default 64 MiB). An ingest of about 400 MB at the default configuration published no new
 generation. A reader that sees one reopens, which costs the size of the store; the MCP server
 runs that reopen on one call at a time and serves the other calls from the engine it has, and
@@ -121,9 +121,9 @@ Limits, stated plainly:
   after the sync, so it never applies that frame. A reader whose recorded position is not a
   frame boundary below the committed end (the log was truncated under it) reopens on its next
   refresh instead of stalling.
-- Erasure. A scrubbing compaction (`forget` with a purge) zero-fills the old generation
-  through the same inode before unlinking it, so on Unix the erased bytes are gone from the
-  disk at once, including from a reader's open handle (a read through it then fails its
+- Erasure. A scrubbing compaction (a synchronous purge, or a later trigger of a deferred one)
+  zero-fills the old generation through the same inode before unlinking it, so on Unix the old
+  files are overwritten at once, including under a reader's open handle (a read through it then fails its
   checksum). What a reader has already applied lives in its memory until it refreshes (it
   opens the new generation and drops the old state and handles) or closes. The bound: erased
   data is gone from every process once every reader has refreshed or closed. On Windows a

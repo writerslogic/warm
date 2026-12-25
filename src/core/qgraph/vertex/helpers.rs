@@ -6,16 +6,6 @@ use super::*;
 /// Padding of a 3-byte neighbour list.
 pub(super) const NONE3: u32 = 0x00FF_FFFF;
 
-#[inline]
-/// LEB128 varint (7 bits per byte, low bits first).
-pub(super) fn put_varint(out: &mut Vec<u8>, mut v: u64) {
-    while v >= 0x80 {
-        out.push((v as u8) | 0x80);
-        v >>= 7;
-    }
-    out.push(v as u8);
-}
-
 /// Decodes one LEB128 varint; returns the value and the bytes used.
 #[inline]
 pub(super) fn get_varint(bytes: &[u8]) -> (u64, usize) {

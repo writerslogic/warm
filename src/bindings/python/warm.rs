@@ -214,6 +214,7 @@ impl PyWarm {
         experience_form_state: bool,
         master_key_path: Option<String>,
         meaning_enabled: bool,
+        scrub_every_compaction: bool,
     ) -> PyResult<Self> {
         if embedder.is_some() && embedding_dimensions.is_some() {
             return Err(super::value_err(
@@ -224,6 +225,7 @@ impl PyWarm {
         config.experience.form_state = experience_form_state;
         config.security.master_key_file = master_key_path;
         config.meaning.enabled = meaning_enabled;
+        config.scrub_every_compaction = scrub_every_compaction;
         #[cfg(feature = "local-embed")]
         let mut text_embedder = None;
         if let Some(embedder) = embedder {
@@ -279,6 +281,9 @@ impl PyWarm {
     /// `experience_form_tables`); off, that text is not parsed but is still refused over
     /// 4 MiB.
     ///
+    /// `scrub_every_compaction` zeroes and syncs every file the store retires before unlinking
+    /// it, at every compaction and checkpoint.
+    ///
     /// `master_key_path` is the file holding the master key of an encrypted store; it falls
     /// back to `WARM_MASTER_KEY_PATH`, then `<path>/master.key`. A new store creates it (mode
     /// 0600); an existing store refuses a missing or different key.
@@ -289,7 +294,7 @@ impl PyWarm {
     #[pyo3(signature = (
         dimensions=16384, path=None, *, embedder=None, embedding_dimensions=None,
         embedding_model="external", embedding_revision="1", experience_form_state=true,
-        master_key_path=None, meaning_enabled=false
+        master_key_path=None, meaning_enabled=false, scrub_every_compaction=false
     ))]
     #[allow(clippy::too_many_arguments)]
     fn new(
@@ -303,6 +308,7 @@ impl PyWarm {
         experience_form_state: bool,
         master_key_path: Option<String>,
         meaning_enabled: bool,
+        scrub_every_compaction: bool,
     ) -> PyResult<Self> {
         Self::build(
             py,
@@ -316,6 +322,7 @@ impl PyWarm {
             experience_form_state,
             master_key_path,
             meaning_enabled,
+            scrub_every_compaction,
         )
     }
 
@@ -326,7 +333,7 @@ impl PyWarm {
     #[pyo3(signature = (
         dimensions=16384, path=None, *, embedder=None, embedding_dimensions=None,
         embedding_model="external", embedding_revision="1", experience_form_state=true,
-        master_key_path=None, meaning_enabled=false
+        master_key_path=None, meaning_enabled=false, scrub_every_compaction=false
     ))]
     #[allow(clippy::too_many_arguments)]
     fn open_read_only(
@@ -340,6 +347,7 @@ impl PyWarm {
         experience_form_state: bool,
         master_key_path: Option<String>,
         meaning_enabled: bool,
+        scrub_every_compaction: bool,
     ) -> PyResult<Self> {
         Self::build(
             py,
@@ -353,7 +361,14 @@ impl PyWarm {
             experience_form_state,
             master_key_path,
             meaning_enabled,
+            scrub_every_compaction,
         )
+    }
+
+    /// The store's security configuration. A store encrypted under a master key also reports
+    /// `keyBesideData`: whether the key is inside the store directory.
+    fn security_status<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        to_py(py, &self.core()?.security_status())
     }
 
     /// True for a store opened with `open_read_only`.

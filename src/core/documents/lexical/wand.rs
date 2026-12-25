@@ -176,6 +176,28 @@ pub(in crate::core::documents) fn sum_bound(sum: f64, clauses: usize) -> f64 {
     up(sum * (1.0 + 2.0 * clauses as f64 * f64::EPSILON))
 }
 
+/// Whether [`sum_bound`] of a sum reaches a floor, as one multiply and one compare.
+#[derive(Clone, Copy)]
+pub(in crate::core::documents) struct Reach {
+    factor: f64,
+    least: f64,
+}
+
+impl Reach {
+    pub(in crate::core::documents) fn new(floor: f64, clauses: usize) -> Self {
+        Self {
+            factor: 1.0 + 2.0 * clauses as f64 * f64::EPSILON,
+            // `up` moves a positive bound one step, so it reaches `floor` from one step below.
+            least: if floor > 0.0 { floor.next_down() } else { 0.0 },
+        }
+    }
+
+    #[inline(always)]
+    pub(in crate::core::documents) fn holds(self, sum: f64) -> bool {
+        sum * self.factor >= self.least
+    }
+}
+
 /// The states of one form's terms with a finite bound of any sum of their weights, or `None`
 /// when a bound cannot be proven (the caller then evaluates exhaustively).
 fn form_states<'a>(

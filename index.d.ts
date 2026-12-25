@@ -94,6 +94,10 @@ export declare class WarmMemorySystem {
   queryHistory(request: { kind: 'bounds' } | { kind: 'document' | 'vector'; at: { position: { generation: string; offset: number } } | { timeMs: number }; id: string } | { kind: 'search'; at: { position: { generation: string; offset: number } } | { timeMs: number }; query: string; options?: SearchOptions } | { kind: 'revisions'; from: { generation: string; offset: number }; to: { generation: string; offset: number }; limit?: number }, timeoutMs?: number): Promise<{ kind: 'bounds'; bounds: Record<'oldest' | 'latest', { generation: string; offset: number }> } | { kind: 'document'; position: { generation: string; offset: number }; document: (Omit<ListedDocument, 'sourceUri' | 'metadata'> & { sourceUri: string | null; metadata: unknown; text: string | null }) | null } | { kind: 'vector'; position: { generation: string; offset: number }; vector: { dimensions: number; indices: number[] } | null } | { kind: 'search'; position: { generation: string; offset: number }; results: Array<Omit<DocumentResult, 'sourceUri' | 'text' | 'metadata' | 'semanticScore'> & { sourceUri: string | null; text: string | null; metadata: unknown; semanticScore: number | null }> } | { kind: 'revisions'; revisions: Array<{ kind: 'document' | 'vector'; id: string; version: string | null; written: { generation: string; offset: number } | null; ended: { generation: string; offset: number } | null; deleted: boolean }> }>
   /** Opaque store revision. Equal values bracket an unchanged store on this handle. */
   revision(): string
+  /**
+   * The store's security configuration. A store encrypted under a master key also reports
+   * `keyBesideData`: whether the key is inside the store directory.
+   */
   securityStatus(): any
   get vectorCount(): number
   get nsgTrained(): boolean
@@ -310,6 +314,10 @@ export interface DocumentInput {
   metadata?: any
   chunkWords?: number
   overlapWords?: number
+  /**
+   * `false` keeps no passages. The journal's term dictionary still decodes to every
+   * stemmed term of the text.
+   */
   storeText?: boolean
   embeddings?: Array<Array<number>>
   /**
@@ -651,6 +659,11 @@ export interface WarmConfigJs {
   signingEnabled?: boolean
   signingKeyPath?: string
   masterKeyPath?: string
+  /**
+   * Zero and sync every file the engine store retires before unlinking it, at every
+   * compaction and checkpoint. Off by default.
+   */
+  scrubEveryCompaction?: boolean
   /** Set false for a plaintext store or true to require encryption. Omit to use the store's recorded mode or the creation default. */
   encryptionEnabled?: boolean
   encryptionPassphrase?: string

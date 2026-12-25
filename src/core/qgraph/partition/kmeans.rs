@@ -152,7 +152,7 @@ pub(super) fn kmeans_from(
                     c[j * dim + t] = (sums[j * dim + t] / counts[j] as f64) as f32;
                 }
             } else {
-                let r = (rng.next() % n as u64) as usize;
+                let r = (rng.next_u64() % n as u64) as usize;
                 c[j * dim..(j + 1) * dim].copy_from_slice(&rows[r * dim..(r + 1) * dim]);
             }
         }
@@ -208,7 +208,7 @@ pub(super) fn reseed_light(
             hi += 1;
         }
         let m = &members[hi];
-        let r = m[(rng.next() % m.len() as u64) as usize] as usize;
+        let r = m[(rng.next_u64() % m.len() as u64) as usize] as usize;
         c[j * dim..(j + 1) * dim].copy_from_slice(&rows[r * dim..(r + 1) * dim]);
     }
 }
@@ -218,22 +218,10 @@ pub(super) fn sample_indices(n: usize, k: usize, rng: &mut SplitMix) -> Vec<usiz
     let k = k.min(n);
     let mut idx: Vec<usize> = (0..n).collect();
     for i in 0..k {
-        let j = i + (rng.next() % (n - i) as u64) as usize;
+        let j = i + (rng.next_u64() % (n - i) as u64) as usize;
         idx.swap(i, j);
     }
     idx.truncate(k);
     idx.sort_unstable();
     idx
-}
-
-pub(super) struct SplitMix(pub(super) u64);
-
-impl SplitMix {
-    pub(super) fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
 }

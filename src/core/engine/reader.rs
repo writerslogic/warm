@@ -281,8 +281,8 @@ mod tests {
     }
 
     /// A scrubbing compaction overwrites the old generation with zeros before unlinking it,
-    /// and that reaches a reader's handle: erased bytes are gone from the disk at once, not
-    /// when the reader refreshes. The reader's memory holds what it applied until it refreshes.
+    /// and that reaches a reader's handle: the old files are overwritten at once, not when
+    /// the reader refreshes. The reader's memory holds what it applied until it refreshes.
     #[cfg(unix)]
     #[test]
     fn a_scrubbing_compaction_zeroes_what_a_reader_still_holds_open() {

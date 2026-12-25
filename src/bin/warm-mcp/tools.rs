@@ -342,6 +342,7 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
                 "embedded_memories": {"type": "integer", "description": "Memories with a semantic embedding."},
                 "recall": {"type": "string", "description": "Active lexical or hybrid recall mode."},
                 "encryption_at_rest": {"type": "boolean", "description": "Whether the store is encrypted at rest."},
+                "key_beside_data": {"type": "boolean", "description": "Present for a store encrypted under a master key: whether the key is inside the store root, so that a copy of it opens."},
                 "storage_bytes": {"type": "integer", "description": "Approximate local store size in bytes."},
                 "dimensions": {"type": "integer", "description": "Configured vector dimensions."},
                 "limits": {"type": "object", "description": "Active text, metadata, tag, result and export caps.", "additionalProperties": {"type": "integer"}},
@@ -877,6 +878,8 @@ mod tests {
                 max_stores: 1,
                 encrypt: None,
                 plaintext: true,
+                master_key_dir: None,
+                scrub_every_compaction: false,
                 read_only: false,
                 #[cfg(feature = "local-models")]
                 stages: None,

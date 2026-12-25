@@ -46,7 +46,8 @@ struct Slot {
 pub(crate) struct Index {
     /// The store revision this index reflects; none when it must be rebuilt.
     pub(crate) revision: Option<u64>,
-    windowed: usize,
+    /// Validity windows, by fact.
+    windowed: HashMap<String, (Option<Millis>, Option<Millis>)>,
     superseded_by: HashMap<String, Vec<Edge>>,
     predecessors: HashMap<String, Vec<String>>,
     by_subject: HashMap<String, Vec<Member>>,
@@ -58,7 +59,7 @@ impl Index {
     /// Every entry, sorted: equal for two indexes that answer every lookup alike.
     #[cfg(test)]
     pub(crate) fn canonical(&self) -> Vec<String> {
-        let mut out = vec![format!("windowed {}", self.windowed)];
+        let mut out = vec![format!("windowed {}", self.windowed.len())];
         for (id, edges) in &self.superseded_by {
             out.extend(edges.iter().map(|e| format!("by {id} {e:?}")));
         }
@@ -85,11 +86,38 @@ impl Index {
     /// Whether any fact has a validity window or a supersession link, that is, whether
     /// recall must evaluate more than "everything is current".
     pub(crate) fn constrained(&self) -> bool {
-        self.windowed > 0 || !self.superseded_by.is_empty()
+        !self.windowed.is_empty() || !self.superseded_by.is_empty()
     }
 
     pub(crate) fn edges(&self, id: &str) -> &[Edge] {
         self.superseded_by.get(id).map_or(&[], Vec::as_slice)
+    }
+
+    /// The facts that are not current at `now`: superseded by then, or outside their window.
+    pub(super) fn ineligible(
+        &self,
+        now: Millis,
+        budget: &mut crate::core::query_limits::QueryBudget,
+    ) -> anyhow::Result<HashSet<String>> {
+        let superseded = self
+            .superseded_by
+            .iter()
+            .filter(|(_, edges)| edges.iter().any(|edge| edge.effective <= now))
+            .map(|(id, _)| id);
+        let outside = self
+            .windowed
+            .iter()
+            .filter(|(_, (from, to))| {
+                to.is_some_and(|to| to <= now) || from.is_some_and(|from| from > now)
+            })
+            .map(|(id, _)| id);
+        let mut ids = HashSet::new();
+        for id in superseded.chain(outside) {
+            budget.work(1)?;
+            budget.reserve(id.len().saturating_add(256))?;
+            ids.insert(id.clone());
+        }
+        Ok(ids)
     }
 
     pub(super) fn capture_edges(
@@ -224,7 +252,8 @@ impl Index {
         lookup: &dyn Fn(&str) -> Option<(Millis, Millis)>,
     ) {
         if stamp.windowed() {
-            self.windowed += 1;
+            self.windowed
+                .insert(id.to_owned(), (stamp.valid_from, stamp.valid_to));
         }
         let effective = stamp.effective_from();
         for old in &stamp.supersedes {
@@ -267,9 +296,7 @@ impl Index {
 
     /// Removes a fact with every link to and from it.
     pub(crate) fn remove(&mut self, id: &str, stamp: &Stamp) {
-        if stamp.windowed() {
-            self.windowed = self.windowed.saturating_sub(1);
-        }
+        self.windowed.remove(id);
         if let Some(olds) = self.predecessors.remove(id) {
             for old in olds {
                 if let Some(edges) = self.superseded_by.get_mut(&old) {

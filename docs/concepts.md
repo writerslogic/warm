@@ -20,8 +20,9 @@ Search is conventional hybrid retrieval:
 No embedding model is needed for lexical search. WARM does not generate embeddings unless you
 enable `local-embed` or `local-models`.
 
-The document pipeline does not rank with hypervectors. Each chunk carries a sparse hypervector
-that is serialised with it, but `src/core/documents/search.rs` does not read it.
+The document pipeline does not rank with hypervectors. By default each ingested chunk carries a
+sparse hypervector that is serialised with it, but `src/core/documents/search.rs` does not read it.
+The memory API stores facts without one unless `textVectors` is set in its configuration.
 
 ## Memory API
 
@@ -36,8 +37,11 @@ memory API wrote.
 | `explain` | Says why a given fact was or was not returned for a query. |
 | `forget` | Removes facts by subject, ID or scope. It removes them from the store, not from what a model inferred. |
 
-Forgetting is not secure erasure. By default a removed record stays in the journal until the next
-compaction or open overwrites it, or until `forget` returns with `synchronous: true`. Removed records
+Forgetting is not secure erasure. By default a removed record stays in the journal until
+`compact`, `compact_scrubbing`, a writable open or the 64th waiting purge overwrites it, or until
+`forget` returns with `synchronous: true`. The JavaScript HTTP client's `forget` defaults to
+`purge: false`, which records no purge. Blocks the store freed earlier are not overwritten unless it
+runs with `scrub_every_compaction`. Removed records
 can remain in snapshots and backups until backup rotation removes them. See
 [what a delete leaves behind](reference/deletion-semantics.md).
 
@@ -167,8 +171,9 @@ that ratio depends on how much the pages repeat and was not run beyond 1,000 epi
 ## Fact store and the holographic layer
 
 The vector-symbolic layer is the part that is holographic. A hypervector is a sparse binary
-vector of `D` dimensions with about `D/256` active bits by default; atoms get vectors from a
-hash seed, so no codebook is stored.
+vector of `D` dimensions with about `D/256` active bits by default. The meaning memory's atoms
+(the subjects, relations and objects of its triples) get the vector the deterministic text encoder
+gives their name, so anyone can recompute it from the name.
 
 | Operation | Meaning |
 |---|---|
@@ -204,4 +209,4 @@ file names, sizes, topology or salts. Details and the opt-out are in
 
 Sketches and term counts are not encryption: the encoder is public and deterministic, so anyone
 holding a store can test candidate texts. `storeText: false` keeps the stemmed terms and their
-counts, IDs and supplied embeddings. Treat embeddings as sensitive as the text.
+counts, IDs and supplied embeddings: the term dictionary decodes to every stemmed term. Treat embeddings as sensitive as the text.

@@ -1,0 +1,95 @@
+== EXPERIMENT 5: an encrypted store read without its key ==
+300 filler facts + 1 marked fact; master key kept outside the store directory
+
+[A] files that hold each marker as raw bytes: plaintext control
+  text                 : ["documents.text", "vectors_data.bin/seg_0.bin"]
+  record id            : ["vectors_data.bin/seg_0.bin"]
+  subject              : ["vectors_data.bin/seg_0.bin"]
+  source URI           : ["vectors_data.bin/seg_0.bin"]
+  metadata key         : ["vectors_data.bin/seg_0.bin"]
+  metadata value       : ["vectors_data.bin/seg_0.bin"]
+  filler id 'f123'     : ["vectors_data.bin/seg_0.bin"]
+  filler word 'invoic' : ["documents.text", "vectors_data.bin/seg_0.bin"]
+[A] files that hold each marker as raw bytes: encrypted store
+  text                 : []
+  record id            : []
+  subject              : []
+  source URI           : []
+  metadata key         : []
+  metadata value       : []
+  filler id 'f123'     : []
+  filler word 'invoic' : []
+
+[B] file names and sizes of the encrypted store, closed (and .hms.lock, not listed: it
+    holds the last writer's pid in plain text)
+         8  audit.effects.bin
+     29320  documents.text
+        52  key.check
+       254  store.json
+         9  store.json.crc32
+        20  vectors_data.bin/committed_end
+        98  vectors_data.bin/format.json
+         9  vectors_data.bin/format.json.crc32
+   1048576  vectors_data.bin/seg_0.bin
+   1078346  total in 9 files
+  journal frame headers are readable: 301 frames, 86876 payload bytes, last frame Some(363)
+
+[C] files of the encrypted store that are plain text
+  audit.effects.bin: WARMAU02
+  store.json: {
+  "version": 6,
+  "dimensions": 4096,
+  "text_encoder": "multiscale-words-v1",
+  "vector_encoder": "signed-projection-v2",
+  "metric": "jaccard",
+  "encrypted": true,
+  "meaning_enabled": false,
+  "embedding_space": null,
+  "key_scheme": "master-key"
+}
+  store.json.crc32: fb28cbe7
+  vectors_data.bin/format.json: {
+  "magic": "HMS_ARENA",
+  "version": 4,
+  "segment_size": 1073741824,
+  "derived_tables": true
+}
+  vectors_data.bin/format.json.crc32: 15e54d5a
+
+[D] change against the closed store above, each on its own copy, closed again
+  open and close, no write: total 1078346 -> 1078346 bytes (+0), files 9 -> 9, frames 301 -> 301, last frame Some(363)
+  add one record, 34 bytes of text: total 1078346 -> 1078408 bytes (+62), files 9 -> 9, frames 301 -> 302, last frame Some(211)
+      documents.text: 29320 -> 29382
+  add one record, 1689 bytes of text: total 1078346 -> 1080063 bytes (+1717), files 9 -> 9, frames 301 -> 302, last frame Some(2826)
+      documents.text: 29320 -> 31037
+  forget the marked record (default): total 1078346 -> 1078369 bytes (+23), files 9 -> 10, frames 301 -> 302, last frame Some(56)
+      purge.pending: absent -> 23
+  the same, then the next open: total 1078346 -> 1078559 bytes (+213), files 9 -> 13, frames 301 -> 300, last frame Some(288)
+      documents.text: 29320 -> 29238
+      indices.json: absent -> 157
+      vectors_data.bin/CURRENT: absent -> 31
+      vectors_data.bin/committed_end: 20 -> absent
+      vectors_data.bin/gen-*/committed_end: absent -> 20
+      vectors_data.bin/gen-*/format.json: absent -> 98
+      vectors_data.bin/gen-*/format.json.crc32: absent -> 9
+      vectors_data.bin/gen-*/seg_0.bin: absent -> 1048576
+      vectors_data.bin/seg_0.bin: 1048576 -> absent
+  forget it with synchronous: true: total 1078346 -> 1078559 bytes (+213), files 9 -> 13, frames 301 -> 300, last frame Some(288)
+      documents.text: 29320 -> 29238
+      indices.json: absent -> 157
+      vectors_data.bin/CURRENT: absent -> 31
+      vectors_data.bin/committed_end: 20 -> absent
+      vectors_data.bin/gen-*/committed_end: absent -> 20
+      vectors_data.bin/gen-*/format.json: absent -> 98
+      vectors_data.bin/gen-*/format.json.crc32: absent -> 9
+      vectors_data.bin/gen-*/seg_0.bin: absent -> 1048576
+      vectors_data.bin/seg_0.bin: 1048576 -> absent
+
+[E] opening a copy of the directory
+  the right key                     : OPENED, text = Some("the recovery phrase for the vault is zqtextkorvanthelm")
+  another store's key               : refused: the master key at <work>/keys/wrong.key does not open this store (wrong key, or key.check is damaged)
+  no key                            : refused: the store is encrypted but its master key is missing at <work>/attempt/master.key
+  plaintext requested               : refused: incompatible store schema: dimensions, encoder, embedding model, encryption, or meaning configuration changed; reopen with the original configuration or re-encode source documents into a new store
+  passphrase store, wrong passphrase: refused: cannot decrypt arena frame at 0: wrong passphrase, or the store is corrupted: Decryption failed: aead::Error
+  a store with no key path configured keeps master.key in its directory: true
+  that directory, nothing else      : OPENED, text = Some("the recovery phrase for the vault is zqtextkorvanthelm")

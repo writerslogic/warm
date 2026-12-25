@@ -15,7 +15,10 @@ mod erase_common;
 
 use erase_common::*;
 use std::path::Path;
+use std::sync::Arc;
 use writerslogic_warm::core::memory_api::*;
+use writerslogic_warm::core::WarmConfig;
+use writerslogic_warm::WarmCore;
 
 fn ids(list: &[usize]) -> ForgetScope {
     ForgetScope::Ids {
@@ -238,6 +241,16 @@ fn a_deferred_purge_is_durable_and_erased_by_compaction_open_or_batch() {
     assert_clean(memory_dir.path(), &[0, 31, 63], "after the batch");
 }
 
+fn open_scrubbing(path: &Path, scrub: bool) -> Memory {
+    let mut config = WarmConfig::unencrypted();
+    config.scrub_every_compaction = scrub;
+    // Closing writes a checkpoint however little was journalled.
+    config.document_checkpoint.min_journal_bytes = 1;
+    let dir = Some(path.display().to_string());
+    let core = Arc::new(WarmCore::new(DIM, dir, Some(config)).unwrap());
+    Memory::new(core).with_clock(Arc::new(ManualClock::new(1)))
+}
+
 #[cfg(feature = "failpoints")]
 mod crash {
     use super::*;
@@ -365,6 +378,151 @@ mod crash {
         }
         assert!(cut > 0);
     }
+
+    const SCRUB_SEEDED: usize = 6;
+
+    /// Child: every call that retires a file, with `scrub_every_compaction`, over and over
+    /// when `WARM_ERASE_CHILD_LOOP` asks.
+    #[test]
+    fn scrub_child() {
+        let Ok(dir) = std::env::var("WARM_SCRUB_CHILD_DIR") else {
+            return;
+        };
+        let dir = Path::new(&dir);
+        let mut memory = open_scrubbing(dir, true);
+        seed(&memory, SCRUB_SEEDED);
+        println!("ACK seeded");
+        for round in 0.. {
+            memory.core().compact().unwrap();
+            forget_logically(&memory, &[0]);
+            memory.core().compact().unwrap();
+            drop(memory);
+            memory = open_scrubbing(dir, true);
+            memory.forget(&ids(&[1]), &sync_purge()).unwrap();
+            forget_logically(&memory, &[2]);
+            let background = memory.core().start_compaction(Default::default());
+            background.unwrap().wait();
+            forget_logically(&memory, &[3]);
+            drop(memory);
+            memory = open_scrubbing(dir, true);
+            memory.forget(&ids(&[4]), &sync_purge()).unwrap();
+            if round == 0 && std::env::var_os("WARM_ERASE_CHILD_LOOP").is_none() {
+                break;
+            }
+            seed(&memory, SCRUB_SEEDED);
+        }
+    }
+
+    fn forget_logically(memory: &Memory, list: &[usize]) {
+        let options = ForgetOptions {
+            purge: false,
+            ..ForgetOptions::default()
+        };
+        memory.forget(&ids(list), &options).unwrap();
+    }
+
+    fn scrub_command(dir: &Path) -> Command {
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command
+            .args([
+                "--exact",
+                "crash::scrub_child",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("WARM_SCRUB_CHILD_DIR", dir)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        command
+    }
+
+    /// Whatever the process was doing when it ended, every file it left that holds the text
+    /// of a deleted document is overwritten, not only unlinked, by the next open and
+    /// compaction.
+    fn assert_next_compaction_overwrites(dir: &Path, context: &str) {
+        #[cfg(unix)]
+        let held = Held::open(dir);
+        let memory = open_scrubbing(dir, true);
+        memory.core().compact().unwrap();
+        for i in 0..SCRUB_SEEDED {
+            if memory.get(&id(i)).unwrap().is_none() {
+                assert!(
+                    leaks(dir, &token(i)).is_empty(),
+                    "{context}: {} remains",
+                    id(i)
+                );
+                #[cfg(unix)]
+                assert!(
+                    !held.contains(&token(i)),
+                    "{context}: {} unlinked, not overwritten",
+                    id(i)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_crash_at_every_point_with_scrubbing_compactions_leaves_nothing_unscrubbed() {
+        let work = tempfile::tempdir().unwrap();
+        let trace = work.path().join("trace");
+        let count = work.path().join("count");
+        let status = scrub_command(&count)
+            .env("WARM_FAILPOINT_TRACE", &trace)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        assert_next_compaction_overwrites(&count, "no crash");
+        let points = std::fs::read_to_string(&trace).unwrap();
+        assert!(points.lines().any(|p| p == "text-retired"), "{points}");
+        let stride: usize = std::env::var("WARM_CRASH_STRIDE")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(5);
+        let mut cut = 0;
+        for k in (1..=points.lines().count()).step_by(stride) {
+            let dir = work.path().join(format!("run{k}"));
+            let status = scrub_command(&dir)
+                .env("WARM_FAILPOINT", format!("exit@{k}"))
+                .status()
+                .unwrap();
+            if status.success() {
+                continue;
+            }
+            assert_eq!(
+                status.code(),
+                Some(writerslogic_warm::core::failpoint::EXIT_CODE),
+                "exit@{k}"
+            );
+            cut += 1;
+            assert_next_compaction_overwrites(&dir, &format!("exit@{k}"));
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+        assert!(cut > 0);
+    }
+
+    /// The same, ending the process with a kill at times that are not tied to any step.
+    #[test]
+    fn a_killed_process_with_scrubbing_compactions_leaves_nothing_unscrubbed() {
+        let trials: u64 = std::env::var("WARM_KILL_TRIALS")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(10);
+        for trial in 0..trials {
+            let work = tempfile::tempdir().unwrap();
+            let dir = work.path().join("store");
+            let mut child = scrub_command(&dir)
+                .env("WARM_ERASE_CHILD_LOOP", "1")
+                .spawn()
+                .unwrap();
+            let delay = 40 + trial.wrapping_mul(37) % 400;
+            std::thread::sleep(std::time::Duration::from_millis(delay));
+            child.kill().unwrap();
+            child.wait().unwrap();
+            if dir.join("store.json").exists() {
+                assert_next_compaction_overwrites(&dir, &format!("trial {trial}"));
+            }
+        }
+    }
 }
 
 /// Files holding all of `needle`; default turn ids share their first ten bytes, which is all
@@ -482,4 +640,116 @@ fn deleted_turn_metadata_is_scrubbed() {
             "back after reopen"
         );
     }
+}
+
+/// Every file of the store, held open so that what a call wrote to a file it then unlinked
+/// can still be read.
+#[cfg(unix)]
+struct Held(Vec<std::fs::File>);
+
+#[cfg(unix)]
+impl Held {
+    fn open(dir: &Path) -> Self {
+        Self(
+            files(dir)
+                .iter()
+                .map(|path| std::fs::File::open(path).unwrap())
+                .collect(),
+        )
+    }
+
+    /// Whether any held file, unlinked or not, contains the start of `needle`.
+    fn contains(&self, needle: &str) -> bool {
+        use std::os::unix::fs::FileExt;
+        let fragment = &needle.as_bytes()[..needle.len().min(10)];
+        self.0.iter().any(|file| {
+            let mut bytes = vec![0; file.metadata().unwrap().len() as usize];
+            file.read_exact_at(&mut bytes, 0).unwrap();
+            bytes.windows(fragment.len()).any(|w| w == fragment)
+        })
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_background_compaction_overwrites_what_a_waiting_purge_covers() {
+    let dir = tempfile::tempdir().unwrap();
+    let memory = open(dir.path()).unwrap();
+    seed(&memory, 4);
+    memory
+        .forget(&ids(&[0]), &ForgetOptions::default())
+        .unwrap();
+    let held = Held::open(dir.path());
+    assert!(held.contains(&token(0)), "the journal keeps the frame");
+
+    let report = memory
+        .core()
+        .start_compaction(writerslogic_warm::CompactionOptions {
+            // The checkpoint of so small a store is larger than its journal.
+            require_reclaim: false,
+            ..Default::default()
+        })
+        .unwrap()
+        .wait();
+    assert!(report.published, "{report:?}");
+    assert!(
+        !held.contains(&token(0)),
+        "the replaced generation was unlinked without being overwritten"
+    );
+}
+
+/// Without `scrub_every_compaction` an ordinary compaction unlinks the generation it
+/// replaces as it is, and no later purge can reach it. With it, the generation is zeroed.
+#[cfg(unix)]
+#[test]
+fn only_scrub_every_compaction_overwrites_what_an_earlier_compaction_replaced() {
+    for scrub in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let memory = open_scrubbing(dir.path(), scrub);
+        seed(&memory, 4);
+        let held = Held::open(dir.path());
+        memory.core().compact().unwrap();
+        let report = memory.forget(&ids(&[0]), &sync_purge()).unwrap();
+        assert!(report.purged);
+        assert!(leaks(dir.path(), &token(0)).is_empty());
+        assert_eq!(held.contains(&token(0)), !scrub, "scrub={scrub}");
+    }
+}
+
+/// A purge rewrites the text cache, which holds the live documents too. With
+/// `scrub_every_compaction` the replaced cache is zeroed, so a later purge of one of those
+/// documents has nothing left behind in it.
+#[cfg(unix)]
+#[test]
+fn only_scrub_every_compaction_overwrites_the_text_cache_a_purge_replaces() {
+    for scrub in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let memory = open_scrubbing(dir.path(), scrub);
+        seed(&memory, 4);
+        let cache = std::fs::File::open(dir.path().join("documents.text")).unwrap();
+        let held = Held(vec![cache]);
+        memory.forget(&ids(&[1]), &sync_purge()).unwrap();
+        memory.forget(&ids(&[0]), &sync_purge()).unwrap();
+        assert_eq!(held.contains(&token(0)), !scrub, "scrub={scrub}");
+        assert!(memory.get(&id(2)).unwrap().is_some());
+        assert!(!dir.path().join("documents.text.retired").exists());
+    }
+}
+
+/// The scrub refuses a file with another link, so a hard-linked copy of the store (`cp -al`,
+/// `rsync --link-dest`) makes a purge fail and stay pending.
+#[cfg(unix)]
+#[test]
+fn a_hard_linked_segment_leaves_the_purge_pending() {
+    let dir = tempfile::tempdir().unwrap();
+    let copy = tempfile::tempdir().unwrap();
+    let memory = open(dir.path()).unwrap();
+    seed(&memory, 4);
+    let segment = files(dir.path())
+        .into_iter()
+        .find(|p| p.file_name().unwrap().to_string_lossy() == "seg_0.bin")
+        .unwrap();
+    std::fs::hard_link(&segment, copy.path().join("seg_0.bin")).unwrap();
+    assert!(memory.forget(&ids(&[0]), &sync_purge()).is_err());
+    assert!(memory.core().purge_status().pending > 0);
 }

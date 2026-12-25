@@ -619,10 +619,10 @@ pub struct ForgetOptions {
     /// With `false` the delete is logical: the append-only journal keeps the deleted frames
     /// (and time-travel reads them) until some later compaction.
     pub purge: bool,
-    /// With `purge`, run the scrubbing compaction before returning, so the text is in no file
-    /// of the store when the call returns. Default: `false`, which defers the scrub: the call
+    /// With `purge`, run the scrubbing compaction before returning, so the text is in no
+    /// current file of the store when the call returns. Default: `false`, which defers the scrub: the call
     /// returns once the delete and the pending purge are durable, and the next
-    /// `compact`, `compact_scrubbing`, open, or the 64th waiting purge erases the text of every
+    /// `compact`, `compact_scrubbing`, writable open, or the 64th waiting purge erases the text of every
     /// deferred delete in one compaction. A compaction costs time that grows with the store, so
     /// one per delete does not scale.
     pub synchronous: bool,
@@ -646,7 +646,9 @@ pub struct ForgetReport {
     /// Ids removed (or, for a dry run, that would be removed), sorted.
     pub forgotten: Vec<String>,
     pub dry_run: bool,
-    /// The deleted text is in no file of the store. `false` after a deferred purge (see
+    /// No current file of the store holds the deleted text. Blocks freed by an earlier
+    /// compaction, checkpoint, open or purge are not covered unless the store ran with
+    /// `scrub_every_compaction`, nor are copies of the directory. `false` after a deferred purge (see
     /// [`ForgetOptions::synchronous`]) until the scrubbing compaction that covers it ends.
     pub purged: bool,
 }

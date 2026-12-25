@@ -162,15 +162,18 @@ pub async fn download_snapshot(
     Ok(response)
 }
 
-fn verify(dir: &Path) -> Result<(), ApiError> {
-    writerslogic_warm::core::admin::verify_store(dir, None)
-        .map(|_| ())
-        .map_err(|e| {
-            crate::log_event!(Warn, "restore_verification_failed", "detail" => format!("{e:#}"));
-            ApiError::bad(
-                "the snapshot is not a valid, intact store; the current store is unchanged",
-            )
-        })
+fn verify(dir: &Path, key_file: Option<&Path>) -> Result<(), ApiError> {
+    let verified = match key_file {
+        Some(key) => writerslogic_warm::core::admin::verify_store_with_key_file(
+            dir,
+            &key.display().to_string(),
+        ),
+        None => writerslogic_warm::core::admin::verify_store(dir, None),
+    };
+    verified.map(|_| ()).map_err(|e| {
+        crate::log_event!(Warn, "restore_verification_failed", "detail" => format!("{e:#}"));
+        ApiError::bad("the snapshot is not a valid, intact store; the current store is unchanged")
+    })
 }
 
 /// Make a fresh staging directory next to the data, removed on drop unless taken.
@@ -234,7 +237,9 @@ fn restore_stage(tenant: &str, stage: &str) {
 /// on failure. Returns the snapshot taken of the replaced store.
 fn install_staged(state: &AppState, tenant: &str, staging: Staging) -> Result<String, ApiError> {
     restore_stage(tenant, "verify");
-    verify(staging.path())?;
+    // The staged store is the tenant's, so it opens with the tenant's key.
+    let key_file = state.key_file(&state.tenant_dir(tenant));
+    verify(staging.path(), key_file.as_deref())?;
     let staged = staging.take();
     restore_stage(tenant, "install");
     let result = state.restore_staged(tenant, &staged);

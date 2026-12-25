@@ -72,6 +72,11 @@ pub(crate) fn ingest_time(version: &str, metadata: &serde_json::Value) -> Option
     stamp::Stamp::from_parts(version, metadata).map(|stamp| stamp.ingest)
 }
 
+/// Whether a stored document is a fact: it carries a stamp.
+pub(crate) fn is_fact(version: &str, metadata: &serde_json::Value) -> bool {
+    version.starts_with(stamp::VERSION_PREFIX) || metadata.get(stamp::KEY).is_some()
+}
+
 /// The id a turn gets when the caller names none: one per (session, position).
 pub fn default_turn_id(session_id: &str, position: u32) -> String {
     format!(
@@ -141,6 +146,10 @@ pub struct MemoryConfig {
     pub forgetting: ForgettingSpec,
     pub consolidation: ConsolidationSpec,
     pub on_id_conflict: IdConflict,
+    /// Also store a hypervector of each fact's text, so `WarmCore::query` finds facts. Recall
+    /// never reads it, and the first such query after an open reads them all from the journal.
+    /// Default: `false`.
+    pub text_vectors: bool,
 }
 
 impl Default for MemoryConfig {
@@ -154,6 +163,7 @@ impl Default for MemoryConfig {
             forgetting: ForgettingSpec::KeepAll,
             consolidation: ConsolidationSpec::None,
             on_id_conflict: IdConflict::Reject,
+            text_vectors: false,
         }
     }
 }
@@ -257,6 +267,15 @@ impl Memory {
             clock: Arc::new(SystemClock),
             index: RwLock::new(Index::default()),
         })
+    }
+
+    /// When facts' text hypervectors are computed: see [`MemoryConfig::text_vectors`].
+    fn encode_mode(&self) -> crate::core::documents::EncodeMode {
+        if self.config.text_vectors {
+            crate::core::documents::EncodeMode::Eager
+        } else {
+            crate::core::documents::EncodeMode::Lexical
+        }
     }
 
     /// Replaces the supersession policy.

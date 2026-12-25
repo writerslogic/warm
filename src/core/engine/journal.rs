@@ -9,12 +9,13 @@
 //!   deletes are binary; every other mutation is its JSON element, length-prefixed.
 
 use anyhow::{bail, Result};
+use rayon::prelude::*;
 use std::borrow::Cow;
 use std::sync::Arc;
 
 use super::mutation::Mutation;
 use crate::core::documents::binary::{
-    self, put_bytes, put_varint, DecodedTerms, FrameTerms, Reader,
+    self, put_bytes, put_varint, DecodedTerms, FrameTerms, Reader, TermCursor,
 };
 use crate::core::documents::{StoredDocument, TextSegment};
 
@@ -58,20 +59,65 @@ pub(super) fn binary_payload(mutations: &[Mutation]) -> Result<Vec<u8>> {
     out.extend_from_slice(BINARY_MAGIC);
     put_varint(&mut out, mutations.len() as u64);
     terms.write(&mut out);
-    let mut cursor = terms.cursor();
+    let range = mutations
+        .len()
+        .div_ceil(rayon::current_num_threads())
+        .max(PARALLEL_MUTATIONS);
+    if mutations.len() <= range {
+        write_mutations(&mut out, mutations, terms.cursor())?;
+        return Ok(out);
+    }
+    let mut pairs = 0;
+    let ranges: Vec<(&[Mutation], usize)> = mutations
+        .chunks(range)
+        .map(|range| {
+            let start = pairs;
+            pairs += range
+                .iter()
+                .filter_map(document_of)
+                .flat_map(|document| &document.chunks)
+                .map(|chunk| chunk.terms.len())
+                .sum::<usize>();
+            (range, start)
+        })
+        .collect();
+    let parts = ranges
+        .into_par_iter()
+        .map(|(range, start)| {
+            let mut part = Vec::new();
+            write_mutations(&mut part, range, terms.cursor_from(start))?;
+            Ok(part)
+        })
+        .collect::<Result<Vec<Vec<u8>>>>()?;
+    out.reserve_exact(parts.iter().map(Vec::len).sum());
+    for part in parts {
+        out.extend_from_slice(&part);
+    }
+    Ok(out)
+}
+
+/// Mutations each thread writes at least.
+const PARALLEL_MUTATIONS: usize = 64;
+
+/// Writes `mutations`, whose documents' ids `cursor` gives in order.
+fn write_mutations(
+    out: &mut Vec<u8>,
+    mutations: &[Mutation],
+    mut cursor: TermCursor<'_>,
+) -> Result<()> {
     for mutation in mutations {
         if let Some(document) = document_of(mutation) {
             out.push(TAG_DOCUMENT);
-            binary::write_document(&mut out, document, None, &mut cursor)?;
+            binary::write_document(out, document, None, &mut cursor)?;
         } else if let Mutation::DeleteDocument { id } = mutation {
             out.push(TAG_DELETE_DOCUMENT);
-            put_bytes(&mut out, id.as_bytes());
+            put_bytes(out, id.as_bytes());
         } else {
             out.push(TAG_JSON);
-            put_bytes(&mut out, &serde_json::to_vec(mutation)?);
+            put_bytes(out, &serde_json::to_vec(mutation)?);
         }
     }
-    Ok(out)
+    Ok(())
 }
 
 /// One stored document as an `HMS-TXN-3` payload, its chunk text resolved from `segment`
@@ -275,6 +321,62 @@ mod tests {
         assert_eq!(&*json, serde_json::to_vec(&mutations)?.as_slice());
         let decoded = decode(&payload)?;
         assert_eq!(binary_payload(&decoded)?, payload);
+        Ok(())
+    }
+
+    /// A frame's bytes depend neither on the thread count nor on whether its documents already
+    /// share a dictionary, one with words of documents outside the frame included.
+    #[test]
+    fn payload_bytes_do_not_depend_on_threads_or_shared_terms() -> Result<()> {
+        let mut seed = 7u64;
+        let mut mutations: Vec<Mutation> = (0..300)
+            .map(|id| {
+                let words: Vec<String> = (0..90)
+                    .map(|_| {
+                        seed ^= seed << 13;
+                        seed ^= seed >> 7;
+                        seed ^= seed << 17;
+                        format!("w{}", seed % 1500)
+                    })
+                    .collect();
+                let document = documents::prepare_with_options(
+                    input(
+                        json!({"id": id.to_string(), "text": words.join(" "), "chunkWords": 4096}),
+                    ),
+                    64,
+                    None,
+                    None,
+                    TextEncoder::default(),
+                    &documents::IngestOptions {
+                        encode: EncodeMode::Lexical,
+                        positions: true,
+                        whole_document: true,
+                        ..Default::default()
+                    },
+                )?;
+                Ok(Mutation::Document(Arc::new(document)))
+            })
+            .collect::<Result<_>>()?;
+        let on = |threads, mutations: &[Mutation]| {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()?
+                .install(|| binary_payload(mutations))
+        };
+        let (whole, part) = (on(1, &mutations)?, on(1, &mutations[..200])?);
+        assert_eq!(on(7, &mutations)?, whole);
+        let mut shared: Vec<_> = mutations
+            .iter_mut()
+            .map(|mutation| match mutation {
+                Mutation::Document(document) => document,
+                _ => unreachable!(),
+            })
+            .collect();
+        documents::DocumentStore::share_document_terms(&mut shared);
+        for threads in [1, 7] {
+            assert_eq!(on(threads, &mutations)?, whole);
+            assert_eq!(on(threads, &mutations[..200])?, part);
+        }
         Ok(())
     }
 

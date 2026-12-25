@@ -637,6 +637,8 @@ impl WarmMemorySystem {
         Ok(self.core()?.revision().to_string())
     }
 
+    /// The store's security configuration. A store encrypted under a master key also reports
+    /// `keyBesideData`: whether the key is inside the store directory.
     #[napi]
     // codeql[rust/access-invalid-pointer] False positive: NAPI macro generated FFI bindings
     pub fn security_status(&self) -> Result<serde_json::Value> {

@@ -23,7 +23,7 @@ pub(crate) struct Base {
     dead_document_count: usize,
     dead_chunks: usize,
     dead_words: usize,
-    /// Each document's slots: offsets by ordinal into a slot list, built on the first kill.
+    /// Each document's slots: offsets by ordinal into a slot list, built when first needed.
     document_slots: OnceLock<(Vec<u32>, Vec<u32>)>,
 }
 
@@ -85,9 +85,8 @@ impl Base {
         self.image.word_count() - self.dead_words
     }
 
-    /// Marks live checkpoint document `ordinal` dead.
-    pub(super) fn kill(&mut self, ordinal: usize) {
-        debug_assert!(!bit(&self.dead_documents, ordinal));
+    /// The slots of checkpoint document `ordinal`.
+    pub(super) fn slots_of(&self, ordinal: usize) -> &[u32] {
         let (offsets, slots) = self.document_slots.get_or_init(|| {
             let documents = self.image.document_total();
             let mut offsets = vec![0u32; documents + 1];
@@ -109,7 +108,13 @@ impl Base {
             }
             (offsets, slots)
         });
-        for &slot in &slots[offsets[ordinal] as usize..offsets[ordinal + 1] as usize] {
+        &slots[offsets[ordinal] as usize..offsets[ordinal + 1] as usize]
+    }
+
+    /// Marks live checkpoint document `ordinal` dead.
+    pub(super) fn kill(&mut self, ordinal: usize) {
+        debug_assert!(!bit(&self.dead_documents, ordinal));
+        for slot in self.slots_of(ordinal).to_vec() {
             let slot = slot as usize;
             self.dead_slots[slot / 64] |= 1 << (slot % 64);
             self.dead_chunks += 1;
@@ -122,7 +127,7 @@ impl Base {
 
 /// Postings gathered from the checkpoint's live slots and the live store's, in slot order
 /// (checkpoint slots first, then the live store's after them).
-pub(super) struct Gathered(Vec<(u32, u32)>);
+pub(super) struct Gathered(pub(super) Vec<(u32, u32)>);
 
 impl PostingSet for Gathered {
     fn len(&self) -> usize {

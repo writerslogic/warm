@@ -55,7 +55,7 @@ The contract is [`server/openapi.json`](openapi.json). Every operation lists the
 | `POST /api/v1/documents` one document | write | 200 `{"added": 1}` |
 | `POST /api/v1/documents/batch` 1..=`max-batch` documents, one atomic commit | write | 200 `{"added": n}` |
 | `POST /api/v1/documents/stream` NDJSON, committed every `--stream-batch` lines | write | 200 `{"added","rejected","errors":[{"line","message"}],"errors_truncated"}` |
-| `DELETE /api/v1/documents/{id}[?purge=false]` (percent-encoded; by default the delete is recorded as a durable pending purge and a later scrubbing compaction erases the data; `synchronous=true` scrubs before the response, `purge=false` opts out) | write | 200 `{"deleted": true}` |
+| `DELETE /api/v1/documents/{id}[?purge=false]` (percent-encoded; by default the delete is recorded as a durable pending purge and a later scrubbing compaction overwrites the document store's replaced files; `synchronous=true` does so before the response, `purge=false` opts out; the vector index is [not scrubbed](../reference/deletion-semantics.md#the-server-vector-index)) | write | 200 `{"deleted": true}` |
 | `GET /api/v1/documents?limit&after` ids and metadata, id cursor | read | 200 `{"documents":[{"id","metadata"}],"next_cursor","count"}` |
 | `GET /api/v1/documents/{id}/chunks/{index}` retained chunk, zero-based index | read | 200 `{"revision","document","index","id","startByte","endByte","text"}`; 404 if absent |
 | `GET /api/v1/stats` | read | 200 `{"tenant","documents","vectors","documentIndexTrained","usedBytes","capacityBytes"}` |
@@ -117,7 +117,7 @@ Send `{"kind":"bounds"}` to `POST /api/v1/history` to get the oldest and latest 
 
 Use `{"timeMs": ...}` as the `at` value to resolve by memory ingest time. This selects the last retained stamped journal boundary at or before the requested time. Ordinary document and vector writes have no time anchor of their own, so use positions for exact snapshots of those writes.
 
-Journal positions are local to their store. Compaction invalidates earlier generations, and a generation served from a document checkpoint can report that history is unavailable. A default delete queues compaction and immediately removes the document from current queries. A retained historical position can keep returning the document while that purge is pending. Use `DELETE ...?synchronous=true` to wait for verified compaction. The SDKs expose this as `synchronous: true` in JS and `synchronous=True` in Python. Subsequent history requests cannot retrieve the purged material. Responses carry `Cache-Control: no-store`. The server bounds decoded state and checks the deadline between replay frames and retrieval phases. See [configuration](configuration.md).
+Journal positions are local to their store. Compaction invalidates earlier generations, including the compaction that completes a purge; history then starts from the documents it kept, and starts again at each later open. A store of memory facts is never compacted for speed alone, so without either its history reaches back to its first write. A store of other documents without text hypervectors is checkpointed at a flush or close once 256 KiB of journal has accumulated, which also counts as a compaction. A default delete records a pending purge and immediately removes the document from current queries. It is erased at the next compaction, writable open or 64th waiting purge; until then, with no time limit, the text stays in the journal. A retained historical position can keep returning the document while that purge is pending. Use `DELETE ...?synchronous=true` to wait for verified compaction. The SDKs expose this as `synchronous: true` in JS and `synchronous=True` in Python. Subsequent history requests cannot retrieve the purged material. Responses carry `Cache-Control: no-store`. The server bounds decoded state and checks the deadline between replay frames and retrieval phases. See [configuration](configuration.md).
 
 ### Bulk ingest
 
@@ -213,7 +213,7 @@ New vector snapshots record a checksum of `rows-<epoch>.bin` in `CURRENT`; a mis
 ## What it does not provide
 
 - Single node: no replication, clustering or HA. A tenant store is owned by one process.
-- No encryption at rest (use an encrypted volume) and no audit or attestation features at this layer.
+- No encryption at rest at this layer: `<tenant>/vindex/` holds record IDs and vectors in plaintext even when the engine store is encrypted (use an encrypted volume). No audit or attestation features at this layer.
 - Keys are bearer tokens: use TLS (`--tls-cert`, or a terminating proxy) when the listener is not loopback or a unix socket.
 - The SDK's `zero_trust_key` vector masking is obfuscation, not encryption. The server sees masked vectors, learns every pairwise similarity, and stores text and metadata in plaintext.
 - No mutual TLS, no OIDC, no per-key rate limits; limits are per tenant.

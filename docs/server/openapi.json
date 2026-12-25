@@ -986,7 +986,7 @@
             "type": "array"
           },
           "purged": {
-            "description": "The deleted text is in no file of the store. `false` after a deferred purge (see\n[`ForgetOptions::synchronous`]) until the scrubbing compaction that covers it ends.",
+            "description": "No current file of the store holds the deleted text. Blocks freed by an earlier\ncompaction, checkpoint, open or purge are not covered unless the store ran with\n`scrub_every_compaction`, nor are copies of the directory. `false` after a deferred purge (see\n[`ForgetOptions::synchronous`]) until the scrubbing compaction that covers it ends.",
             "type": "boolean"
           }
         },
@@ -1020,7 +1020,7 @@
           },
           "synchronous": {
             "default": false,
-            "description": "With `purge`, run the scrubbing compaction before returning, so the text is in no file\nof the store when the call returns. Default: `false`, which defers the scrub: the call\nreturns once the delete and the pending purge are durable, and the next\n`compact`, `compact_scrubbing`, open, or the 64th waiting purge erases the text of every\ndeferred delete in one compaction. A compaction costs time that grows with the store, so\none per delete does not scale.",
+            "description": "With `purge`, run the scrubbing compaction before returning, so the text is in no\ncurrent file of the store when the call returns. Default: `false`, which defers the scrub: the call\nreturns once the delete and the pending purge are durable, and the next\n`compact`, `compact_scrubbing`, writable open, or the 64th waiting purge erases the text of every\ndeferred delete in one compaction. A compaction costs time that grows with the store, so\none per delete does not scale.",
             "type": "boolean"
           }
         },
@@ -3149,6 +3149,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "keyBesideData": {
+            "description": "Present for a tenant encrypted under a master key: whether the key is inside the data\ndirectory, so that a copy of the data opens.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "tenant": {
             "type": "string"
           },
@@ -3972,7 +3979,7 @@
             }
           },
           {
-            "description": "Default true. Records a pending purge for verified compaction. Set false to leave the deleted frame in the journal until ordinary compaction.",
+            "description": "Default true. Records a pending purge: a later scrubbing compaction overwrites the document store's replaced files. Set false to leave the deleted frame in the journal until ordinary compaction. The vector index keeps the id and vector until index maintenance in either case.",
             "in": "query",
             "name": "purge",
             "required": false,
@@ -3981,7 +3988,7 @@
             }
           },
           {
-            "description": "Default false. With purge enabled, wait for verified compaction before acknowledging deletion.",
+            "description": "Default false. With purge enabled, wait for that compaction before acknowledging deletion. It does not scrub the vector index or blocks freed earlier.",
             "in": "query",
             "name": "synchronous",
             "required": false,
@@ -4273,7 +4280,7 @@
                   },
                   "synchronous": {
                     "default": false,
-                    "description": "With `purge`, run the scrubbing compaction before returning, so the text is in no file\nof the store when the call returns. Default: `false`, which defers the scrub: the call\nreturns once the delete and the pending purge are durable, and the next\n`compact`, `compact_scrubbing`, open, or the 64th waiting purge erases the text of every\ndeferred delete in one compaction. A compaction costs time that grows with the store, so\none per delete does not scale.",
+                    "description": "With `purge`, run the scrubbing compaction before returning, so the text is in no\ncurrent file of the store when the call returns. Default: `false`, which defers the scrub: the call\nreturns once the delete and the pending purge are durable, and the next\n`compact`, `compact_scrubbing`, writable open, or the 64th waiting purge erases the text of every\ndeferred delete in one compaction. A compaction costs time that grows with the store, so\none per delete does not scale.",
                     "type": "boolean"
                   }
                 },

@@ -30,6 +30,7 @@ use super::kernels::{
 use super::rerank::{dot_f32_i4, dot_f32_i4_i8, dot_f32_i8};
 use super::vnni::query_sum;
 use super::{invalid, prepare_rows, upper_bytes, BuildParams, Graph, GraphView, Metric, NONE};
+use crate::core::documents::binary::put_varint;
 use crate::core::error::WarmError;
 
 #[cfg(not(target_arch = "wasm32"))]

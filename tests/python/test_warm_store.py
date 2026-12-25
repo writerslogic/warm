@@ -361,3 +361,16 @@ def test_conversation_turns_are_stored_once_and_recalled_by_role(tmp_path):
     assert hits[0]["turn"]["previousId"] == user
     with pytest.raises(ValueError, match="turn 0:"):
         store.remember_conversation({"sessionId": "s", "turns": [{"role": "user", "text": "Other"}]})
+
+
+def test_master_key_location_is_reported_and_never_replaced(tmp_path):
+    assert hm.Warm(256, str(tmp_path / "beside")).security_status()["keyBesideData"] is True
+    store, key = tmp_path / "store", tmp_path / "keys" / "store.key"
+    warm = hm.Warm(256, str(store), master_key_path=str(key), scrub_every_compaction=True)
+    assert warm.security_status()["keyBesideData"] is False
+    assert not (store / "master.key").exists()
+    warm.close()
+    key.rename(key.with_suffix(".moved"))
+    with pytest.raises(Exception, match="master key is missing"):
+        hm.Warm(256, str(store), master_key_path=str(key))
+    assert not key.exists() and not (store / "master.key").exists()

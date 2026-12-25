@@ -752,8 +752,9 @@ class MemoryClient:
         """Remove facts by exactly one scope. Repeating a call removes nothing more.
 
         ``include_chain`` also removes every version linked by supersession; ``purge`` (the default) records
-        the delete as a durable pending purge, and the next scrubbing compaction (or open) erases the deleted
-        text from the journal; ``synchronous`` runs that compaction before returning, so ``purged`` is true;
+        the delete as a durable pending purge, and the next scrubbing compaction (or writable open) overwrites
+        the files that held the deleted text; ``synchronous`` runs that compaction before returning, so
+        ``purged`` is true. Neither covers blocks freed earlier or copies of the store;
         ``dry_run`` only reports.
         """
         payload: Dict[str, Any] = {

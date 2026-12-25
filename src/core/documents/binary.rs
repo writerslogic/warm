@@ -8,6 +8,7 @@
 //! the bytes that remain before anything is allocated from it.
 
 use anyhow::{bail, ensure, Context, Result};
+use rayon::prelude::*;
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -25,6 +26,8 @@ const CHUNK_POSITIONS: u8 = 1 << 6;
 /// Terms from a store analyzer other than the legacy one; releases before analyzers reject it.
 const CHUNK_ANALYZED: u8 = 1 << 7;
 
+/// LEB128 varint (7 bits per byte, low bits first).
+#[inline]
 pub(crate) fn put_varint(out: &mut Vec<u8>, mut value: u64) {
     while value >= 0x80 {
         out.push((value as u8) | 0x80);
@@ -132,43 +135,126 @@ pub(crate) struct TermCursor<'a> {
     ids: std::slice::Iter<'a, u32>,
 }
 
+/// Terms of one frame from which its dictionary is built on several threads.
+const PARALLEL_PAIRS: usize = 1 << 14;
+
+/// The distinct terms of `documents` in byte order, and the position there of every
+/// (chunk, term) in order. One hash lookup per pair, then a sort of the distinct terms only.
+fn rank_terms<'a>(documents: &[&'a StoredDocument]) -> (Vec<&'a str>, Vec<u32>) {
+    let pairs = pairs(documents);
+    let mut provisional: std::collections::HashMap<&'a str, u32, foldhash::fast::RandomState> =
+        std::collections::HashMap::with_capacity_and_hasher(pairs / 8, Default::default());
+    let mut order: Vec<&'a str> = Vec::new();
+    let mut ids = Vec::with_capacity(pairs);
+    for chunk in documents.iter().flat_map(|d| &d.chunks) {
+        for term in chunk.terms.keys() {
+            let next = order.len() as u32;
+            let id = *provisional.entry(term).or_insert_with(|| {
+                order.push(term);
+                next
+            });
+            ids.push(id);
+        }
+    }
+    let mut by_term: Vec<u32> = (0..order.len() as u32).collect();
+    by_term.sort_unstable_by(|&a, &b| order[a as usize].cmp(order[b as usize]));
+    let mut rank = vec![0u32; order.len()];
+    for (position, &id) in by_term.iter().enumerate() {
+        rank[id as usize] = position as u32;
+    }
+    for id in &mut ids {
+        *id = rank[*id as usize];
+    }
+    let sorted = by_term.iter().map(|&id| order[id as usize]).collect();
+    (sorted, ids)
+}
+
+fn pairs(documents: &[&StoredDocument]) -> usize {
+    documents
+        .iter()
+        .flat_map(|d| d.chunks.iter())
+        .map(|c| c.terms.len())
+        .sum()
+}
+
 impl<'a> FrameTerms<'a> {
     /// The dictionary of `documents`; they must then be written in this order with
-    /// [`write_document`]. One hash lookup per (chunk, term), then a sort of the distinct
-    /// terms only.
-    pub(crate) fn new(documents: impl Iterator<Item = &'a StoredDocument> + Clone) -> Self {
-        let pairs: usize = documents
-            .clone()
-            .flat_map(|d| d.chunks.iter())
-            .map(|c| c.terms.keys().len())
-            .sum();
-        let mut provisional: std::collections::HashMap<&'a str, u32, foldhash::fast::RandomState> =
-            std::collections::HashMap::with_capacity_and_hasher(pairs / 8, Default::default());
-        let mut order: Vec<&'a str> = Vec::new();
-        let mut ids = Vec::with_capacity(pairs);
-        for document in documents {
-            for chunk in &document.chunks {
-                for term in chunk.terms.keys() {
-                    let next = order.len() as u32;
-                    let id = *provisional.entry(term).or_insert_with(|| {
-                        order.push(term);
-                        next
-                    });
-                    ids.push(id);
-                }
+    /// [`write_document`]. The same whatever the thread count.
+    pub(crate) fn new(documents: impl Iterator<Item = &'a StoredDocument>) -> Self {
+        let documents: Vec<&'a StoredDocument> = documents.collect();
+        if let Some(terms) = Self::of_shared(&documents) {
+            return terms;
+        }
+        if pairs(&documents) < PARALLEL_PAIRS {
+            let (sorted, ids) = rank_terms(&documents);
+            return Self { sorted, ids };
+        }
+        let range = documents.len().div_ceil(rayon::current_num_threads());
+        let mut ranges: Vec<(Vec<&'a str>, Vec<u32>)> =
+            documents.par_chunks(range).map(rank_terms).collect();
+        let mut sorted: Vec<&'a str> = ranges.iter().flat_map(|r| &r.0).copied().collect();
+        sorted.par_sort_unstable();
+        sorted.dedup();
+        ranges.par_iter_mut().for_each(|(own, ids)| {
+            // Both lists ascend, so one pass finds every term of the range.
+            let mut at = 0;
+            let rank: Vec<u32> = own
+                .iter()
+                .map(|term| {
+                    while sorted[at] != *term {
+                        at += 1;
+                    }
+                    at as u32
+                })
+                .collect();
+            for id in ids {
+                *id = rank[*id as usize];
+            }
+        });
+        let ids = ranges.into_iter().flat_map(|r| r.1).collect();
+        Self { sorted, ids }
+    }
+
+    /// [`Self::new`] for documents whose terms all come from one shared dictionary, by id.
+    fn of_shared(documents: &[&'a StoredDocument]) -> Option<Self> {
+        let mut chunks = documents
+            .iter()
+            .flat_map(|d| &d.chunks)
+            .filter(|c| !c.terms.is_empty());
+        let (dictionary, _) = chunks.clone().next()?.terms.shared_ids()?;
+        if !chunks.all(|c| {
+            c.terms
+                .shared_ids()
+                .is_some_and(|(other, _)| Arc::ptr_eq(other, dictionary))
+        }) {
+            return None;
+        }
+        let mut ids = Vec::with_capacity(pairs(documents));
+        let mut used = vec![false; dictionary.len()];
+        for chunk in documents.iter().flat_map(|d| &d.chunks) {
+            for (id, _) in chunk
+                .terms
+                .shared_ids()
+                .into_iter()
+                .flat_map(|(_, ids)| ids)
+            {
+                used[id as usize] = true;
+                ids.push(id);
             }
         }
-        let mut by_term: Vec<u32> = (0..order.len() as u32).collect();
-        by_term.sort_unstable_by(|&a, &b| order[a as usize].cmp(order[b as usize]));
-        let mut rank = vec![0u32; order.len()];
-        for (position, &id) in by_term.iter().enumerate() {
-            rank[id as usize] = position as u32;
+        let mut sorted = Vec::with_capacity(used.len());
+        let mut rank = vec![0u32; used.len()];
+        for (id, _) in used.iter().enumerate().filter(|(_, &used)| used) {
+            rank[id] = sorted.len() as u32;
+            sorted.push(dictionary.term(id));
         }
-        for id in &mut ids {
-            *id = rank[*id as usize];
+        // Without a gap every id already is its rank.
+        if sorted.len() < used.len() {
+            for id in &mut ids {
+                *id = rank[*id as usize];
+            }
         }
-        let sorted = by_term.iter().map(|&id| order[id as usize]).collect();
-        Self { sorted, ids }
+        Some(Self { sorted, ids })
     }
 
     pub(super) fn into_shared(self) -> (Arc<SharedDictionary>, Vec<u32>) {
@@ -193,8 +279,13 @@ impl<'a> FrameTerms<'a> {
     }
 
     pub(crate) fn cursor(&self) -> TermCursor<'_> {
+        self.cursor_from(0)
+    }
+
+    /// The cursor after the first `pairs` (chunk, term) pairs.
+    pub(crate) fn cursor_from(&self, pairs: usize) -> TermCursor<'_> {
         TermCursor {
-            ids: self.ids.iter(),
+            ids: self.ids[pairs..].iter(),
         }
     }
 }

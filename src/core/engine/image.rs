@@ -151,7 +151,18 @@ impl WarmCore {
             && !self.image.other_state.load(Ordering::Acquire)
     }
 
+    /// With `scrub_every_compaction`, overwrites the text cache of an earlier session before
+    /// creating one truncates it.
+    pub(super) fn discard_text_cache(&self) -> Result<()> {
+        let path = self.storage_path.join("documents.text");
+        if self.config.scrub_every_compaction && path.symlink_metadata().is_ok() {
+            crate::core::durable_file::scrub_remove_file(&path)?;
+        }
+        Ok(())
+    }
+
     fn fresh_text_segment(&self) -> Result<Arc<TextSegment>> {
+        self.discard_text_cache()?;
         Ok(Arc::new(TextSegment::create(
             &self.storage_path.join("documents.text"),
             #[cfg(feature = "security")]
@@ -226,7 +237,47 @@ impl WarmCore {
         crc32fast::hash(name.as_bytes())
     }
 
-    fn load_checkpoint(&self, path: &Path) -> Result<ServingImage> {
+    /// The documents the live generation's checkpoint holds, for history: the state before its
+    /// first frame. The caller holds the compaction lock, so the generation stays.
+    pub(super) fn history_base(&self) -> Result<Option<Arc<ServingImage>>> {
+        let path = self.arena.data_dir().join(FILE);
+        if path.symlink_metadata().is_err() {
+            return Ok(None);
+        }
+        let live = (
+            Self::generation_crc(&self.arena.checkpoint().0),
+            self.dimensions as u64,
+        );
+        // The store may still be served from the generation the live one replaced.
+        if let Some(image) = self.image.serving.read().as_ref() {
+            if image.bound_to() == live {
+                return Ok(Some(Arc::clone(image)));
+            }
+        }
+        // A reader does not hold off the writer's scrub, so it checks a copy.
+        self.load_checkpoint_as(&path, self.read_only)
+            .with_context(|| format!("document checkpoint {}", path.display()))
+            .map(|image| Some(Arc::new(image)))
+    }
+
+    pub(super) fn has_checkpoint_file(&self) -> bool {
+        self.arena.data_dir().join(FILE).symlink_metadata().is_ok()
+    }
+
+    pub(super) fn set_serving_image(&self, image: Arc<ServingImage>) {
+        *self.image.serving.write() = Some(image);
+    }
+
+    pub(super) fn take_serving_image(&self) -> Option<Arc<ServingImage>> {
+        self.image.serving.write().take()
+    }
+
+    pub(super) fn load_checkpoint(&self, path: &Path) -> Result<ServingImage> {
+        self.load_checkpoint_as(path, false)
+    }
+
+    /// `copied` reads a plaintext checkpoint into memory instead of mapping it.
+    fn load_checkpoint_as(&self, path: &Path, copied: bool) -> Result<ServingImage> {
         let mut file = std::fs::File::open(path)?;
         let mut outer = [0u8; SEALED_HEADER];
         file.read_exact(&mut outer)?;
@@ -262,12 +313,19 @@ impl WarmCore {
             );
             // SAFETY: no engine writes a published checkpoint: compactions write new ones in new
             // generations, and remove (a scrubbing one zeroes) an old generation only after
-            // `CURRENT` has switched. A writer hydrates before it compacts, so its mapping is
-            // gone by then. A reader may map a generation that is scrubbed under it, so it
+            // `CURRENT` has switched. A writer hydrates before a compaction that zeroes, and one
+            // still served from the old generation leaves it in place (`replaced_generation`).
+            // A reader may map a generation that is scrubbed under it, so it
             // copies the image out at open (`hydrate_documents`) and `open_engine` then checks
             // that `CURRENT` still names this generation: a scrub starts only after it changes,
             // so an unchanged pointer proves the copy read unscrubbed bytes.
-            Backing::Mapped(unsafe { memmap2::Mmap::map(&file)? })
+            if copied {
+                let mut bytes = outer.to_vec();
+                file.read_to_end(&mut bytes)?;
+                Backing::Owned(bytes)
+            } else {
+                Backing::Mapped(unsafe { memmap2::Mmap::map(&file)? })
+            }
         };
         ensure!(
             bytes.len() >= documents::CHECKPOINT_HEADER_LEN
@@ -360,11 +418,21 @@ impl WarmCore {
         generation: &str,
         order: Option<&documents::SlotOrder>,
     ) -> Result<Option<u64>> {
+        self.stream_image(store, &staging.join(FILE), generation, order)
+    }
+
+    pub(super) fn stream_image(
+        &self,
+        store: &DocumentStore,
+        destination: &Path,
+        generation: &str,
+        order: Option<&documents::SlotOrder>,
+    ) -> Result<Option<u64>> {
         documents::merge_checkpoint(
             store,
             Self::generation_crc(generation),
             self.dimensions,
-            &staging.join(FILE),
+            destination,
             order,
             self.arena.derived_tables(),
             self.store_bm25(),
@@ -406,7 +474,11 @@ impl WarmCore {
         };
         // Rounding the fractional threshold down is harmless: it only folds a byte early.
         let threshold = budget.max((fraction.max(0.0) * base_bytes as f64) as usize);
-        if resident < threshold || !self.takes_checkpoint() {
+        if resident < threshold
+            || self.keeps_journal()
+            || !self.takes_checkpoint()
+            || self.holds_facts().unwrap_or(true)
+        {
             return;
         }
         if let Err(error) = self.compact_without_reorder() {
@@ -418,7 +490,7 @@ impl WarmCore {
     /// Whether a compaction now would write a checkpoint: checkpoints enabled, only document
     /// state, no vector shards, and every chunk lexical-only.
     pub(super) fn takes_checkpoint(&self) -> bool {
-        if !self.writes_checkpoints() {
+        if !self.writes_checkpoints() || self.omits_vectors() {
             return false;
         }
         // One lock at a time: commits take the shards before the store.
@@ -426,21 +498,41 @@ impl WarmCore {
             && documents::checkpoint_representable(&self.documents.read())
     }
 
-    /// Writes a checkpoint when it is due: the engine fully opened, a compaction would write
-    /// one ([`Self::takes_checkpoint`]), and at least `document_checkpoint.min_journal_bytes` of
-    /// frames in the live generation (the frames a checkpoint would fold in).
+    /// Writes a checkpoint when one is due ([`Self::fold_if_due`]), or an image beside the
+    /// journal of a store that keeps it: folding ends the history the journal holds.
     pub(super) fn checkpoint_if_due(&self) -> Result<()> {
-        if self.read_only || !self.image.opened.load(Ordering::Acquire) {
+        if self.keeps_journal() {
+            // The journal is synced and the image is a cache of it.
+            if let Err(error) = self.write_journal_image_if_due(false) {
+                tracing::warn!(error = %format!("{error:#}"), "document image not written at flush");
+            }
             return Ok(());
         }
-        let used = self.arena.stats().used_bytes;
-        if used == 0 || used < self.config.document_checkpoint.min_journal_bytes {
-            return Ok(());
-        }
-        if !self.takes_checkpoint() {
+        if !self.fold_is_due() || self.holds_facts()? {
             return Ok(());
         }
         self.compact_without_reorder()
+    }
+
+    /// Writes a checkpoint when one is due. At close or open this costs a compacted generation
+    /// no history, which starts again at each open.
+    pub(super) fn fold_if_due(&self) -> Result<()> {
+        if !self.fold_is_due() {
+            return Ok(());
+        }
+        self.compact_without_reorder()
+    }
+
+    /// Whether the engine fully opened, a compaction would write a checkpoint
+    /// ([`Self::takes_checkpoint`]), and at least `document_checkpoint.min_journal_bytes` of
+    /// frames are in the live generation (the frames a checkpoint would fold in).
+    pub(super) fn fold_is_due(&self) -> bool {
+        let used = self.arena.stats().used_bytes;
+        !self.read_only
+            && self.is_opened()
+            && used > 0
+            && used >= self.config.document_checkpoint.min_journal_bytes
+            && self.takes_checkpoint()
     }
 
     /// At close: when the live generation is a checkpoint with no frames after it, every
@@ -453,7 +545,10 @@ impl WarmCore {
         {
             return;
         }
-        match documents::TextSegment::release(&self.storage_path.join("documents.text")) {
+        match documents::TextSegment::release(
+            &self.storage_path.join("documents.text"),
+            self.config.scrub_every_compaction,
+        ) {
             Ok(()) => {}
             Err(error)
                 if error
@@ -488,6 +583,10 @@ impl WarmCore {
     #[doc(hidden)]
     pub fn serves_from_checkpoint(&self) -> bool {
         self.image.serving.read().is_some()
+    }
+
+    pub(super) fn is_opened(&self) -> bool {
+        self.image.opened.load(Ordering::Acquire)
     }
 
     pub(super) fn mark_opened(&self) {

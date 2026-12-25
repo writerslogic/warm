@@ -14,7 +14,8 @@
 //! high-water mark `nonce_hwm`; a writer reserves a chunk by raising the mark durably before
 //! it uses any counter in the chunk, and a reopened segment resumes at the mark. A counter
 //! is therefore never reused, including after a crash that lost uncommitted blocks, and a
-//! rewritten block is a new record with a new counter.
+//! rewritten block is a new record with a new counter. This needs a single owner, so an open
+//! store holds its directory's lock until its last segment handle is dropped.
 //!
 //! Plaintext mode uses the same container with a null cipher whose "tag" is a CRC32. It
 //! detects corruption and offers no authenticity or confidentiality; it is an explicit
@@ -25,12 +26,6 @@ mod segment;
 mod store;
 
 pub use keys::KeySource;
-
-/// A fresh random master key, for callers outside the container.
-#[cfg(feature = "security")]
-pub(crate) fn fresh_key() -> anyhow::Result<keys::Key> {
-    keys::random_key()
-}
 pub use segment::{SegmentReader, SegmentWriter};
 pub use store::{default_mode, Mode, SealedStore, StoreOptions};
 
@@ -72,7 +67,25 @@ pub(crate) fn arm_failpoint(name: Option<&'static str>) {
     FAIL_AT.with(|f| *f.borrow_mut() = name);
 }
 
-/// Durable write of `bytes` to `path`: temp file, fsync, rename, fsync of the directory.
+/// Durable creation of `path` holding `bytes`, readable by its owner only. Returns false, and
+/// changes nothing, if `path` exists: of several processes creating it at once, one succeeds
+/// and the others find its complete file.
+pub(crate) fn create_private(
+    path: &std::path::Path,
+    bytes: &[u8],
+    points: [&'static str; 2],
+) -> anyhow::Result<bool> {
+    if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        super::durable_file::create_identity_parent(dir)?;
+    }
+    failpoint(points[0])?;
+    let created = super::durable_file::atomic_create_regular(path, bytes)?;
+    failpoint(points[1])?;
+    Ok(created)
+}
+
+/// Durable write of `bytes` to `path`, replacing what is there: temp file, fsync, rename, fsync
+/// of the directory. The temp file's name is fixed, so `path` must have one writer at a time.
 pub(crate) fn write_atomic(
     path: &std::path::Path,
     bytes: &[u8],

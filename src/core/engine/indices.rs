@@ -44,6 +44,9 @@ impl WarmCore {
     }
 
     pub(super) fn load_indices(&self) -> Result<()> {
+        if self.omits_vectors() {
+            return Ok(());
+        }
         let metadata = self.storage_path.join("indices.json");
         let Ok(bytes) = std::fs::read(metadata) else {
             return Ok(());
@@ -121,7 +124,7 @@ impl WarmCore {
     /// per-shard files so they reload after a restart.
     pub(in super::super) fn persist_indices(&self, shards: &ShardSet) -> Result<()> {
         // The index files belong to the writer; a reader keeps what it trains in memory.
-        if self.read_only {
+        if self.read_only || self.omits_vectors() {
             return Ok(());
         }
         // The checkpoint is read before the encoding: an append in between leaves the

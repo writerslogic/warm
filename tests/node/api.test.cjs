@@ -250,3 +250,30 @@ test('masterKeyPath keeps the master key outside the store and refuses a missing
     `)
   } finally { rmSync(directory, { recursive: true, force: true }) }
 })
+
+test('a master key can be kept outside the store, and status says where it is', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'warm-key-'))
+  try {
+    run(`
+      const assert = require('node:assert/strict');
+      const fs = require('node:fs');
+      const path = require('node:path');
+      const { WarmMemorySystem } = require('./index.js');
+      const root = process.argv[1];
+      const store = path.join(root, 'store');
+      const masterKeyPath = path.join(root, 'keys', 'store.key');
+      const beside = new WarmMemorySystem(1024, path.join(root, 'beside'));
+      assert.equal(beside.securityStatus().keyBesideData, true);
+      const plain = new WarmMemorySystem(1024, path.join(root, 'plain'), { encryptionEnabled: false });
+      assert.equal('keyBesideData' in plain.securityStatus(), false);
+      const warm = new WarmMemorySystem(1024, store, { masterKeyPath, scrubEveryCompaction: true });
+      assert.equal(warm.securityStatus().keyBesideData, false);
+      assert.equal(fs.existsSync(path.join(store, 'master.key')), false);
+      warm.close();
+      fs.renameSync(masterKeyPath, masterKeyPath + '.moved');
+      assert.throws(() => new WarmMemorySystem(1024, store, { masterKeyPath }), /master key is missing/);
+      assert.equal(fs.existsSync(masterKeyPath), false);
+      assert.equal(fs.existsSync(path.join(store, 'master.key')), false);
+    `, directory)
+  } finally { rmSync(directory, { recursive: true, force: true }) }
+})

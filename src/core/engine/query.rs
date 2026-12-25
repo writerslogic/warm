@@ -29,6 +29,7 @@ impl WarmCore {
             self.encode_pending_documents()?;
         }
 
+        self.load_omitted_vectors()?;
         let _transaction = self.mutation_gate.read();
         Ok(self
             .shards
@@ -60,6 +61,7 @@ impl WarmCore {
     }
 
     pub fn explain_query(&self, query_vec: &EntangledHVec, k: u32) -> QueryExplanation {
+        self.try_load_omitted_vectors();
         let mut explanation = self
             .shards
             .read()
@@ -180,6 +182,7 @@ impl WarmCore {
         max_results: u32,
     ) -> Vec<RetrievalResult> {
         let config = &self.config.hopfield;
+        self.try_load_omitted_vectors();
         self.shards.read().with_patterns(|patterns| {
             if config.max_iter > 1 {
                 hopfield::hopfield_query_iterative(

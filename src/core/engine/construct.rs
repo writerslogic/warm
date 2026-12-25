@@ -107,6 +107,15 @@ impl WarmCore {
         };
 
         #[cfg(feature = "security")]
+        let master_key_path = (resolved.protection == super::super::schema::Protection::MasterKey)
+            .then(|| {
+                super::super::security::master_key_path(
+                    &base_path,
+                    config.security.master_key_file.as_deref(),
+                )
+            })
+            .transpose()?;
+        #[cfg(feature = "security")]
         let encryption = if resolved.protection == super::super::schema::Protection::MasterKey {
             Some(std::sync::Arc::new(
                 super::super::security::EncryptionManager::open_master(
@@ -199,6 +208,7 @@ impl WarmCore {
             stem_memos: Default::default(),
             compaction: crate::core::sync::Mutex::new(()),
             history_floor: RwLock::new((String::new(), 0)),
+            journal_image: Default::default(),
             history_cache: Default::default(),
             persisted_indices: crate::core::sync::Mutex::new(Vec::new()),
             revision: std::sync::atomic::AtomicU64::new(
@@ -253,6 +263,8 @@ impl WarmCore {
             signing,
             #[cfg(feature = "security")]
             encryption,
+            #[cfg(feature = "security")]
+            master_key_path,
             #[cfg(feature = "provenance")]
             agents: parking_lot::RwLock::new(
                 super::super::provenance::access::AgentRegistry::default(),
@@ -275,8 +287,14 @@ impl WarmCore {
         // A purge interrupted before renaming its canonical segment leaves a copy of the live
         // text, which a later purge would not reach.
         let staging = super::super::documents::canonical_staging_path(&text_path);
-        if !read_only && staging.exists() {
-            super::super::durable_file::scrub_remove_file(&staging)?;
+        // Likewise a replaced segment not yet overwritten when the process ended.
+        let retired = super::super::documents::retired_text_path(&text_path);
+        if !read_only {
+            for leftover in [&staging, &retired] {
+                if leftover.exists() {
+                    super::super::durable_file::scrub_remove_file(leftover)?;
+                }
+            }
         }
         match core.open_checkpoint()? {
             image::Opened::Served if read_only => core.hydrate_documents()?,
@@ -291,12 +309,17 @@ impl WarmCore {
             }
             image::Opened::Absent if read_only => core.load_from_log()?,
             image::Opened::Absent => {
-                core.documents.write().attach_text_segment(
-                    &text_path,
-                    #[cfg(feature = "security")]
-                    core.encryption.clone(),
-                )?;
-                core.load_from_log()?;
+                if let Some(from) = core.open_journal_image() {
+                    core.load_from_log_after(from)?;
+                } else {
+                    core.discard_text_cache()?;
+                    core.documents.write().attach_text_segment(
+                        &text_path,
+                        #[cfg(feature = "security")]
+                        core.encryption.clone(),
+                    )?;
+                    core.load_from_log()?;
+                }
             }
         }
         if read_only {
@@ -320,6 +343,13 @@ impl WarmCore {
         let experience_stamp = super::super::experience::store::disk_stamp(&core.storage_path);
         core.open_experience()?;
         core.mark_opened();
+        // The history of a compacted generation starts at this open, so folding the frames a
+        // process that never closed left behind costs none.
+        if core.has_checkpoint_file() && core.fold_is_due() && core.holds_facts()? {
+            if let Err(error) = core.fold_if_due() {
+                tracing::warn!(%error, "document checkpoint not written at open");
+            }
+        }
         if read_only {
             core.record_reader_position(experience_stamp);
         }

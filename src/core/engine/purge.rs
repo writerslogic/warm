@@ -33,6 +33,10 @@ struct Entries {
     entries: BTreeMap<u64, bool>,
     /// Why the last attempt to finish pending purges failed.
     last_error: Option<String>,
+    /// The file's length when this process wrote all of it and it ends a line, so a ticket can
+    /// be appended. Otherwise the next ticket rewrites the file: a line torn by a crash would
+    /// run into an appended one.
+    appendable: Option<u64>,
 }
 
 pub(super) struct PurgeLedger {
@@ -71,11 +75,14 @@ impl PurgeLedger {
                 next,
                 entries,
                 last_error: None,
+                appendable: None,
             }),
         })
     }
 
-    fn persist(&self, entries: &BTreeMap<u64, bool>) -> Result<()> {
+    fn persist(&self, state: &mut Entries) -> Result<()> {
+        state.appendable = None;
+        let entries = &state.entries;
         if entries.is_empty() {
             match std::fs::remove_file(&self.path) {
                 Ok(()) => {}
@@ -90,7 +97,28 @@ impl PurgeLedger {
         for id in entries.keys() {
             text.push_str(&format!("ticket {id}\n"));
         }
-        crate::core::durable_file::atomic_write(&self.path, text.as_bytes())
+        crate::core::durable_file::atomic_write(&self.path, text.as_bytes())?;
+        state.appendable = Some(text.len() as u64);
+        Ok(())
+    }
+
+    /// Makes ticket `id` durable after the ones on file, in one sync instead of the two of a
+    /// replaced file. False if the file has to be rewritten.
+    fn append(&self, state: &mut Entries, id: u64) -> Result<bool> {
+        let Some(length) = state.appendable.take() else {
+            return Ok(false);
+        };
+        let file = std::fs::OpenOptions::new().append(true).open(&self.path);
+        let Ok(mut file) = file else {
+            return Ok(false);
+        };
+        if file.metadata()?.len() != length {
+            return Ok(false);
+        }
+        let line = format!("ticket {id}\n");
+        crate::core::durable_file::append_synced(&mut file, &self.path, length, line.as_bytes())?;
+        state.appendable = Some(length + line.len() as u64);
+        Ok(true)
     }
 
     /// Adds a ticket and makes it durable before returning.
@@ -98,7 +126,11 @@ impl PurgeLedger {
         let mut state = self.state.lock();
         let id = state.next;
         state.entries.insert(id, false);
-        if let Err(error) = self.persist(&state.entries) {
+        let durable = match self.append(&mut state, id) {
+            Ok(false) => self.persist(&mut state),
+            appended => appended.map(drop),
+        };
+        if let Err(error) = durable {
             state.entries.remove(&id);
             return Err(error);
         }
@@ -136,7 +168,7 @@ impl PurgeLedger {
             state.entries.remove(id);
         }
         if before.len() != state.entries.len() {
-            if let Err(error) = self.persist(&state.entries) {
+            if let Err(error) = self.persist(&mut state) {
                 state.entries = before;
                 return Err(error);
             }
@@ -198,5 +230,49 @@ impl PurgeTicket {
 impl Drop for PurgeTicket {
     fn drop(&mut self) {
         self.ledger.commit(self.id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every ticket whose mark returned is found by the next open, wherever the crash cuts the
+    /// line being appended, and a ticket marked after such a crash is never merged with it.
+    #[test]
+    fn appended_tickets_survive_a_crash_at_every_byte() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join(PURGE_PENDING);
+        let ledger = PurgeLedger::open(dir.path())?;
+        let mut lengths = Vec::new();
+        for id in 0..12 {
+            assert_eq!(ledger.mark()?, id);
+            lengths.push(std::fs::metadata(&path)?.len());
+        }
+        let bytes = std::fs::read(&path)?;
+        for cut in lengths[0]..=bytes.len() as u64 {
+            std::fs::write(&path, &bytes[..cut as usize])?;
+            let marked = lengths.iter().filter(|&&length| length <= cut).count() as u64;
+            let reopened = PurgeLedger::open(dir.path())?;
+            assert!((0..marked).all(|id| reopened.contains(id)), "cut at {cut}");
+            let added = reopened.mark()?;
+            let last = reopened.mark()?;
+            let again = PurgeLedger::open(dir.path())?;
+            for id in (0..marked).chain([added, last]) {
+                assert!(again.contains(id), "ticket {id} after a cut at {cut}");
+            }
+        }
+        // A cleared ledger leaves no file, and the next ticket starts a new one.
+        let ledger = PurgeLedger::open(dir.path())?;
+        ledger.clear(&ledger.committed())?;
+        assert!(!path.exists());
+        let id = ledger.mark()?;
+        assert!(PurgeLedger::open(dir.path())?.contains(id));
+        // A ledger changed behind this process is rewritten, not appended to.
+        std::fs::write(&path, "purge pending\nticket")?;
+        let next = ledger.mark()?;
+        let again = PurgeLedger::open(dir.path())?;
+        assert!(again.contains(id) && again.contains(next));
+        Ok(())
     }
 }

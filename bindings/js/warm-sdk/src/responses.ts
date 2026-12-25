@@ -67,7 +67,7 @@ export const schemas = {
     const kind = v.choice(v.record(value, 'historical response').kind, 'history kind', Object.keys(historyReplies))
     historyReplies[kind as keyof typeof historyReplies](value)
   },
-  stats: shape({ tenant: text, documents: count, vectors: count, documentIndexTrained: bool, vectorIndex, usedBytes: numeric, capacityBytes: numeric }),
+  stats: shape({ tenant: text, documents: count, vectors: count, documentIndexTrained: bool, vectorIndex, usedBytes: numeric, capacityBytes: numeric, keyBesideData: optional(bool) }),
   maintained: shape({ documentIndexTrained: bool, vectorIndex }),
   capabilities: shape({ capabilities: shape({ contractVersion: count, profile: text, operations: strings, temporalQueries: bool, exactMetadataFilters: bool, subjectEntityFilters: bool, documentPagination: bool, committedErrorCode: text }) }),
   remembered: shape({ remembered: list(remembered) }),

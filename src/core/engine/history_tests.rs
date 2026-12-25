@@ -144,6 +144,12 @@ fn oracle_view<'a>(core: &'a WarmCore, at: &JournalPosition) -> Result<HistoryVi
     let pinned = core.pin_history(None)?;
     let target = pinned.check(at)?;
     let mut state = ReplayState::new(DEFAULT_MAX_STATE_BYTES);
+    if let Some(base) = core.history_base()? {
+        for document in base.hydrate(None)?.shared_values() {
+            state.apply(&Mutation::Document(document))?;
+        }
+        state.flush()?;
+    }
     let mut offset = 0;
     while offset < target {
         let frame = core.history_frame(offset)?;
@@ -516,4 +522,144 @@ fn views_are_not_retained_by_default() {
     assert!(core.history_cache.lock().entries.is_empty());
     drop(core.history_view(&at).unwrap());
     assert!(core.history_cache.lock().entries.is_empty());
+}
+
+/// A generation that begins with a document checkpoint has the history any compacted one has.
+/// The same writes go to a store that takes checkpoints and to one that does not; every
+/// position since the compaction, interval and time must answer alike, whether the checkpoint
+/// is being served, was rebuilt into memory, or is read by a reopened store.
+#[test]
+fn history_over_a_checkpoint_equals_history_over_frames() {
+    use crate::core::memory_api::{ForgetOptions, ForgetScope, ManualClock, Memory, RememberInput};
+    type Observed = (Vec<Value>, Vec<Value>, Vec<Value>);
+    let run = |checkpoints: bool, hydrate: bool, encrypted: bool| -> Observed {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = config();
+        config.document_checkpoint.enabled = checkpoints;
+        config.document_checkpoint.min_journal_bytes = usize::MAX;
+        // A new store is sealed by default.
+        config.security.plaintext = !encrypted;
+        let open = || {
+            let path = Some(dir.path().display().to_string());
+            Arc::new(WarmCore::new(256, path, Some(config.clone())).unwrap())
+        };
+        let mut core = open();
+        let clock = Arc::new(ManualClock::new(1_000));
+        let write = |core: &Arc<WarmCore>, i: i64| {
+            clock.set(1_000 + i * 10);
+            let memory = Memory::new(core.clone()).with_clock(clock.clone());
+            let input = RememberInput {
+                id: Some(format!("f{i}")),
+                text: format!("alpha {} bravo", WORDS[i as usize % WORDS.len()]),
+                supersedes: (i % 5 == 4).then(|| vec![format!("f{}", i - 2)]),
+                metadata: Some(serde_json::json!({ "n": i })),
+                ..Default::default()
+            };
+            memory.remember(input).unwrap();
+            if i % 7 == 6 {
+                let ids = vec![format!("f{}", i - 5)];
+                let options = ForgetOptions {
+                    purge: false,
+                    ..Default::default()
+                };
+                memory.forget(&ForgetScope::Ids { ids }, &options).unwrap();
+            }
+        };
+        let (mut views, mut intervals, mut times) = (Vec::new(), Vec::new(), Vec::new());
+        for i in 0..20 {
+            write(&core, i);
+        }
+        core.compact().unwrap();
+        assert_eq!(core.history_base().unwrap().is_some(), checkpoints);
+        let mut next = 20;
+        for reopened in [false, true] {
+            if reopened {
+                drop(core);
+                core = open();
+            }
+            if hydrate {
+                core.hydrate_documents().unwrap();
+            }
+            let mut positions = vec![core.history_bounds().unwrap().oldest];
+            for _ in 0..12 {
+                write(&core, next);
+                next += 1;
+                positions.push(core.journal_position());
+            }
+            // Positions differ between the stores, so they are compared by their order.
+            let order = |at: &JournalPosition| positions.iter().position(|p| p == at);
+            for at in &positions {
+                assert_matches_view(&core, at);
+                views.push(observe(&core.history_view(at).unwrap()));
+                for to in &positions {
+                    let found = core.history_revisions(at, to, 1_000).map(|found| {
+                        found
+                            .into_iter()
+                            .map(|r| {
+                                let written = r.written.map(|p| order(&p));
+                                let ended = r.ended.map(|p| order(&p));
+                                serde_json::json!([r.id, r.version, written, ended, r.deleted])
+                            })
+                            .collect::<Vec<_>>()
+                    });
+                    intervals.push(match found {
+                        Ok(found) => Value::from(found),
+                        Err(_) => Value::Null,
+                    });
+                }
+            }
+            for time in (0..next + 2).map(|i| 995 + i * 10) {
+                times.push(match core.resolve_history_time(time) {
+                    Ok(r) => serde_json::json!([order(&r.position), r.anchor_ms]),
+                    Err(e) => Value::from(e.downcast::<HistoryError>().unwrap().code()),
+                });
+            }
+        }
+        let latest = core.history_view(&core.journal_position()).unwrap();
+        assert_eq!(
+            serde_json::to_value(latest.list_documents(None, 1_000).unwrap()).unwrap(),
+            serde_json::to_value(core.list_documents(None, 1_000).unwrap()).unwrap()
+        );
+        (views, intervals, times)
+    };
+    let expected = run(false, false, false);
+    for (hydrate, encrypted) in [(false, false), (true, false), (false, true)] {
+        let found = run(true, hydrate, encrypted);
+        assert_eq!(found.0, expected.0, "views, {hydrate} {encrypted}");
+        assert_eq!(found.1, expected.1, "intervals, {hydrate} {encrypted}");
+        assert_eq!(found.2, expected.2, "times, {hydrate} {encrypted}");
+    }
+}
+
+fn assert_matches_view(core: &WarmCore, at: &JournalPosition) {
+    let oracle = observe(&oracle_view(core, at).unwrap());
+    assert_eq!(observe(&core.history_view(at).unwrap()), oracle, "at {at}");
+}
+
+/// The state bound also holds for the checkpoint a generation begins with.
+#[test]
+fn a_checkpoint_over_the_state_bound_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut config = config();
+    config.document_checkpoint.enabled = true;
+    let path = Some(dir.path().display().to_string());
+    let core = Arc::new(WarmCore::new(256, path, Some(config)).unwrap());
+    let memory = crate::core::memory_api::Memory::new(core.clone());
+    for i in 0..10 {
+        let input = crate::core::memory_api::RememberInput {
+            text: format!("alpha {i}"),
+            ..Default::default()
+        };
+        memory.remember(input).unwrap();
+    }
+    core.compact().unwrap();
+    assert!(core.history_base().unwrap().is_some());
+    let options = HistoryOptions {
+        max_state_bytes: 1_000,
+    };
+    let refused = core.history_view_with(&core.journal_position(), &options);
+    assert_eq!(
+        refused.err().unwrap().downcast::<HistoryError>().unwrap(),
+        HistoryError::StateTooLarge { limit: 1_000 }
+    );
 }

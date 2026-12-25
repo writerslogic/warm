@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use super::*;
+use crate::core::documents::packed_terms::SharedDictionary;
 
 /// Term-hash buckets the per-range maps are merged by; the parallelism of that merge.
 pub(super) const MERGE_BUCKETS: usize = 16;
@@ -22,6 +23,25 @@ pub(in super::super) struct TermRun<'a> {
     pub(super) term: &'a str,
     pub(super) postings: Vec<Posting>,
     pub(super) ordinals: Vec<u32>,
+}
+
+/// [`TermRun`] over postings another buffer holds.
+#[derive(Clone, Copy)]
+pub(super) struct Run<'a> {
+    pub(super) term: &'a str,
+    pub(super) postings: &'a [Posting],
+    /// Empty when no posting has one.
+    pub(super) ordinals: &'a [u32],
+}
+
+pub(super) fn borrowed<'a>(runs: &'a [TermRun<'_>]) -> Vec<Run<'a>> {
+    runs.iter()
+        .map(|run| Run {
+            term: run.term,
+            postings: &run.postings,
+            ordinals: &run.ordinals,
+        })
+        .collect()
 }
 
 /// The postings of one term form (stemmed or not).
@@ -203,22 +223,18 @@ impl PostingLists {
     /// Adds one run per distinct term, each absent from that term's list.
     #[cfg(test)]
     pub(in super::super) fn insert_runs(&mut self, runs: &[TermRun<'_>]) {
+        let runs = &borrowed(runs);
         self.insert_runs_with_lengths(runs, &[]);
     }
 
-    pub(super) fn insert_runs_with_lengths(&mut self, runs: &[TermRun<'_>], word_counts: &[u32]) {
+    pub(super) fn insert_runs_with_lengths(&mut self, runs: &[Run<'_>], word_counts: &[u32]) {
         self.install_runs(runs, word_counts, runs.len() >= PARALLEL_LOOKUPS);
     }
 
     /// Appends each run to its term's list. The serial prologue resolves ids and allocates
     /// lists for new terms in run order, so list ids do not depend on `parallel`; the appends
     /// then touch disjoint lists.
-    pub(super) fn install_runs(
-        &mut self,
-        runs: &[TermRun<'_>],
-        word_counts: &[u32],
-        parallel: bool,
-    ) {
+    pub(super) fn install_runs(&mut self, runs: &[Run<'_>], word_counts: &[u32], parallel: bool) {
         if runs.is_empty() {
             return;
         }
@@ -252,11 +268,7 @@ impl PostingLists {
         } else {
             for &(id, index) in &targets {
                 let run = &runs[index as usize];
-                self.lists[id as usize].append_run_with_ordinals(
-                    &run.postings,
-                    &run.ordinals,
-                    words,
-                );
+                self.lists[id as usize].append_run_with_ordinals(run.postings, run.ordinals, words);
             }
         }
         self.dictionary.insert_many(new_terms);
@@ -409,10 +421,11 @@ pub(super) fn scan_shared<'a>(
         return false;
     };
     let same = range.iter().all(|(_, chunk)| {
-        chunk
-            .terms
-            .shared_ids()
-            .is_some_and(|(other, _)| std::sync::Arc::ptr_eq(other, dictionary))
+        chunk.terms.positions.is_none()
+            && chunk
+                .terms
+                .shared_ids()
+                .is_some_and(|(other, _)| std::sync::Arc::ptr_eq(other, dictionary))
     });
     if !same {
         return false;
@@ -541,17 +554,13 @@ pub(super) fn append_disjoint(
     lists: &mut [PostingList],
     base: u32,
     targets: &[(u32, u32)],
-    runs: &[TermRun<'_>],
+    runs: &[Run<'_>],
     words: &(impl Fn(usize) -> u32 + Sync),
 ) {
     if targets.len() <= APPEND_LEAF {
         for &(id, index) in targets {
             let run = &runs[index as usize];
-            lists[(id - base) as usize].append_run_with_ordinals(
-                &run.postings,
-                &run.ordinals,
-                words,
-            );
+            lists[(id - base) as usize].append_run_with_ordinals(run.postings, run.ordinals, words);
         }
         return;
     }
@@ -592,11 +601,155 @@ pub(in super::super) fn index_chunks(
         rest = tail;
     }
 }
+/// The dictionary all of `chunks` take their terms from, when they do, and whether each holds
+/// positions; `None` too when only some do.
+fn one_dictionary<'a>(chunks: &[(usize, &'a StoredChunk)]) -> Option<(&'a SharedDictionary, bool)> {
+    let mut chunks = chunks
+        .iter()
+        .map(|&(_, chunk)| chunk)
+        .filter(|chunk| !chunk.terms.is_empty());
+    let first = &chunks.clone().next()?.terms;
+    let (dictionary, _) = first.shared_ids()?;
+    let positions = first.positions.is_some();
+    chunks
+        .all(|chunk| {
+            chunk.terms.positions.is_some() == positions
+                && chunk
+                    .terms
+                    .shared_ids()
+                    .is_some_and(|(other, _)| std::sync::Arc::ptr_eq(other, dictionary))
+        })
+        .then_some((dictionary.as_ref(), positions))
+}
+
+/// Postings of the terms with an id in one range of a shared dictionary: term by term, each
+/// term's in slot order.
+struct IdRange {
+    /// Per term its id and the end of its postings.
+    terms: Vec<(u32, u32)>,
+    postings: Vec<Posting>,
+    /// Empty without positions.
+    ordinals: Vec<u32>,
+}
+
+impl IdRange {
+    /// Counts the terms, then puts each posting straight in its place: no term is hashed.
+    fn collect(
+        chunks: &[(usize, &StoredChunk)],
+        ids: std::ops::Range<u32>,
+        positions: bool,
+    ) -> Self {
+        fn terms_in<'a>(
+            chunk: &'a StoredChunk,
+            ids: &std::ops::Range<u32>,
+        ) -> impl Iterator<Item = (u32, u32)> + 'a {
+            let end = ids.end;
+            chunk
+                .terms
+                .shared_ids_from(ids.start)
+                .into_iter()
+                .flat_map(|(_, terms)| terms)
+                .take_while(move |&(id, _)| id < end)
+        }
+        let mut at = vec![0u32; ids.len()];
+        for (_, chunk) in chunks {
+            for (id, _) in terms_in(chunk, &ids) {
+                at[(id - ids.start) as usize] += 1;
+            }
+        }
+        let mut total = 0;
+        let mut terms = Vec::new();
+        for (id, at) in ids.clone().zip(&mut at) {
+            let count = std::mem::replace(at, total);
+            if count > 0 {
+                total += count;
+                terms.push((id, total));
+            }
+        }
+        let mut postings = vec![(0, 0); total as usize];
+        let mut ordinals = vec![0; if positions { total as usize } else { 0 }];
+        for &(slot, chunk) in chunks {
+            let first = chunk.terms.shared_rank(ids.start) as u32 + 1;
+            for (ordinal, (id, frequency)) in (first..).zip(terms_in(chunk, &ids)) {
+                let at = &mut at[(id - ids.start) as usize];
+                postings[*at as usize] = (slot, frequency);
+                if positions {
+                    ordinals[*at as usize] = ordinal;
+                }
+                *at += 1;
+            }
+        }
+        Self {
+            terms,
+            postings,
+            ordinals,
+        }
+    }
+
+    fn runs<'a>(&'a self, dictionary: &'a SharedDictionary) -> impl Iterator<Item = Run<'a>> {
+        let mut start = 0;
+        self.terms.iter().map(move |&(id, end)| {
+            let span = std::mem::replace(&mut start, end as usize)..end as usize;
+            Run {
+                term: dictionary.term(id as usize),
+                ordinals: if self.ordinals.is_empty() {
+                    &[]
+                } else {
+                    &self.ordinals[span.clone()]
+                },
+                postings: &self.postings[span],
+            }
+        })
+    }
+}
+
+/// [`index_group`] for chunks that all take their terms from `dictionary`, whose ids ascend with
+/// the terms: the runs come out in term order without a merge.
+fn index_shared(
+    postings: &mut [PostingLists; 2],
+    chunks: &[(usize, &StoredChunk)],
+    word_counts: &[u32],
+    dictionary: &SharedDictionary,
+    positions: bool,
+) {
+    let words = dictionary.len() as u32;
+    let tasks = if chunks.len() < PARALLEL_CHUNKS {
+        1
+    } else {
+        2 * rayon::current_num_threads() as u32
+    };
+    let step = words.div_ceil(tasks).max(1);
+    let install = |form: usize, lists: &mut PostingLists| {
+        let chunks: Vec<(usize, &StoredChunk)> = chunks
+            .iter()
+            .filter(|(_, chunk)| usize::from(chunk.stemmed) == form)
+            .copied()
+            .collect();
+        if chunks.is_empty() {
+            return;
+        }
+        let ranges: Vec<IdRange> = (0..words.div_ceil(step))
+            .into_par_iter()
+            .map(|task| {
+                let start = task * step;
+                IdRange::collect(&chunks, start..words.min(start + step), positions)
+            })
+            .collect();
+        let runs: Vec<Run<'_>> = ranges.iter().flat_map(|r| r.runs(dictionary)).collect();
+        lists.insert_runs_with_lengths(&runs, word_counts);
+    };
+    let [first, second] = postings;
+    rayon::join(|| install(0, first), || install(1, second));
+}
+
 pub(super) fn index_group<'a>(
     postings: &mut [PostingLists; 2],
     chunks: &[(usize, &'a StoredChunk)],
     word_counts: &[u32],
 ) {
+    if let Some((dictionary, positions)) = one_dictionary(chunks) {
+        return index_shared(postings, chunks, word_counts, dictionary, positions);
+    }
     let buckets = if chunks.len() < PARALLEL_CHUNKS {
         1
     } else {
@@ -627,7 +780,7 @@ pub(super) fn index_group<'a>(
     let stemmed: Vec<TermRun<'a>> = merged.by_ref().take(buckets).flatten().collect();
     let [first, second] = postings;
     rayon::join(
-        || first.insert_runs_with_lengths(&unstemmed, word_counts),
-        || second.insert_runs_with_lengths(&stemmed, word_counts),
+        || first.insert_runs_with_lengths(&borrowed(&unstemmed), word_counts),
+        || second.insert_runs_with_lengths(&borrowed(&stemmed), word_counts),
     );
 }

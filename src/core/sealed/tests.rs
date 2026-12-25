@@ -253,3 +253,109 @@ fn plaintext_store_opens_and_migrates() {
         .windows(marker.len())
         .any(|w| w == marker));
 }
+
+/// A restore never replaces a key: one that is not the backup's is refused and kept, in a key
+/// file and as the caller's own.
+#[test]
+fn importing_a_backup_leaves_a_different_key_as_it_is() {
+    let root = tempfile::tempdir().unwrap();
+    let store = encrypted(root.path());
+    fill(&store, 1);
+    let backup = root.path().join("backup.bin");
+    store.export_backup(&backup, "backup passphrase").unwrap();
+    let other = root.path().join("other.key");
+    std::fs::write(&other, [9u8; 32]).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&other, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    for source in [KeySource::file(other.clone()), KeySource::raw([9u8; 32])] {
+        let into = root.path().join("restored");
+        let error = SealedStore::import_backup(&backup, "backup passphrase", &into, source)
+            .err()
+            .expect("a different key must be refused");
+        assert!(error.to_string().contains("different key"), "{error}");
+        assert!(!into.join("keys.tbl").exists());
+    }
+    assert_eq!(std::fs::read(&other).unwrap(), [9u8; 32]);
+}
+
+/// Of several stores created at once in one directory, one is created and stays readable with
+/// its own key; the others are refused and change nothing.
+#[test]
+fn one_directory_created_at_once_becomes_one_store() {
+    const CREATORS: u8 = 8;
+    for round in 0..40 {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("store");
+        let start = std::sync::Barrier::new(usize::from(CREATORS));
+        let created: Vec<u8> = std::thread::scope(|scope| {
+            let creating: Vec<_> = (1..=CREATORS)
+                .map(|n| {
+                    let (dir, start) = (&dir, &start);
+                    scope.spawn(move || {
+                        start.wait();
+                        let options = StoreOptions {
+                            mode: Some(Mode::Aes256Gcm),
+                            source: Some(KeySource::raw([n; 32])),
+                        };
+                        SealedStore::create(dir, options).ok().map(|_| n)
+                    })
+                })
+                .collect();
+            creating
+                .into_iter()
+                .filter_map(|store| store.join().unwrap())
+                .collect()
+        });
+        assert_eq!(created.len(), 1, "round {round}: created {created:?}");
+        SealedStore::open(&dir, Some(KeySource::raw([created[0]; 32]))).unwrap();
+    }
+}
+
+/// A second handle would hand out the same segment ids and nonce counters as the first, so a
+/// store has one owner until its last segment handle is gone.
+#[test]
+fn an_open_store_refuses_a_second_owner() {
+    let refused = |root: &Path| {
+        let error = reopen(root).err().expect("a second owner must be refused");
+        assert!(
+            error.is::<crate::core::error::StoreLockedError>(),
+            "{error:#}"
+        );
+    };
+    let root = tempfile::tempdir().unwrap();
+    let store = encrypted(root.path());
+    let id = fill(&store, 2);
+    refused(root.path());
+    drop(store);
+
+    let store = reopen(root.path()).unwrap();
+    refused(root.path());
+    let mut writer = store.open_segment_writer(id).unwrap();
+    drop(store);
+    refused(root.path());
+    writer.append_block(&[3; 100]).unwrap();
+    writer.commit().unwrap();
+    drop(writer);
+
+    let store = reopen(root.path()).unwrap();
+    let reader = store.open_segment_reader(id).unwrap();
+    drop(store);
+    refused(root.path());
+    assert_eq!(reader.block_count(), 3);
+    drop(reader);
+    reopen(root.path()).unwrap();
+}
+
+#[test]
+fn opening_a_missing_store_creates_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    assert!(reopen(root.path()).is_err());
+    let dir = root.path().join("store");
+    assert!(!dir.exists());
+    std::fs::create_dir(&dir).unwrap();
+    assert!(reopen(root.path()).is_err());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+}

@@ -25,6 +25,7 @@ impl WarmCore {
         &self,
         limits: QueryLimits,
     ) -> Result<Vec<ConceptCandidate>> {
+        self.load_omitted_vectors()?;
         let mut budget = QueryBudget::new(limits);
         let cfg = &self.config.concepts;
         let mut all_ids = Vec::new();

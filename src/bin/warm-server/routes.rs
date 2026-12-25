@@ -137,13 +137,13 @@ const PURGE: &[Param] = &[
     Param {
         name: "purge",
         location: "query",
-        description: "Default true. Records a pending purge for verified compaction. Set false to leave the deleted frame in the journal until ordinary compaction.",
+        description: "Default true. Records a pending purge: a later scrubbing compaction overwrites the document store's replaced files. Set false to leave the deleted frame in the journal until ordinary compaction. The vector index keeps the id and vector until index maintenance in either case.",
         kind: "boolean",
     },
     Param {
         name: "synchronous",
         location: "query",
-        description: "Default false. With purge enabled, wait for verified compaction before acknowledging deletion.",
+        description: "Default false. With purge enabled, wait for that compaction before acknowledging deletion. It does not scrub the vector index or blocks freed earlier.",
         kind: "boolean",
     },
     Param {

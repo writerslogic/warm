@@ -154,7 +154,9 @@ fn null_tag(aad: &[u8], body: &[u8]) -> [u8; 16] {
     tag
 }
 
-/// Where the 256-bit master key lives. There is no password derivation on the open path.
+/// Where the 256-bit master key lives. There is no password derivation on the open path. A
+/// [`SealedStore`](super::SealedStore) replaces the key when it purges or rotates, so its source
+/// must not be another store's.
 pub enum KeySource {
     /// Caller-supplied raw key; the caller persists any rotated key itself.
     Raw { current: Key, staged: Option<Key> },
@@ -324,38 +326,41 @@ impl KeySource {
         }
     }
 
-    /// Publishes a first key; refuses to replace an existing one.
-    pub(crate) fn store_new(&mut self, key: &Key) -> Result<()> {
+    /// The stored key or, if there is none, a new one that is stored first. Sources naming one
+    /// key file agree on its key however many processes create it at once.
+    pub(crate) fn load_or_create(&mut self) -> Result<Key> {
+        if let Some(key) = self.load()? {
+            return Ok(key);
+        }
+        let key = random_key()?;
+        if self.store_new(&key)? {
+            return Ok(key);
+        }
+        self.load()?
+            .ok_or_else(|| anyhow::anyhow!("the master key was removed while it was being created"))
+    }
+
+    /// Publishes a first key. Returns false, leaving the stored key as it is, if there is one.
+    /// A key file decides this atomically. A keychain is checked and then written, which is safe
+    /// under the store lock because an entry belongs to one store.
+    pub(crate) fn store_new(&mut self, key: &Key) -> Result<bool> {
         match self {
-            Self::Raw { current, .. } => {
-                *current = new_key(*bytes(key));
-                Ok(())
-            }
-            Self::File { path, dpapi } => {
-                ensure!(
-                    read_key_file(path, *dpapi)?.is_none(),
-                    "a master key file already exists"
-                );
-                if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-                    std::fs::create_dir_all(parent)?;
-                }
-                write_key_file(path, bytes(key), *dpapi)
-            }
+            // The caller supplied the key, so there always is one.
+            Self::Raw { .. } => Ok(false),
+            Self::File { path, dpapi } => create_key_file(path, bytes(key), *dpapi),
             #[cfg(all(feature = "keychain", target_os = "macos"))]
             Self::Keychain { service, account } => {
-                ensure!(
-                    keychain::get(service, account)?.is_none(),
-                    "a master key already exists"
-                );
-                keychain::set(service, account, bytes(key))
+                if keychain::get(service, account)?.is_some() {
+                    return Ok(false);
+                }
+                keychain::set(service, account, bytes(key)).map(|()| true)
             }
             #[cfg(all(feature = "keychain", target_os = "linux"))]
             Self::SecretService { account } => {
-                ensure!(
-                    secsvc::get(account)?.is_none(),
-                    "a master key already exists"
-                );
-                secsvc::set(account, bytes(key))
+                if secsvc::get(account)?.is_some() {
+                    return Ok(false);
+                }
+                secsvc::set(account, bytes(key)).map(|()| true)
             }
         }
     }
@@ -467,19 +472,28 @@ fn scrub_key_file(path: &Path, _dpapi: bool) -> Result<()> {
 /// Upper bound on a key file: 32 raw bytes, or a DPAPI blob.
 const MAX_KEY_FILE: u64 = 4096;
 
-fn write_key_file(path: &Path, key: &[u8; 32], dpapi: bool) -> Result<()> {
+const KEY_FILE_POINTS: [&str; 2] = ["key.before_rename", "key.after_rename"];
+
+/// Creates the key file; false if one exists.
+fn create_key_file(path: &Path, key: &[u8; 32], dpapi: bool) -> Result<bool> {
     if dpapi {
         #[cfg(all(feature = "keychain", windows))]
-        return super::write_atomic(
-            path,
-            &dpapi::protect(key)?,
-            true,
-            ["key.before_rename", "key.after_rename"],
-        );
+        return super::create_private(path, &dpapi::protect(key)?, KEY_FILE_POINTS);
         #[cfg(not(all(feature = "keychain", windows)))]
         bail!("DPAPI is only available on Windows");
     }
-    super::write_atomic(path, key, true, ["key.before_rename", "key.after_rename"])
+    super::create_private(path, key, KEY_FILE_POINTS)
+}
+
+/// Writes the key file, replacing what is there.
+fn write_key_file(path: &Path, key: &[u8; 32], dpapi: bool) -> Result<()> {
+    if dpapi {
+        #[cfg(all(feature = "keychain", windows))]
+        return super::write_atomic(path, &dpapi::protect(key)?, true, KEY_FILE_POINTS);
+        #[cfg(not(all(feature = "keychain", windows)))]
+        bail!("DPAPI is only available on Windows");
+    }
+    super::write_atomic(path, key, true, KEY_FILE_POINTS)
 }
 
 fn read_key_file(path: &Path, dpapi: bool) -> Result<Option<Key>> {

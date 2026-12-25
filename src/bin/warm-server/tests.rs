@@ -788,3 +788,40 @@ async fn a_result_limit_above_the_engine_maximum_keeps_requests_valid() {
     let (status, body) = memory_call(state, "explain", explain).await;
     assert_eq!(status, 200, "{body}");
 }
+
+#[cfg(feature = "security")]
+#[test]
+fn a_tenant_key_kept_outside_the_data_survives_reopen_and_restore() {
+    let data = tempfile::tempdir().unwrap();
+    let keys = tempfile::tempdir().unwrap();
+    let extra = ["--master-key-dir", keys.path().to_str().unwrap()];
+    let key = keys
+        .path()
+        .join(format!("{}.key", crate::tenants::tenant_hex("t")));
+    let store = data
+        .path()
+        .join("tenants")
+        .join(crate::tenants::tenant_hex("t"));
+
+    let state = state_with(data.path(), 1, &extra);
+    let beside = |state: &AppState| state.core("t").unwrap().key_beside_data();
+    assert_eq!(beside(&state), Some(false));
+    assert!(key.is_file() && !store.join("master.key").exists());
+
+    // A snapshot carries no key and is restored with the tenant's own.
+    let snapshot = state.create_snapshot("t").unwrap();
+    let archive = state.snapshot_path("t", &snapshot.id).unwrap();
+    assert!(!archive.join("master.key").exists());
+    let staged = state.staging_root().join("restore-test");
+    crate::tenants::copy_store(&archive, &staged).unwrap();
+    writerslogic_warm::core::admin::verify_store_with_key_file(&staged, key.to_str().unwrap())
+        .unwrap();
+    state.restore_staged("t", &staged).unwrap();
+    drop(state);
+    assert_eq!(beside(&state_with(data.path(), 1, &extra)), Some(false));
+
+    // Without the directory the tenant does not open, and no key is made beside the data.
+    let state = state_with(data.path(), 1, &[]);
+    assert!(state.core("t").is_err());
+    assert!(!store.join("master.key").exists());
+}

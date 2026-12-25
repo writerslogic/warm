@@ -237,13 +237,13 @@ impl EncryptionManager {
         let path = master_key_path(dir, key_file)?;
         let default_path = dir.join(MASTER_KEY_FILE);
         let mut source = KeySource::file(path.clone());
-        let key = match source.load()? {
+        let stored = if create {
+            Some(source.load_or_create()?)
+        } else {
+            source.load()?
+        };
+        let key = match stored {
             Some(key) => key,
-            None if create => {
-                let key = super::sealed::fresh_key()?;
-                source.store_new(&key)?;
-                key
-            }
             None if path != default_path && default_path.symlink_metadata().is_ok() => bail!(
                 "the store is encrypted but no master key exists at the configured path {}; \
                  the store directory holds its own {MASTER_KEY_FILE}, so point the key path \
@@ -380,7 +380,50 @@ pub fn hash_id(id: &str) -> [u8; 32] {
 #[cfg(all(test, feature = "security"))]
 mod tests {
     use super::*;
+    use anyhow::Context;
     use tempfile::tempdir;
+
+    /// Stores created at once under one new key file, as several processes sharing a key
+    /// directory do on first start, all open with the key that is on disk afterwards.
+    #[test]
+    fn stores_created_at_once_share_the_key_that_is_stored() -> Result<()> {
+        const STORES: usize = 8;
+        for round in 0..40 {
+            let root = tempdir()?;
+            let key = root.path().join("keys/deep/store.key");
+            let key = key.to_str().unwrap();
+            let dirs: Vec<_> = (0..STORES)
+                .map(|n| root.path().join(format!("store-{n}")))
+                .collect();
+            for dir in &dirs {
+                std::fs::create_dir(dir)?;
+            }
+            let start = std::sync::Barrier::new(STORES);
+            std::thread::scope(|scope| {
+                let opening: Vec<_> = dirs
+                    .iter()
+                    .map(|dir| {
+                        let start = &start;
+                        scope.spawn(move || {
+                            start.wait();
+                            EncryptionManager::open_master(dir, Some(key), true).map(drop)
+                        })
+                    })
+                    .collect();
+                opening
+                    .into_iter()
+                    .try_for_each(|store| store.join().unwrap())
+            })
+            .with_context(|| format!("round {round}: creating"))?;
+            for dir in &dirs {
+                EncryptionManager::open_master(dir, Some(key), false)
+                    .with_context(|| format!("round {round}: reopening"))?;
+            }
+            let files = std::fs::read_dir(root.path().join("keys/deep"))?.count();
+            assert_eq!(files, 1, "only the key file is left");
+        }
+        Ok(())
+    }
 
     /// The AES key schedule lives in one heap allocation that is zeroized when the manager
     /// drops: afterwards no readable heap or anonymous mapping holds the derived key. The

@@ -29,6 +29,8 @@ Secrets never appear as flags: `WARM_API_KEY` is read from the environment only.
 | `--embedding-revision` | `WARM_EMBEDDING_REVISION` | `unversioned` | Embedding model revision recorded in each store. |
 | `--tenant-idle-seconds` | `WARM_TENANT_IDLE_SECONDS` | `900` | A store with no request for this long is flushed and closed, freeing its `--max-tenants` slot; the next request reopens it. 0 keeps stores open. |
 | `--compaction-interval-seconds` | `WARM_COMPACTION_INTERVAL_SECONDS` | `0` | Compact every open store that changed since its last compaction this often. 0 disables scheduling; `POST /api/v1/compaction` still works. |
+| `--scrub-every-compaction` | `WARM_SCRUB_EVERY_COMPACTION` | off | Zero and sync every file a store retires before unlinking it, so a later purge has no earlier copy it cannot reach. What it covers and what it costs: [deletion semantics](../reference/deletion-semantics.md#scrub-every-compaction). |
+| `--master-key-dir` | `WARM_MASTER_KEY_DIR` | unset | Keep each tenant's master key at `<dir>/<tenant name in hex>.key` instead of `master.key` in its store. Refused inside `--data-dir`. See [key location](../security.md#key-location). |
 
 ## Authentication and browsers
 

@@ -561,6 +561,8 @@ mod tests {
                     max_stores: 1,
                     encrypt: None,
                     plaintext: true,
+                    master_key_dir: None,
+                    scrub_every_compaction: false,
                     read_only: false,
                     #[cfg(feature = "local-models")]
                     stages: None,

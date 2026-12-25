@@ -9,6 +9,60 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Added
 
+- `scrub_every_compaction`, off by default: every file the engine store retires (journal
+  generations, checkpoints, abandoned staging files and the text cache) is zeroed and synced before
+  it is unlinked, at every compaction and checkpoint, so a later purge has no earlier copy it cannot
+  reach. `--scrub-every-compaction` on `warm-server` and `warm-mcp`, `scrubEveryCompaction` in Node,
+  `scrub_every_compaction` in Python. Rust code that builds `WarmConfig` with a struct literal needs
+  the new field.
+- `--master-key-dir` (`WARM_MASTER_KEY_DIR`) on `warm-server` and `warm-mcp` keeps each tenant's or
+  namespace's master key outside the data. A store encrypted under a master key now reports whether
+  the key is inside its directory: `keyBesideData` in `security_status`, Node `securityStatus`, the
+  new native Python `security_status()` and `GET /api/v1/stats`, and `key_beside_data` in the MCP
+  `stats` tool. `verify_store_with_key_file` verifies a store whose key is elsewhere.
+
+### Changed
+
+- Facts written through the memory API and the MCP `remember` tool no longer store a hypervector of
+  their text. Recall, `hybridSearch` and every other document search never read it. Vector queries by text
+  (`WarmCore::query`) no longer find these facts unless `textVectors: true` is set in the memory
+  configuration; `warm-mcp`, which has no such query, has no setting.
+  Existing facts keep theirs. Rust code that builds `MemoryConfig` with a struct literal needs the
+  new field.
+- Stores of memory facts open from an image of their documents instead of replaying their journal,
+  including stores written by earlier releases once they have been opened and flushed or closed. The
+  image is written beside the journal at a flush or close after 256 KiB of new journal, and takes
+  disk space in addition to it. The journal stays, so retained history (`queryHistory`,
+  `POST /api/v1/history`) still starts at the store's first write or last compaction. Text
+  hypervectors are read from the journal at the first call that needs them. Read-only opens still
+  replay the journal. `document_checkpoint.index_memory_budget` does not apply to these stores:
+  what a process writes stays in memory until it closes the store.
+- Recall over a whole store reads the facts that are superseded, expired or not yet valid off its
+  index and excludes them, where one such fact used to make every recall list and check all facts.
+- Forgetting with a deferred purge syncs the purge ledger once per call instead of twice while
+  earlier purges wait.
+
+### Fixed
+
+- Retained journal history was unavailable for a store that had written a document checkpoint. It
+  now starts from the checkpoint's documents, as it does after any other compaction.
+- Stores created at the same moment with one new master key file could each write their own key, and
+  every store but the last writer's could then not be opened. The first key written is now kept and
+  the others use it.
+- Rust `SealedStore`: a store open twice at once reused nonces under one data key, which exposes the
+  XOR of the two plaintexts, and could leave segments that did not open. Two stores created at once
+  in one directory could replace each other's key table. A store now holds its directory's lock
+  until it and its segment handles are dropped, and a second open or create fails with
+  `StoreLockedError`. Opening therefore needs write access to the directory. WARM's own stores do
+  not use `SealedStore`.
+- A background compaction that ran while a deferred purge was waiting unlinked the old files
+  without overwriting them, and the later scrub could no longer reach the deleted text in them.
+  Any compaction now overwrites what it replaces or abandons while a purge waits. If the purge
+  began during the compaction and the store still reads from the replaced files, they stay until
+  that purge overwrites them.
+
+### Added
+
 - Conversation turns in the memory API: a fact can carry `turn` (session, position, speaker role),
   `remember_conversation` stores consecutive turns in one retry-safe transaction, and recall returns
   each turn with its neighbours. Rust, HTTP, Node, Python and the JavaScript and Python clients.

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Separate test target, outside integration_tests: re-executes this binary by test name to abort a child.
 
-//! A purge is physically complete when it returns: no deleted text remains in any file under
+//! When a purge returns, no deleted text remains in any current file under
 //! the store directory, including after an abrupt process death and a reopen.
 
 use std::path::Path;

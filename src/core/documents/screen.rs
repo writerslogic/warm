@@ -270,6 +270,15 @@ pub(super) fn order_key(value: f64) -> u64 {
     }
 }
 
+/// The value [`order_key`] made `key` from.
+pub(super) fn key_order(key: u64) -> f64 {
+    f64::from_bits(if key >> 63 == 1 {
+        key & !(1 << 63)
+    } else {
+        !key
+    })
+}
+
 type DotKernel = fn(&[i8], &[i16]) -> i32;
 
 fn dot_kernel() -> DotKernel {

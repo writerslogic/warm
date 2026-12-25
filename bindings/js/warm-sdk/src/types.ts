@@ -119,6 +119,8 @@ export interface Stats {
   vectorIndex: VectorIndexStatus
   usedBytes: number
   capacityBytes: number
+  /** Present for a tenant encrypted under a master key: the key is inside the data directory. */
+  keyBesideData?: boolean
 }
 export interface Maintained { documentIndexTrained: boolean; vectorIndex: VectorIndexStatus }
 
@@ -295,7 +297,10 @@ export interface ForgetOptions extends RequestOptions {
   includeChain?: boolean
   dryRun?: boolean
   purge?: boolean
-  /** With `purge`, scrub before returning, so `purged` is true; by default the scrub is deferred. */
+  /**
+   * With `purge`, scrub before returning, so `purged` is true: no current file of the store
+   * holds the text (blocks freed earlier are not covered). By default the scrub is deferred.
+   */
   synchronous?: boolean
 }
 export interface ConsolidateOptions extends RequestOptions { dryRun?: boolean; allowDestructive?: boolean }

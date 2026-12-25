@@ -21,7 +21,7 @@ use crate::core::types::MemorizeBatchItem;
 
 impl WarmCore {
     pub fn security_status(&self) -> serde_json::Value {
-        serde_json::json!({
+        let mut status = serde_json::json!({
             "securityCompiled": cfg!(feature = "security"),
             "encryptionActive": self.config.security.encryption_enabled,
             "signingActive": self.config.security.signing_enabled,
@@ -30,7 +30,50 @@ impl WarmCore {
             "epsilon": self.config.privacy.epsilon,
             "privacyMechanism": "clipped-full-domain-laplace-top-k",
             "embeddingSpace": self.config.embedding_space,
-        })
+        });
+        if let Some(beside) = self.key_beside_data() {
+            status["keyBesideData"] = beside.into();
+        }
+        status
+    }
+
+    /// Whether the master key file is inside the store directory, so that a copy of the
+    /// directory opens: the key in use resolves to a path inside it, or it holds a
+    /// `master.key`. `None` for a store not encrypted under a master key (plaintext, or a
+    /// passphrase).
+    pub fn key_beside_data(&self) -> Option<bool> {
+        #[cfg(feature = "security")]
+        {
+            let inside = self.master_key_within(&self.storage_path)?;
+            Some(
+                inside
+                    || self
+                        .storage_path
+                        .join(crate::core::security::MASTER_KEY_FILE)
+                        .symlink_metadata()
+                        .is_ok(),
+            )
+        }
+        #[cfg(not(feature = "security"))]
+        None
+    }
+
+    /// Whether the master key in use, symlinks resolved, is inside `directory`. `None` for a
+    /// store not encrypted under a master key.
+    pub fn master_key_within(&self, directory: &std::path::Path) -> Option<bool> {
+        #[cfg(feature = "security")]
+        {
+            let key = self.master_key_path.as_ref()?;
+            let resolve = |path: &std::path::Path| {
+                std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+            };
+            Some(resolve(key).starts_with(resolve(directory)))
+        }
+        #[cfg(not(feature = "security"))]
+        {
+            let _ = directory;
+            None
+        }
     }
 
     /// The store's dense embedding space, when one is configured: the dimension caller-supplied
@@ -318,6 +361,14 @@ impl WarmCore {
                 }
             }
         }
+        let mut prepared: Vec<_> = mutations
+            .iter_mut()
+            .filter_map(|mutation| match mutation {
+                Mutation::Document(document) => Some(document),
+                _ => None,
+            })
+            .collect();
+        documents::DocumentStore::share_document_terms(&mut prepared);
         Ok(mutations)
     }
 
@@ -326,10 +377,20 @@ impl WarmCore {
         text: &str,
         options: &SearchOptions,
     ) -> Result<Vec<DocumentResult>> {
+        self.search_documents_excluding(text, options, None)
+    }
+
+    /// [`Self::search_documents`] as if the documents named in `excluded` were not stored.
+    pub(crate) fn search_documents_excluding(
+        &self,
+        text: &str,
+        options: &SearchOptions,
+        excluded: Option<&std::sync::Arc<std::collections::HashSet<String>>>,
+    ) -> Result<Vec<DocumentResult>> {
         // A text query goes through the installed model stages; a vector-only query does not.
         #[cfg(feature = "local-models")]
         if let Some(stages) = self.model_stages().filter(|_| !text.trim().is_empty()) {
-            return self.search_documents_with_models(text, "", options, &stages);
+            return self.search_with_models(text, "", options, &stages, excluded);
         }
         #[cfg(feature = "local-embed")]
         let embedded = self
@@ -345,7 +406,8 @@ impl WarmCore {
             &self.with_store_bm25(options),
             self.config.embedding_space.as_ref().map(|s| s.dimensions),
             self.analyzer,
-        )?;
+        )?
+        .excluding(excluded);
         Ok(self.run_searches(vec![prepared])?.pop().expect("one query"))
     }
 
@@ -1143,6 +1205,18 @@ impl WarmCore {
         options: &SearchOptions,
         stages: &crate::core::models::ModelStages,
     ) -> Result<Vec<DocumentResult>> {
+        self.search_with_models(text, today, options, stages, None)
+    }
+
+    #[cfg(feature = "local-models")]
+    fn search_with_models(
+        &self,
+        text: &str,
+        today: &str,
+        options: &SearchOptions,
+        stages: &crate::core::models::ModelStages,
+        excluded: Option<&std::sync::Arc<std::collections::HashSet<String>>>,
+    ) -> Result<Vec<DocumentResult>> {
         stages.params.validate()?;
         let k = options.k.unwrap_or(10) as usize;
         ensure!((1..=1000).contains(&k), "require 1 <= k <= 1000");
@@ -1183,12 +1257,15 @@ impl WarmCore {
             if let Some(e) = &embeddings {
                 opts.embedding = Some(e[i].iter().copied().map(f64::from).collect());
             }
-            prepared.push(documents::prepare_search_with(
-                query,
-                &self.with_store_bm25(&opts),
-                self.config.embedding_space.as_ref().map(|s| s.dimensions),
-                self.analyzer,
-            )?);
+            prepared.push(
+                documents::prepare_search_with(
+                    query,
+                    &self.with_store_bm25(&opts),
+                    self.config.embedding_space.as_ref().map(|s| s.dimensions),
+                    self.analyzer,
+                )?
+                .excluding(excluded),
+            );
         }
         let lists = variants
             .iter()
@@ -1342,7 +1419,7 @@ mod chunk_read_tests {
                         let _maintenance = core.mutation_gate.maintenance();
                         core.documents
                             .write()
-                            .rebuild_canonical(&core.storage_path.join("documents.text"))
+                            .rebuild_canonical(&core.storage_path.join("documents.text"), false)
                             .unwrap();
                         compacted = true;
                     }

@@ -124,6 +124,8 @@ pub(crate) struct DocumentStore {
     pub(super) chunk_count: usize,
     pub(super) word_count: usize,
     pub(super) nonpositional_chunks: usize,
+    /// See [`Self::omit_vectors`].
+    pub(super) omits_vectors: bool,
     pub(super) multichunk_documents: BTreeSet<String>,
     pub(super) generation: u64,
     pub(super) dense_index: Option<Arc<DenseIndex>>,
@@ -308,6 +310,13 @@ pub(crate) fn opaque_counter_start() -> u64 {
         .build_hasher()
         .finish()
         >> 11
+}
+
+/// Where a canonical rebuild that overwrites what it replaces moves the old segment first.
+pub(crate) fn retired_text_path(path: &std::path::Path) -> std::path::PathBuf {
+    let mut retired = path.as_os_str().to_owned();
+    retired.push(".retired");
+    retired.into()
 }
 
 /// Where [`DocumentStore::rebuild_canonical`] stages the segment that replaces `path`. A
@@ -669,6 +678,23 @@ impl DocumentStore {
             .is_some_and(|base| super::image::can_merge(base, self))
     }
 
+    /// Lets an image be written of a store with encoded chunks, without their vectors. Only for
+    /// an image the journal stands behind.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn omit_vectors(&mut self) {
+        self.omits_vectors = true;
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn holds_vectors(&self) -> bool {
+        self.documents.values().any(|document| {
+            document
+                .chunks
+                .iter()
+                .any(|chunk| chunk.vector_state.is_encoded())
+        })
+    }
+
     /// Bytes of the checkpoint under this store, for the fold schedule; 0 when there is none.
     pub(crate) fn base_bytes(&self) -> usize {
         self.base
@@ -881,7 +907,7 @@ impl DocumentStore {
         &mut self,
         mut documents: Vec<Arc<StoredDocument>>,
     ) -> anyhow::Result<()> {
-        Self::share_document_terms(&mut documents);
+        Self::share_document_terms(&mut documents.iter_mut().collect::<Vec<_>>());
         let documents = documents
             .into_iter()
             .map(|document| self.stripped(document))
@@ -889,7 +915,9 @@ impl DocumentStore {
         self.install_batch(documents)
     }
 
-    fn share_document_terms(documents: &mut [Arc<StoredDocument>]) {
+    /// Puts the terms of each batch of whole-article documents on one dictionary, which the
+    /// journal frame and the postings are then built from by id.
+    pub(crate) fn share_document_terms(documents: &mut [&mut Arc<StoredDocument>]) {
         for group in documents.chunks_mut(super::MAX_BATCH_ITEMS) {
             if group
                 .iter()
@@ -1384,7 +1412,11 @@ impl DocumentStore {
     /// none of them reflects a deleted document or the order documents arrived in. Readers
     /// holding the old segment keep reading the unlinked file; deleted records in it are
     /// already zero. No-op without a segment.
-    pub(crate) fn rebuild_canonical(&mut self, path: &std::path::Path) -> anyhow::Result<()> {
+    pub(crate) fn rebuild_canonical(
+        &mut self,
+        path: &std::path::Path,
+        overwrite_replaced: bool,
+    ) -> anyhow::Result<()> {
         anyhow::ensure!(
             self.base.is_none(),
             "canonical rebuild of a store still served from its checkpoint"
@@ -1418,6 +1450,11 @@ impl DocumentStore {
         };
         rebuilt.insert_batch(documents)?;
         crate::core::failpoint::hit("text-rename")?;
+        if overwrite_replaced {
+            // Renaming over the old file would free its blocks as they are.
+            old.retire(path, retired_text_path(path))?;
+            crate::core::failpoint::hit("text-retired")?;
+        }
         std::fs::rename(&staging, path)?;
         *self = rebuilt;
         if let Some(parent) = path.parent() {
@@ -1457,8 +1494,10 @@ impl DocumentStore {
             pairs += list.len();
             longest = longest.max(list.len());
         }
-        pairs.min(REORDER_MAX_EDGES) * 4
-            + documents * 40
+        let pairs = pairs.min(REORDER_MAX_EDGES);
+        pairs * 4
+            + documents * 32
+            + super::reorder::order_bytes(documents, pairs)
             + self.slot_count * 48
             + rayon::current_num_threads() * longest * 40
     }
@@ -1552,10 +1591,14 @@ impl DocumentStore {
     fn forward_index(&self) -> super::reorder::ForwardIndex {
         let documents = self.slots.len();
         let mut owner = vec![u32::MAX; self.slot_count];
+        let mut words = vec![0u32; documents];
         for (index, slots) in self.slots.values().enumerate() {
+            let mut total = 0usize;
             for &slot in slots {
                 owner[slot] = index as u32;
+                total += self.word_counts[slot] as usize;
             }
+            words[index] = (total / slots.len().max(1)) as u32;
         }
         let min_len = (documents / 1024).clamp(2, 4096);
         let mut lengths: Vec<usize> = self
@@ -1622,6 +1665,7 @@ impl DocumentStore {
             offsets,
             terms,
             term_count: lists.len(),
+            words,
         }
     }
 
@@ -1732,7 +1776,7 @@ impl DocumentStore {
             self.text = text;
             self.encode_gate = encode_gate;
             let mut documents: Vec<_> = documents.into_values().collect();
-            Self::share_document_terms(&mut documents);
+            Self::share_document_terms(&mut documents.iter_mut().collect::<Vec<_>>());
             self.install_new(documents);
         }
         self.refresh_screen();

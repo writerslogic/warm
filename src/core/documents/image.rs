@@ -31,7 +31,7 @@ use std::sync::Arc;
 use anyhow::{bail, ensure, Context, Result};
 
 use super::binary::{put_bytes, put_varint, Reader};
-use super::impact::WindowBounds;
+use super::impact::{prefetch, WindowBounds};
 use super::index::{DocumentStore, StoreIdentity};
 use super::lists::{Cursor, ListRef, RankTable, RANKED_RUNS, RUN_BLOCKS};
 use super::packed_terms::StoredTerms;
@@ -58,6 +58,7 @@ pub(crate) fn known_magic(magic: &[u8]) -> bool {
 }
 mod champions;
 mod derived;
+mod ranges;
 pub(super) use champions::{Champions, CHAMPIONS};
 mod merge;
 mod weighted;
@@ -171,15 +172,17 @@ pub(crate) fn recorded_crc(header: &[u8]) -> u32 {
 pub(crate) const CRC_START: usize = 16;
 
 /// Whether every chunk of `store` is lexical-only and either every chunk or none holds word
-/// positions, the only chunks a checkpoint holds.
+/// positions, the only chunks a checkpoint holds; a store that omits its vectors
+/// ([`DocumentStore::omit_vectors`]) may hold encoded chunks too.
 pub(crate) fn representable(store: &DocumentStore) -> bool {
     (store.nonpositional_chunks == store.chunk_count || store.nonpositional_chunks == 0)
         && store.documents.values().all(|document| {
             !document.vector_record
                 && document.chunks.iter().all(|chunk| {
-                    chunk.vector_state == VectorState::Lexical
-                        && chunk.embedding.is_none()
-                        && chunk.vector.indices.is_empty()
+                    chunk.embedding.is_none()
+                        && (chunk.vector_state == VectorState::Lexical
+                            && chunk.vector.indices.is_empty()
+                            || store.omits_vectors && chunk.vector_state.is_encoded())
                 })
         })
 }
@@ -958,6 +961,10 @@ pub(crate) struct ServingImage {
     union_windows: Box<[(usize, WindowBounds)]>,
     /// Champion postings of the longest lists, set at open.
     champions: champions::ChampionIndex,
+    /// Range bounds of the longest lists, set at open.
+    ranges: ranges::RangeIndex,
+    /// Per slot, the class of its word count the multi-term ranker bounds by.
+    fine_classes: std::sync::OnceLock<Vec<u8>>,
 }
 
 /// Where a chunk's text is.
@@ -1161,6 +1168,8 @@ impl ServingImage {
             decoded: DecodedBlocks::default(),
             union_windows: Box::default(),
             champions: champions::ChampionIndex::default(),
+            ranges: ranges::RangeIndex::default(),
+            fine_classes: std::sync::OnceLock::new(),
         };
         if text_blocks {
             image.text_stream()?;
@@ -1568,6 +1577,40 @@ impl ServingImage {
         unsafe { std::str::from_utf8_unchecked(&ids[start..end]) }
     }
 
+    /// The hits of ranked `(score, slot)` pairs. Each hit's id is three loads that depend on one
+    /// another, so every step loads for a group of hits before the next step reads.
+    pub(super) fn hits(&self, ranked: &[(f64, u32)]) -> Vec<super::LexicalHit> {
+        const GROUP: usize = 32;
+        let slots = self.section(Section::Slots);
+        let offsets = self.section(Section::IdOffsets);
+        let ids = self.section(Section::Ids);
+        let mut hits = Vec::with_capacity(ranked.len());
+        for group in ranked.chunks(GROUP) {
+            for &(_, slot) in group {
+                prefetch(slots, slot as usize * SLOT_BYTES);
+            }
+            for &(_, slot) in group {
+                let (_, ordinal, _) = self.slot(slot as usize);
+                prefetch(offsets, 4 * ordinal as usize);
+            }
+            for &(_, slot) in group {
+                let (_, ordinal, _) = self.slot(slot as usize);
+                if ordinal != FREE {
+                    prefetch(ids, self.span(Section::IdOffsets, ordinal as usize).0);
+                }
+            }
+            hits.extend(group.iter().map(|&(score, slot)| {
+                let (id, chunk_index) = self.slot_order(slot as usize);
+                super::LexicalHit {
+                    document_id: id.to_owned(),
+                    chunk_index,
+                    score,
+                }
+            }));
+        }
+        hits
+    }
+
     /// The tie order of `slot` as one integer. Ids ascend with ordinals (checked at open), so
     /// `(ordinal + 1, chunk)` orders as [`LexicalSource::slot_order`] does, a free slot first.
     pub(super) fn slot_tie_key(&self, slot: usize) -> u64 {
@@ -1605,6 +1648,27 @@ impl ServingImage {
     pub(super) fn ordinal(&self, id: &str) -> Option<usize> {
         let at = self.lower_bound(id);
         (at < self.docs && self.id(at) == id).then_some(at)
+    }
+
+    /// The generation and dimensions the checkpoint names, as [`binding`] reads them.
+    pub(crate) fn bound_to(&self) -> (u32, u64) {
+        binding(&self.bytes)
+    }
+
+    /// Every document's id, version, metadata and retained text length, in id order.
+    pub(crate) fn document_infos(
+        &self,
+    ) -> impl Iterator<Item = Result<(super::DocumentInfo, usize)>> + '_ {
+        (0..self.docs).map(|ordinal| {
+            let record = self.record(ordinal)?;
+            let text = record
+                .chunks
+                .iter()
+                .filter_map(|chunk| chunk.text.as_ref())
+                .map(RecordText::len)
+                .sum();
+            Ok((self.info(ordinal, record), text))
+        })
     }
 
     pub(super) fn document_info(&self, ordinal: usize) -> Result<super::DocumentInfo> {
@@ -1855,7 +1919,6 @@ impl ServingImage {
     /// The live store this checkpoint holds, chunk text moved to `text` when given: the same
     /// documents, slots (free ones included), posting bytes and counts, with each chunk's terms
     /// read back from the postings.
-    #[cfg(test)]
     pub(crate) fn hydrate(&self, text: Option<Arc<TextSegment>>) -> Result<DocumentStore> {
         self.hydrate_excluding(text, &[])
     }
@@ -2253,6 +2316,13 @@ impl ServingImage {
         })
     }
 
+    /// Per slot the class of its word count that [`super::impact::slot_classes`] gives, computed
+    /// once by the first query that ranks through them.
+    pub(super) fn fine_classes(&self) -> &[u8] {
+        self.fine_classes
+            .get_or_init(|| super::impact::slot_classes(self.word_counts()))
+    }
+
     /// Per slot its word count, `u16::MAX` for counts that do not fit (read the slot table then):
     /// a table a sixth the size of the slot table, so it stays in cache where the slot table
     /// does not.
@@ -2509,6 +2579,10 @@ impl LexicalSource for ServingImage {
             return ("", index as usize);
         }
         (self.id(ordinal as usize), index as usize)
+    }
+
+    fn hits(&self, ranked: &[(f64, u32)]) -> Vec<super::LexicalHit> {
+        ServingImage::hits(self, ranked)
     }
 
     fn slot_tie_key(&self, slot: usize) -> Option<u64> {
