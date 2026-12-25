@@ -1221,9 +1221,9 @@ pub(super) fn rank_lists<'a>(
     for &i in by_bound.iter() {
         prefix.push(prefix[prefix.len() - 1] + most(i));
     }
-    // Two or three terms rank a short list as fast by weighing every chunk they touch. The sieve
+    // Two terms rank a short list as fast by weighing every chunk they touch. The sieve
     // keeps a frequency in sixteen bits.
-    let sieved = (count > 3 || (count > 1 && (limit > WIDE_LIMIT || needed > 0)))
+    let sieved = (count > 2 || (count > 1 && (limit > WIDE_LIMIT || needed > 0)))
         && cursors
             .iter()
             .all(|cursor| cursor.list_max_frequency < 1 << 16)

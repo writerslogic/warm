@@ -839,6 +839,7 @@ pub(in crate::core::documents) fn execute(
         }
         if excluded.is_empty()
             && ranker.is_some()
+            && !run.common_trio(&optional)
             // The classes of n terms number 2^n - 2, and each opens its lists afresh, while the
             // ranker's windows read every list once whatever n is.
             && (2..=3).contains(&optional.len())
@@ -936,6 +937,16 @@ impl<'a> Run<'a, '_> {
         let rarest = required.iter().map(Rt::rarest).min().unwrap_or(0);
         required.len() + optional.len() > 2
             && rarest.saturating_mul(share) >= self.word_counts.len()
+    }
+
+    /// Whether `optional` is three words none of which is rare, a union the windowed ranker
+    /// answers in one pass sooner than its classes do in several.
+    fn common_trio(&self, optional: &[Rt<'_>]) -> bool {
+        let share = if self.k > WIDE_LIMIT { 512 } else { 128 };
+        optional.len() == 3
+            && optional
+                .iter()
+                .all(|rt| rt.rarest().saturating_mul(share) >= self.image.slot_count())
     }
 
     /// The top `k` of the documents that match every clause of `required`, scored with those of
@@ -3965,11 +3976,12 @@ mod tests {
 
     #[test]
     fn union_classes_keep_the_exhaustive_result() {
-        // Documents repeat, so scores tie; word 12 is in every document of the second corpus.
+        // Documents repeat, so scores tie; word 12 is in every document of the second corpus. Word 13
+        // is rare enough that three words with it go through their classes.
         let build = |every: bool| -> Vec<Vec<u8>> {
             (0..2600u32)
-                .map(|i| {
-                    let i = i % 900;
+                .map(|n| {
+                    let i = n % 900;
                     let mut words: Vec<u8> = (0..4 + i % 9)
                         .map(|j| {
                             let x = i
@@ -3987,6 +3999,9 @@ mod tests {
                         .collect();
                     if every {
                         words.push(12);
+                    }
+                    if n % 650 == 3 {
+                        words.push(13);
                     }
                     words
                 })
@@ -4006,6 +4021,9 @@ mod tests {
                 "w3 w0 w5",
                 "w6 w7 w8",
                 "w4 w10 w11",
+                "w0 w13 w1",
+                "w13 w2 w9",
+                "w1 w12 w13",
                 "w4 w5 w6 w7",
                 "w1 w5 w6 w7 w8",
                 "w2 w3 w4 w5 w6 w10",
