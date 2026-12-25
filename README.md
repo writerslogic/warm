@@ -1,66 +1,23 @@
-<img align="left" width="96" alt="WARM logo" src="https://raw.githubusercontent.com/writerslogic/warm/main/assets/logo/warm-logo.png">
-<h3>WritersLogic Adaptive Retention &amp; Memory (WARM)</h3>
-<strong>Remember, recall, forget, explain.</strong><br>
-<em>Local-first memory for agents and apps.</em>
-<br clear="left">
-<hr>
+<img src="https://raw.githubusercontent.com/writerslogic/warm/main/assets/logo/warm-logo.png" alt="WARM logo" width="100" align="left" />
+
+### WARM
+Local-first memory for agents and apps.
+
+<br clear="left"/>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/writerslogic/warm/ci.yml?branch=main&label=CI)](https://github.com/writerslogic/warm/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/warm-rust)](https://crates.io/crates/warm-rust)
-[![npm](https://img.shields.io/npm/v/warm-sdk?label=npm)](https://www.npmjs.com/package/warm-sdk)
-[![PyPI](https://img.shields.io/pypi/v/warm-sdk)](https://pypi.org/project/warm-sdk/)
+[![npm](https://img.shields.io/npm/v/warm-memory?label=npm)](https://www.npmjs.com/package/warm-memory)
+[![PyPI](https://img.shields.io/pypi/v/warm-python)](https://pypi.org/project/warm-python/)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/warm)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/warm)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/13977/badge)](https://www.bestpractices.dev/projects/13977)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](#license)
 
-
-[Website](https://writerslogic.com/warm) ·
-[Docs](https://writerslogic.com/warm/docs/) ·
-[Quickstart](docs/quickstart.md) ·
-[Compatibility](docs/security.md#stability-and-compatibility) ·
-[Contribute](CONTRIBUTING.md)
+[Install](#install) • [Quickstart](#quickstart) • [Packages](#warm-packages) • [Website](https://writerslogic.com/warm) • [Docs](https://writerslogic.com/warm/docs/) • [Contributing](#contributing)
 
 ---
 
-<br clear="left">
-
-A Rust engine that stores text, vectors and facts
-in a directory on your machine and finds them again. It provides stemmed BM25 and exact-cosine hybrid
-document search, a graph vector index, a memory API (`remember`, `recall`, `forget`, `explain`) and a
-vector-symbolic fact store. Use it inside your application, over HTTP, or from an MCP client. The
-library makes no network calls and sends no telemetry. Document search is conventional hybrid
-retrieval; the holographic part is the vector-symbolic layer ([concepts](docs/concepts.md)).
-
-Persistent local memory for an MCP client, with no server to run and no account:
-
-```sh
-npx -y warm-mcp
-```
-
-Configuration for Claude Code, Codex CLI, Gemini CLI, VS Code, Cursor and others is in
-[`integrations/editors`](integrations/editors).
-
-<!-- warm-packages:start -->
-## WARM packages
-
-| Registry | Package | Use it for |
-|---|---|---|
-| npm | **[`warm-memory`](https://www.npmjs.com/package/warm-memory)** (this package) | Native engine for Node.js: local document search and vector-symbolic memory, in process, with LangChain.js, Mastra, OpenAI Agents and Vercel AI SDK adapters as subpath exports |
-| npm | [`warm-sdk`](https://www.npmjs.com/package/warm-sdk) | HTTP client for a running WARM service |
-| npm | [`warm-mcp`](https://www.npmjs.com/package/warm-mcp) | MCP server launcher: persistent local memory for MCP clients |
-| npm | [`@writerslogic/warm-claude-tool`](https://www.npmjs.com/package/@writerslogic/warm-claude-tool) | Backend for Anthropic's client-side memory tool (`memory_20250818`) |
-| PyPI | [`warm-python`](https://pypi.org/project/warm-python/) | Native Python bindings: vector search and vector-symbolic algebra |
-| PyPI | [`warm-models`](https://pypi.org/project/warm-models/) | Offline embedding model pack for `warm-python` |
-| PyPI | [`warm-sdk`](https://pypi.org/project/warm-sdk/) | HTTP client and agent-framework adapters for a running WARM service |
-| PyPI | [`warm-integrations`](https://pypi.org/project/warm-integrations/) | Agent and RAG framework adapters for Python |
-| PyPI | [`warm-mcp`](https://pypi.org/project/warm-mcp/) | MCP server launcher for Python environments |
-| PyPI | [`warm-claude-tool`](https://pypi.org/project/warm-claude-tool/) | Backend for Anthropic's client-side memory tool (`memory_20250818`) |
-| crates.io | [`warm-rust`](https://crates.io/crates/warm-rust) | The Rust engine and library |
-
-The PyPI project `warm-memory` is an unrelated third-party package. WARM's Node.js engine is the npm package `warm-memory`; its Python binding is `warm-python`.
-
-Removed from npm: `writerslogic-warm` (now `warm-memory`); the unscoped `warm-core`, `warm-langchain`, `warm-mastra`, `warm-openai-agents`, `warm-vercel-ai` and `warm-claude-tool` (now `@writerslogic/<name>`); and the LlamaIndex.TS adapter, `warm-llamaindex` and `@writerslogic/warm-llamaindex`, whose host project is archived. From 0.8.0 the JavaScript framework adapters are subpaths of `warm-memory` (`warm-memory/core`, `/langchain`, `/mastra`, `/openai-agents`, `/vercel-ai`); `@writerslogic/warm-core` and the scoped adapter packages are no longer released.
-<!-- warm-packages:end -->
+WARM (WritersLogic Adaptive Retention & Memory), from **WritersLogic**, is a Rust engine that stores text, vectors and facts in a directory on your machine and finds them again. It provides stemmed BM25 and exact-cosine hybrid document search, a graph vector index, a memory API (`remember`, `recall`, `forget`, `explain`) and a vector-symbolic fact store ([concepts](docs/concepts.md)). Use it inside your application, over HTTP, or from an MCP client. The library makes no network calls and sends no telemetry.
 
 ## Install
 
@@ -80,7 +37,19 @@ enabled by default (`default = []`); the features are listed in the
 
 ## Quickstart
 
-Rust. The crate is `warm-rust`; the library is imported as `writerslogic_warm`.
+### MCP
+
+Persistent local memory for an MCP client, with no server to run and no account:
+
+```sh
+npx -y warm-mcp
+```
+
+Configuration for Claude Code, Codex CLI, Gemini CLI, VS Code, Cursor and others is in [`integrations/editors`](integrations/editors).
+
+### Rust
+
+The crate is `warm-rust`; the library is imported as `writerslogic_warm`.
 
 ```rust quickstart-check
 use writerslogic_warm::{DocumentInput, SearchOptions, WarmCore};
@@ -105,7 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Node.js, embedded engine:
+### Node.js
 
 ```js quickstart-check
 const { WarmMemorySystem } = require('warm-memory')
@@ -125,8 +94,7 @@ async function main() {
 main().catch(error => { console.error(error); process.exit(1) })
 ```
 
-Python, embedded engine (`uv pip install warm-python`). The engine runs in your process; there is
-no server to start:
+### Python
 
 ```python
 from writerslogic_warm import Warm
@@ -141,9 +109,35 @@ hit = warm.search_documents("restore backups")[0]
 print(hit["documentId"], hit["sourceUri"])
 ```
 
-The [quickstart](docs/quickstart.md) covers the Python and JavaScript HTTP clients for
-`warm-server`, MCP and facts that change over time. Runnable versions with a SQLite FTS5 comparison are in
-[`examples/quickstart`](examples/quickstart).
+The [quickstart guide](docs/quickstart.md) covers the HTTP clients for `warm-server` and facts that change over time. Runnable versions are in [`examples/quickstart`](examples/quickstart).
+
+<!-- warm-packages:start -->
+## WARM packages
+
+| Registry | Package | Use it for |
+|---|---|---|
+| npm | **[`warm-memory`](https://www.npmjs.com/package/warm-memory)** (this package) | Native engine for Node.js: local document search and vector-symbolic memory, in process, with LangChain.js, Mastra, OpenAI Agents and Vercel AI SDK adapters as subpath exports |
+| npm | [`warm-sdk`](https://www.npmjs.com/package/warm-sdk) | HTTP client for a running WARM service |
+| npm | [`warm-mcp`](https://www.npmjs.com/package/warm-mcp) | MCP server launcher: persistent local memory for MCP clients |
+| npm | [`@writerslogic/warm-claude-tool`](https://www.npmjs.com/package/@writerslogic/warm-claude-tool) | Backend for Anthropic's client-side memory tool (`memory_20250818`) |
+| PyPI | [`warm-python`](https://pypi.org/project/warm-python/) | Native engine for Python: local document search, the memory API and vector search, in process |
+| PyPI | [`warm-models`](https://pypi.org/project/warm-models/) | Offline embedding model pack for `warm-python` |
+| PyPI | [`warm-sdk`](https://pypi.org/project/warm-sdk/) | HTTP client and agent-framework adapters for a running WARM service |
+| PyPI | [`warm-integrations`](https://pypi.org/project/warm-integrations/) | Agent and RAG framework adapters for Python |
+| PyPI | [`warm-mcp`](https://pypi.org/project/warm-mcp/) | MCP server launcher for Python environments |
+| PyPI | [`warm-claude-tool`](https://pypi.org/project/warm-claude-tool/) | Backend for Anthropic's client-side memory tool (`memory_20250818`) |
+| crates.io | [`warm-rust`](https://crates.io/crates/warm-rust) | The Rust engine and library |
+
+The PyPI project `warm-memory` is an unrelated third-party package. WARM's Node.js engine is the npm package `warm-memory`; its Python binding is `warm-python`.
+
+Removed from npm: `writerslogic-warm` (now `warm-memory`); the unscoped `warm-core`, `warm-langchain`, `warm-mastra`, `warm-openai-agents`, `warm-vercel-ai` and `warm-claude-tool` (now `@writerslogic/<name>`); and the LlamaIndex.TS adapter, `warm-llamaindex` and `@writerslogic/warm-llamaindex`, whose host project is archived. From 0.8.0 the JavaScript framework adapters are subpaths of `warm-memory` (`warm-memory/core`, `/langchain`, `/mastra`, `/openai-agents`, `/vercel-ai`); `@writerslogic/warm-core` and the scoped adapter packages are no longer released.
+<!-- warm-packages:end -->
+
+Python and JavaScript framework adapters, the C, Go, Java, .NET, Swift, Kotlin and WebAssembly bindings, and importers from other stores are listed with their tested versions in [integrations](docs/integrations.md).
+
+The PNG asset signer in [`interop/c2pa`](interop/c2pa) is a
+[C2PA conformant generator product](https://spec.c2pa.org/conformance-explorer/?cn=WARM+asset+signing&o=WritersLogic%2C+Inc.)
+at Assurance Level 1, assessed on WARM 0.8.2.
 
 ## Benchmarks
 
@@ -157,35 +151,10 @@ least 0.95): WARM 17,431 QPS against hnswlib (native C++) 8,072, and p99 78 micr
 table records where WARM is behind, for example index size on GloVe-100 and text build memory against
 SQLite FTS5. See [benchmarks](docs/benchmarks/index.md) for the protocol and the losses.
 
-## Bindings and integrations
-
-| Surface | Package or path |
-|---|---|
-| Rust | `warm-rust` |
-| Embedded Node | `warm-memory` |
-| JavaScript and TypeScript client | `warm-sdk` (npm), `bindings/js/warm-sdk` |
-| Python client | `warm-sdk` (PyPI), `bindings/python/warm-sdk` |
-| Python native | `warm-python` |
-| MCP server | `warm-mcp` (npm and PyPI), `integrations/mcp` |
-| Python frameworks | LangChain, LangGraph, LlamaIndex, Haystack, DSPy, OpenAI Agents, Pydantic AI, smolagents, LiteLLM, CrewAI, AutoGen, Semantic Kernel, mem0, Letta (`integrations/python`) |
-| JavaScript frameworks | LangChain.js, Mastra, OpenAI Agents JS, Vercel AI SDK (`integrations/js`) |
-| C, Go, Java, .NET, Swift, Kotlin, WebAssembly | `bindings/` (source builds) |
-| Importers | `warm-import` for Chroma, Qdrant, Pinecone, pgvector, FAISS and others |
-
-Details and tested versions: [integrations](docs/integrations.md).
-
-## Documentation
-
-[Quickstart](docs/quickstart.md) ·
-[Concepts](docs/concepts.md) ·
-[API overview](docs/reference/api.md) ·
-[Integrations](docs/integrations.md) ·
-[Server](docs/server/index.md) ·
-[File format](docs/file-format/index.md) ·
-[Benchmarks](docs/benchmarks/index.md) ·
-[Security and stability](docs/security.md) ·
-[FAQ](docs/reference/faq.md) ·
-[Changelog](CHANGELOG.md)
+In [open-vdbbench](https://github.com/infino-ai/open-vdbbench), which Infino runs and publishes, WARM
+0.7.5 has the highest peak throughput at 0.95 recall with both 1 million and 10 million vectors. With
+10 million, Infino is faster from 20 concurrent clients up
+([results](https://github.com/infino-ai/open-vdbbench/blob/6846020c344b4d45597bca570aae97a4e3e84821/data/measured_results.json)).
 
 ## Limits
 
@@ -197,12 +166,9 @@ Details and tested versions: [integrations](docs/integrations.md).
 - Capacity numbers are sweeps over a tested range, not guarantees.
 - Benchmarks are single machines; conditions are in each results file.
 
-Report vulnerabilities privately through [SECURITY.md](SECURITY.md).
-
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers setup, the checks CI runs and DCO sign-off
-(`git commit -s`, no CLA). See the [Code of Conduct](CODE_OF_CONDUCT.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks CI runs and DCO sign-off, and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
