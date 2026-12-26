@@ -154,3 +154,8 @@ public sealed record SecurityStatus(
     bool AuditActive,
     bool DifferentialPrivacyActive,
     double Epsilon);
+
+/// <summary>What <see cref="Store.Write"/> did, in the order of its lists.</summary>
+/// <param name="Deleted">Whether each deleted id existed.</param>
+/// <param name="ChunkCounts">The chunks stored for each document.</param>
+public sealed record WriteResult(IReadOnlyList<bool> Deleted, IReadOnlyList<uint> ChunkCounts);

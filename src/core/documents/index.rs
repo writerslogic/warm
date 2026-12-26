@@ -907,7 +907,7 @@ impl DocumentStore {
         &mut self,
         mut documents: Vec<Arc<StoredDocument>>,
     ) -> anyhow::Result<()> {
-        Self::share_document_terms(&mut documents);
+        Self::share_document_terms(&mut documents.iter_mut().collect::<Vec<_>>());
         let documents = documents
             .into_iter()
             .map(|document| self.stripped(document))
@@ -915,7 +915,9 @@ impl DocumentStore {
         self.install_batch(documents)
     }
 
-    fn share_document_terms(documents: &mut [Arc<StoredDocument>]) {
+    /// Puts the terms of each batch of whole-article documents on one dictionary, which the
+    /// journal frame and the postings are then built from by id.
+    pub(crate) fn share_document_terms(documents: &mut [&mut Arc<StoredDocument>]) {
         for group in documents.chunks_mut(super::MAX_BATCH_ITEMS) {
             if group
                 .iter()
@@ -1492,8 +1494,10 @@ impl DocumentStore {
             pairs += list.len();
             longest = longest.max(list.len());
         }
-        pairs.min(REORDER_MAX_EDGES) * 4
-            + documents * 40
+        let pairs = pairs.min(REORDER_MAX_EDGES);
+        pairs * 4
+            + documents * 32
+            + super::reorder::order_bytes(documents, pairs)
             + self.slot_count * 48
             + rayon::current_num_threads() * longest * 40
     }
@@ -1587,10 +1591,14 @@ impl DocumentStore {
     fn forward_index(&self) -> super::reorder::ForwardIndex {
         let documents = self.slots.len();
         let mut owner = vec![u32::MAX; self.slot_count];
+        let mut words = vec![0u32; documents];
         for (index, slots) in self.slots.values().enumerate() {
+            let mut total = 0usize;
             for &slot in slots {
                 owner[slot] = index as u32;
+                total += self.word_counts[slot] as usize;
             }
+            words[index] = (total / slots.len().max(1)) as u32;
         }
         let min_len = (documents / 1024).clamp(2, 4096);
         let mut lengths: Vec<usize> = self
@@ -1657,6 +1665,7 @@ impl DocumentStore {
             offsets,
             terms,
             term_count: lists.len(),
+            words,
         }
     }
 
@@ -1767,7 +1776,7 @@ impl DocumentStore {
             self.text = text;
             self.encode_gate = encode_gate;
             let mut documents: Vec<_> = documents.into_values().collect();
-            Self::share_document_terms(&mut documents);
+            Self::share_document_terms(&mut documents.iter_mut().collect::<Vec<_>>());
             self.install_new(documents);
         }
         self.refresh_screen();

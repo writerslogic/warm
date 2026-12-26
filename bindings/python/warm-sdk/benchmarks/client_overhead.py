@@ -219,7 +219,7 @@ def main():
         "label": args.label,
         "config": {k: v for k, v in vars(args).items() if k not in ("server", "out", "label")},
         "python": sys.version.split()[0],
-        "packages": {p: installed(p) for p in ("httpx", "httpcore", "sniffio", "orjson")},
+        "packages": {p: installed(p) for p in ("httpx", "httpcore", "sniffio")},
         "machine": platform.machine(),
         "load_average": os.getloadavg(),
         "results": summary,

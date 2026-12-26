@@ -2,7 +2,7 @@
 
 # WARM for Python
 
-Native Python bindings for WARM's vector search and vector-symbolic algebra.
+WARM's engine for Python, in process: document search, the memory API, vector search and vector-symbolic algebra.
 
 [Website](https://writerslogic.com/warm/) · [Documentation](https://writerslogic.com/warm/docs/) · [Source](https://github.com/writerslogic/warm) · [License](https://github.com/writerslogic/warm/blob/main/LICENSE)
 
@@ -17,7 +17,7 @@ Native Python bindings for WARM's vector search and vector-symbolic algebra.
 | npm | [`warm-sdk`](https://www.npmjs.com/package/warm-sdk) | HTTP client for a running WARM service |
 | npm | [`warm-mcp`](https://www.npmjs.com/package/warm-mcp) | MCP server launcher: persistent local memory for MCP clients |
 | npm | [`@writerslogic/warm-claude-tool`](https://www.npmjs.com/package/@writerslogic/warm-claude-tool) | Backend for Anthropic's client-side memory tool (`memory_20250818`) |
-| PyPI | **[`warm-python`](https://pypi.org/project/warm-python/)** (this package) | Native Python bindings: vector search and vector-symbolic algebra |
+| PyPI | **[`warm-python`](https://pypi.org/project/warm-python/)** (this package) | Native engine for Python: local document search, the memory API and vector search, in process |
 | PyPI | [`warm-models`](https://pypi.org/project/warm-models/) | Offline embedding model pack for `warm-python` |
 | PyPI | [`warm-sdk`](https://pypi.org/project/warm-sdk/) | HTTP client and agent-framework adapters for a running WARM service |
 | PyPI | [`warm-integrations`](https://pypi.org/project/warm-integrations/) | Agent and RAG framework adapters for Python |

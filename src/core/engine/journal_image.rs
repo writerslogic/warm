@@ -728,6 +728,10 @@ mod tests {
         std::fs::create_dir_all(to).unwrap();
         for entry in std::fs::read_dir(from).unwrap() {
             let entry = entry.unwrap();
+            // Windows refuses to read a lock file another handle holds.
+            if entry.file_name() == crate::core::store_lock::LOCK_FILE {
+                continue;
+            }
             let target = to.join(entry.file_name());
             if entry.file_type().unwrap().is_dir() {
                 copy_store(&entry.path(), &target);

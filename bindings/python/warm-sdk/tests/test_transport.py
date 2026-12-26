@@ -119,12 +119,7 @@ def test_connection_errors_raise_httpx_errors():
             c.query([1.0])
 
 
-@pytest.mark.parametrize("use_orjson", [True, False])
-def test_json_body_rejects_non_finite_numbers(monkeypatch, use_orjson):
-    if use_orjson:
-        pytest.importorskip("orjson")
-    else:
-        monkeypatch.setattr(client_module, "orjson", None)
+def test_json_body_rejects_non_finite_numbers():
     assert json.loads(client_module._dumps({"v": [1.5, -2.0], "m": None})) == {"v": [1.5, -2.0], "m": None}
     for bad in (math.nan, math.inf):
         with pytest.raises(ValueError):

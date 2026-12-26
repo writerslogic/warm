@@ -26,6 +26,8 @@ trailer = """
 #define warm_store_open hms1_store_open
 #define warm_store_close hms1_store_close
 #define warm_store_ingest hms1_store_ingest
+#define warm_store_write hms1_store_write
+#define warm_store_bookmark hms1_store_bookmark
 #define warm_store_search hms1_store_search
 #define warm_store_delete hms1_store_delete
 #define warm_store_stats hms1_store_stats

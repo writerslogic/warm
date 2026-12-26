@@ -390,3 +390,29 @@ def test_master_key_location_is_reported_and_never_replaced(tmp_path):
     with pytest.raises(Exception, match="master key is missing"):
         hm.Warm(256, str(store), master_key_path=str(key))
     assert not key.exists() and not (store / "master.key").exists()
+
+
+def test_lifecycle_and_diagnostics(tmp_path):
+    warm = hm.Warm(1024, str(tmp_path / "store"), meaning_enabled=True)
+    warm.memorize_documents([{"id": f"d{n}", "text": f"harbor note {n}"} for n in range(5)])
+    warm.memorize_triplet("t", "boat", "in", "harbor")
+    assert [d["id"] for d in warm.list_documents(limit=2)] == ["d0", "d1"]
+    assert [d["id"] for d in warm.list_documents("d1\0", 10)] == ["d2", "d3", "d4"]
+    assert warm.delete("t") is True
+    assert warm.delete("t") is False
+
+    status = warm.index_status()
+    assert warm.maintain_indices() == status
+    assert warm.explain_query("harbor", 3)
+    warm.flush()
+    before = warm.storage_health()
+    warm.delete_document("d0")
+    warm.compact()
+    warm.train_document_index()
+    after = warm.storage_health()
+    assert before.keys() == after.keys()
+    assert len(warm.list_documents()) == 4
+    assert warm.search_documents("harbor")
+    warm.close()
+    with pytest.raises(Exception, match="closed"):
+        warm.compact()

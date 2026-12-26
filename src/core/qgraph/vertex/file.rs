@@ -54,7 +54,10 @@ fn as_bytes<T: Plain>(xs: &[T]) -> &[u8] {
 
 /// The read-only buffer an opened index's arrays point into.
 enum Backing {
+    #[cfg(not(target_os = "linux"))]
     Map(memmap2::Mmap),
+    #[cfg(target_os = "linux")]
+    Map(super::hugepages::SharedMap),
     /// The file read into cache-line-aligned memory; `.1` is the file length.
     Heap(Vec<Line>, usize),
 }
@@ -62,7 +65,10 @@ enum Backing {
 impl Backing {
     fn bytes(&self) -> &[u8] {
         match self {
+            #[cfg(not(target_os = "linux"))]
             Self::Map(m) => m,
+            #[cfg(target_os = "linux")]
+            Self::Map(m) => m.bytes(),
             Self::Heap(lines, len) => &as_bytes(lines)[..*len],
         }
     }
@@ -155,7 +161,8 @@ pub enum Residency {
     /// resident memory, which the kernel may reclaim under pressure and read again.
     Mapped,
     /// As [`Residency::Mapped`], with every page touched before `open` returns, so no query
-    /// pays a page fault.
+    /// pays a page fault. On Linux 6.1 or later a file kept in memory (`/dev/shm`) is held in
+    /// huge pages that all processes opening it share, which serves many processes quickest.
     #[default]
     Prefaulted,
     /// The file is read into memory the index owns (anonymous memory).
@@ -273,7 +280,7 @@ impl VGraph {
             if let Backing::Map(map) = _file.as_ref() {
                 // SAFETY: generation files are immutable and retained while readers exist;
                 // shared read-only pages reload exactly the same bytes, including during search.
-                unsafe { map.unchecked_advise(memmap2::UncheckedAdvice::DontNeed)? };
+                map.release()?;
             }
         }
         Ok(())
@@ -489,7 +496,15 @@ impl VGraph {
             // SAFETY: the mapping is read-only and lives in the `Backing`; the caller keeps the
             // file unmodified while the index is open (see above).
             Residency::Mapped | Residency::Prefaulted => {
-                Backing::Map(unsafe { memmap2::Mmap::map(&file)? })
+                #[cfg(not(target_os = "linux"))]
+                let map = unsafe { memmap2::Mmap::map(&file)? };
+                #[cfg(target_os = "linux")]
+                let map = unsafe { super::hugepages::SharedMap::new(&file, len)? };
+                #[cfg(target_os = "linux")]
+                if residency == Residency::Prefaulted {
+                    map.collapse();
+                }
+                Backing::Map(map)
             }
         });
         let out = Self::from_backing(&backing)?;
@@ -527,7 +542,12 @@ impl VGraph {
         }
         // SAFETY: seals are irreversible and belong to this opened inode. F_SEAL_WRITE
         // excludes existing writable mappings; the size seals also prevent truncation.
-        let backing = Arc::new(Backing::Map(unsafe { memmap2::Mmap::map(&file)? }));
+        let len = usize::try_from(file.metadata()?.len())
+            .map_err(|_| bad("larger than the address space".into()))?;
+        let map = unsafe { super::hugepages::SharedMap::new(&file, len)? };
+        // A memfd is in memory already, so this costs no reads.
+        map.collapse();
+        let backing = Arc::new(Backing::Map(map));
         Self::from_backing(&backing)
     }
 
@@ -1307,6 +1327,44 @@ mod tests {
                 ..params
             })
             .is_err());
+    }
+
+    /// A shared mapping starts on a huge-page boundary, reads as the file does whether or not the
+    /// kernel grants huge pages, and survives dropping its pages.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn shared_mappings_are_aligned_and_read_as_the_file() {
+        use super::super::hugepages::SharedMap;
+        const HUGE: usize = 2 << 20;
+        let mut dirs = vec![tempfile::tempdir().unwrap()];
+        dirs.extend(tempfile::tempdir_in("/dev/shm"));
+        for dir in &dirs {
+            for len in [
+                1,
+                4095,
+                4096,
+                4097,
+                HUGE - 1,
+                HUGE,
+                HUGE + 1,
+                2 * HUGE + 5000,
+            ] {
+                let path = dir.path().join(len.to_string());
+                let bytes: Vec<u8> = (0..len).map(|i| ((i * 31) >> 3) as u8).collect();
+                std::fs::write(&path, &bytes).unwrap();
+                let file = File::open(&path).unwrap();
+                // SAFETY: nothing writes the file while it is mapped.
+                let map = unsafe { SharedMap::new(&file, len).unwrap() };
+                assert_eq!(map.bytes().as_ptr() as usize % HUGE, 0);
+                map.collapse();
+                assert!(map.bytes() == bytes, "{len}");
+                map.release().unwrap();
+                assert!(map.bytes() == bytes, "{len} after release");
+            }
+        }
+        let empty = File::open(dirs[0].path()).unwrap();
+        // SAFETY: as above.
+        assert!(unsafe { SharedMap::new(&empty, 0) }.is_err());
     }
 
     #[test]

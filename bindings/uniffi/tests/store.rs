@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
-use warm_mobile::{chunk_document, DocumentInput, WarmError, WarmStore, SearchOptions, StoreOptions};
+use warm_mobile::{
+    chunk_document, DocumentInput, SearchOptions, StoreOptions, WarmError, WarmStore, WriteBatch,
+};
 
 fn doc(id: &str, text: &str) -> DocumentInput {
     DocumentInput {
@@ -85,6 +87,36 @@ fn replacing_a_document_by_id_replaces_its_content() {
     assert_eq!(store.stats().unwrap().document_count, 1);
     assert!(top_ids(&store, "alpha", None).is_empty());
     assert_eq!(top_ids(&store, "bravo", None), ["a"]);
+}
+
+#[test]
+fn a_batch_commits_with_its_bookmark() {
+    let dir = tempfile::tempdir().unwrap();
+    let mark = vec![0, 0xff, 7];
+    {
+        let store = open(dir.path());
+        store.ingest_blocking(doc("old", "alpha")).unwrap();
+        assert_eq!(store.bookmark().unwrap(), None);
+        let batch = WriteBatch {
+            deletes: vec!["old".into(), "never".into()],
+            documents: vec![doc("new", "bravo")],
+            bookmark: Some(mark.clone()),
+        };
+        let result = store.write_batch_blocking(batch).unwrap();
+        assert_eq!(result.deleted, [true, false]);
+        assert_eq!(result.chunk_counts, [1]);
+        let oversized = WriteBatch {
+            documents: vec![doc("late", "charlie")],
+            bookmark: Some(vec![0; 1025]),
+            ..Default::default()
+        };
+        assert!(store.write_batch_blocking(oversized).is_err());
+        store.write_batch_blocking(WriteBatch::default()).unwrap();
+    }
+    let store = open(dir.path());
+    assert_eq!(store.bookmark().unwrap(), Some(mark));
+    assert_eq!(store.stats().unwrap().document_count, 1);
+    assert!(store.has_document("new".into()).unwrap());
 }
 
 #[test]
@@ -288,8 +320,8 @@ fn plaintext_default_preserves_existing_master_key_stores_and_snapshots() {
     {
         let mut config = writerslogic_warm::core::WarmConfig::default();
         config.security.encryption_enabled = true;
-        let core =
-            writerslogic_warm::WarmCore::new(1024, Some(legacy_path.clone()), Some(config)).unwrap();
+        let core = writerslogic_warm::WarmCore::new(1024, Some(legacy_path.clone()), Some(config))
+            .unwrap();
         let document =
             serde_json::from_value(serde_json::json!({"id": "legacy", "text": "retained source"}))
                 .unwrap();
@@ -301,7 +333,9 @@ fn plaintext_default_preserves_existing_master_key_stores_and_snapshots() {
 
     let backup = dir.path().join("backup");
     let target = dir.path().join("restored");
-    store.snapshot_blocking(backup.display().to_string()).unwrap();
+    store
+        .snapshot_blocking(backup.display().to_string())
+        .unwrap();
     let restored = WarmStore::restore_blocking(
         backup.display().to_string(),
         target.display().to_string(),

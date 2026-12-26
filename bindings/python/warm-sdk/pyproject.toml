@@ -45,9 +45,6 @@ import-zep = ["zep-cloud>=2"]
 import-letta = ["letta-client>=0.1"]
 import-llamaindex = ["llama-index-core>=0.10"]
 import-langchain = ["langchain-core>=0.2", "faiss-cpu>=1.8"]
-fast = [
-    "orjson>=3.9",
-]
 
 [project.scripts]
 warm-import = "writerslogic_warm_sdk.importers.cli:main"

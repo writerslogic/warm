@@ -65,6 +65,8 @@ jobs:
         run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - name: Clippy, default features
         run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Declared operations exist in every binding
+        run: python3 scripts/ci/binding-parity.py --check
       - name: Generated TypeScript and JSON schemas
         run: bash scripts/check-generated.sh
 
@@ -136,7 +138,7 @@ jobs:
         with:
           shared-key: test-${{ matrix.set }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: nextest
       - name: Unit and integration tests
@@ -164,7 +166,7 @@ jobs:
           shared-key: test-default features
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: nextest
       - name: The default dependency tree holds no HTTP, TLS or socket client
@@ -211,7 +213,7 @@ jobs:
         with:
           shared-key: test-macos
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: nextest
       - name: Unit and integration tests
@@ -264,7 +266,7 @@ jobs:
         with:
           shared-key: test-windows
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: nextest
       - name: Diagnose Windows spill lifetimes
@@ -379,7 +381,7 @@ jobs:
           PYTHONPATH: .
         run: |
           uv run --no-project --python 3.11 --with 'httpx>=0.27' --with 'sniffio>=1.3' --with pytest pytest -q -rs tests
-          uv run --no-project --with 'httpx>=0.27' --with 'sniffio>=1.3' --with orjson --with pytest pytest -q -rs tests/test_client.py tests/test_transport.py tests/test_live_server.py
+          uv run --no-project --with 'httpx>=0.27' --with 'sniffio>=1.3' --with pytest pytest -q -rs tests/test_client.py tests/test_transport.py tests/test_live_server.py
       - name: LangChain contracts against the real server
         working-directory: bindings/python/warm-sdk
         env:

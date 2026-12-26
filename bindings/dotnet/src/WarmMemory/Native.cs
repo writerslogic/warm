@@ -206,6 +206,13 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "hms1_store_ingest")]
     internal static partial int StoreIngest(StoreHandle store, DocumentNative* documents, nuint count, uint* chunkCounts);
 
+    [LibraryImport(Library, EntryPoint = "hms1_store_write")]
+    internal static partial int StoreWrite(StoreHandle store, WarmStr* deleteIds, nuint deleteCount, DocumentNative* documents,
+        nuint documentCount, byte* bookmark, nuint bookmarkLength, int* deleted, uint* chunkCounts);
+
+    [LibraryImport(Library, EntryPoint = "hms1_store_bookmark")]
+    internal static partial int StoreBookmark(StoreHandle store, byte* buffer, nuint capacity, nuint* length, int* present);
+
     [LibraryImport(Library, EntryPoint = "hms1_store_search")]
     internal static partial int StoreSearch(StoreHandle store, WarmStr query, SearchOptionsNative* options, out IntPtr results);
 

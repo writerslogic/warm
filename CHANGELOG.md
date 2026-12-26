@@ -14,6 +14,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   `bookmark=` of `write_batch` in Python. `bookmark()` returns the last one. An application that
   indexes another store records its position there and resumes from it. Releases up to 0.8.2 refuse
   to open a store that has a bookmark; stores without one keep their format.
+- The C ABI (1.1), Go, Java, .NET, Swift and Kotlin bindings commit deletes, documents and a bookmark
+  as one atomic write, and read the bookmark back.
+- `warm-python` has `compact`, `flush`, `list_documents`, `delete`, `train_document_index`,
+  `maintain_indices`, `index_status`, `storage_health` and `explain_query`.
+- [Operations by language](docs/reference/bindings.md) lists every stable operation in each binding,
+  and CI fails when one disappears.
 - `scrub_every_compaction`, off by default: every file the engine store retires (journal
   generations, checkpoints, abandoned staging files and the text cache) is zeroed and synced before
   it is unlinked, at every compaction and checkpoint, so a later purge has no earlier copy it cannot
@@ -62,6 +68,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 - Retained journal history was unavailable for a store that had written a document checkpoint. It
   now starts from the checkpoint's documents, as it does after any other compaction.
+- A crash while a store encrypted under a master key was being created could leave a directory that
+  no longer opened, because `store.json` was written before the key. The key is now written first.
+  No acknowledged write was affected.
 - Stores created at the same moment with one new master key file could each write their own key, and
   every store but the last writer's could then not be opened. The first key written is now kept and
   the others use it.

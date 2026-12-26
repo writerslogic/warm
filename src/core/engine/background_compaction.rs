@@ -343,7 +343,7 @@ impl JobState {
             resource,
             published,
             write_amplification: (reclaimed > 0)
-                .then(|| progress.bytes_written as f64 / reclaimed as f64),
+                .then_some(progress.bytes_written as f64 / reclaimed as f64),
             progress,
             disk_bytes_before: before,
             disk_bytes_after: after,

@@ -533,6 +533,82 @@ impl PyWarm {
         to_py(py, &serde_json::to_value(results).map_err(err)?)
     }
 
+    /// Up to `limit` documents with ids at or after `start`, in id order. Resume after id `X`
+    /// with `start=X + "\0"`.
+    #[pyo3(signature = (start=None, limit=100))]
+    fn list_documents<'py>(
+        &self,
+        py: Python<'py>,
+        start: Option<&str>,
+        limit: usize,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let core = self.core()?;
+        let records = py
+            .detach(|| core.list_documents(start, limit))
+            .map_err(err)?;
+        to_py(py, &serde_json::to_value(records).map_err(err)?)
+    }
+
+    /// Deletes a vector stored by `memorize_vector` or a triplet; returns whether it existed.
+    fn delete(&self, py: Python<'_>, id: &str) -> PyResult<bool> {
+        let core = self.core()?;
+        py.detach(|| core.delete(id)).map_err(err)
+    }
+
+    /// Writes all state to durable storage.
+    fn flush(&self, py: Python<'_>) -> PyResult<()> {
+        let core = self.core()?;
+        py.detach(|| core.flush()).map_err(err)
+    }
+
+    /// Rewrites the journal without superseded and deleted records.
+    fn compact(&self, py: Python<'_>) -> PyResult<()> {
+        let core = self.core()?;
+        py.detach(|| core.compact()).map_err(err)
+    }
+
+    /// Trains the document vector index now instead of at its configured threshold.
+    fn train_document_index(&self, py: Python<'_>) -> PyResult<()> {
+        let core = self.core()?;
+        py.detach(|| core.train_document_index()).map_err(err)
+    }
+
+    /// Trains any vector index whose configured threshold has been reached. Returns the index
+    /// status.
+    fn maintain_indices<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let core = self.core()?;
+        let status = py.detach(|| core.maintain_indices()).map_err(err)?;
+        to_py(py, &serde_json::to_value(status).map_err(err)?)
+    }
+
+    /// Which vector indexes are trained, and which are due.
+    fn index_status<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let status = self.core()?.index_status();
+        to_py(py, &serde_json::to_value(status).map_err(err)?)
+    }
+
+    /// Format version, segment count and bytes used by the store.
+    fn storage_health<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let health = self.core()?.storage_health();
+        to_py(py, &serde_json::to_value(health).map_err(err)?)
+    }
+
+    /// How a vector query for `text` would be routed, without running it.
+    #[pyo3(signature = (text, k=10))]
+    fn explain_query<'py>(
+        &self,
+        py: Python<'py>,
+        text: &str,
+        k: u32,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let core = self.core()?;
+        let query = core.try_encode_text(text).map_err(err)?;
+        to_py(
+            py,
+            &serde_json::to_value(core.explain_query(&query, k)).map_err(err)?,
+        )
+    }
+
     /// The bookmark of the last committed batch that had one, or `None`. Read it before the
     /// documents: they then reflect at least the batches up to it. A purge that leaves no
     /// documents clears it.

@@ -1,0 +1,470 @@
+{
+  "bindings": {
+    "node": {
+      "title": "Node",
+      "sources": [
+        "index.d.ts"
+      ],
+      "scope": "^export declare class WarmMemorySystem \\{.*?^\\}",
+      "pattern": "^  (?:static )?([A-Za-z]+)\\("
+    },
+    "python": {
+      "title": "Python",
+      "sources": [
+        "src/bindings/python/warm.rs"
+      ],
+      "pattern": "^    fn ([a-z_]+)"
+    },
+    "c": {
+      "title": "C",
+      "sources": [
+        "bindings/c/include/writerslogic_warm.h"
+      ],
+      "pattern": "\\b(hms1_[a-z_0-9]+)\\("
+    },
+    "go": {
+      "title": "Go",
+      "sources": [
+        "bindings/go/warm.go"
+      ],
+      "pattern": "^func (?:\\(s \\*Store\\) )?([A-Z][A-Za-z]*)\\("
+    },
+    "java": {
+      "title": "Java",
+      "sources": [
+        "bindings/java/src/main/java/com/writerslogic/warm/Store.java"
+      ],
+      "pattern": "^    public (?:static )?[\\w<>\\[\\], ]+ (\\w+)\\("
+    },
+    "dotnet": {
+      "title": ".NET",
+      "sources": [
+        "bindings/dotnet/src/WarmMemory/Store.cs"
+      ],
+      "pattern": "^    public (?:static )?(?:unsafe )?[\\w<>\\[\\]?, ]+ (\\w+)\\("
+    },
+    "mobile": {
+      "title": "Swift and Kotlin",
+      "sources": [
+        "bindings/uniffi/src/lib.rs"
+      ],
+      "pattern": "^ *pub (?:async )?fn ([a-z_]+)"
+    }
+  },
+  "operations": {
+    "Open": {
+      "node": {
+        "absent": "The constructor `new WarmMemorySystem(...)` opens the store."
+      },
+      "python": {
+        "absent": "The constructor `Warm(...)` opens the store."
+      },
+      "c": "hms1_store_open",
+      "go": "Open",
+      "java": "open",
+      "dotnet": "Open",
+      "mobile": "open"
+    },
+    "Open read-only": {
+      "node": "openReadOnly",
+      "python": "open_read_only",
+      "c": {
+        "absent": "A read-only open is not in the C ABI yet."
+      },
+      "go": {
+        "absent": "A read-only open is not in the C ABI yet."
+      },
+      "java": {
+        "absent": "A read-only open is not in the C ABI yet."
+      },
+      "dotnet": {
+        "absent": "A read-only open is not in the C ABI yet."
+      },
+      "mobile": {
+        "absent": "A read-only open is not in the mobile binding yet."
+      }
+    },
+    "Close": {
+      "node": "close",
+      "python": "close",
+      "c": "hms1_store_close",
+      "go": "Close",
+      "java": "close",
+      "dotnet": {
+        "absent": "`Dispose` closes the store."
+      },
+      "mobile": "shutdown"
+    },
+    "Store documents": {
+      "node": "memorizeDocuments",
+      "python": "memorize_documents",
+      "c": "hms1_store_ingest",
+      "go": "Ingest",
+      "java": "ingest",
+      "dotnet": "Ingest",
+      "mobile": "ingest_batch"
+    },
+    "Atomic batch": {
+      "node": "writeBatch",
+      "python": "write_batch",
+      "c": "hms1_store_write",
+      "go": "Write",
+      "java": "write",
+      "dotnet": "Write",
+      "mobile": "write_batch"
+    },
+    "Read the bookmark": {
+      "node": "bookmark",
+      "python": "bookmark",
+      "c": "hms1_store_bookmark",
+      "go": "Bookmark",
+      "java": "bookmark",
+      "dotnet": "Bookmark",
+      "mobile": "bookmark"
+    },
+    "Search documents": {
+      "node": "searchDocuments",
+      "python": "search_documents",
+      "c": "hms1_store_search",
+      "go": "Search",
+      "java": "search",
+      "dotnet": "Search",
+      "mobile": "search"
+    },
+    "Delete a document": {
+      "node": "deleteDocument",
+      "python": "delete_document",
+      "c": "hms1_store_delete",
+      "go": "Delete",
+      "java": "delete",
+      "dotnet": "Delete",
+      "mobile": "delete_document"
+    },
+    "List documents": {
+      "node": "listDocuments",
+      "python": "list_documents",
+      "c": {
+        "absent": "Listing documents is not in the C ABI yet."
+      },
+      "go": {
+        "absent": "Listing documents is not in the C ABI yet."
+      },
+      "java": {
+        "absent": "Listing documents is not in the C ABI yet."
+      },
+      "dotnet": {
+        "absent": "Listing documents is not in the C ABI yet."
+      },
+      "mobile": {
+        "absent": "Listing documents is not in the mobile binding yet."
+      }
+    },
+    "Flush": {
+      "node": "flush",
+      "python": "flush",
+      "c": "hms1_store_flush",
+      "go": "Flush",
+      "java": "flush",
+      "dotnet": "Flush",
+      "mobile": {
+        "absent": "Every commit is durable when it returns, and `shutdown` closes the store."
+      }
+    },
+    "Compact": {
+      "node": "compact",
+      "python": "compact",
+      "c": "hms1_store_compact",
+      "go": "Compact",
+      "java": "compact",
+      "dotnet": "Compact",
+      "mobile": "compact"
+    },
+    "Maintain indexes": {
+      "node": "maintainIndices",
+      "python": "maintain_indices",
+      "c": "hms1_store_maintain",
+      "go": "Maintain",
+      "java": "maintain",
+      "dotnet": "Maintain",
+      "mobile": "train_index"
+    },
+    "Train the document index": {
+      "node": "trainDocumentIndex",
+      "python": "train_document_index",
+      "c": {
+        "absent": "Indexes train at their configured thresholds; `maintain` trains the ones that are due."
+      },
+      "go": {
+        "absent": "Indexes train at their configured thresholds; `maintain` trains the ones that are due."
+      },
+      "java": {
+        "absent": "Indexes train at their configured thresholds; `maintain` trains the ones that are due."
+      },
+      "dotnet": {
+        "absent": "Indexes train at their configured thresholds; `maintain` trains the ones that are due."
+      },
+      "mobile": "train_index"
+    },
+    "Snapshot": {
+      "node": {
+        "absent": "Snapshots come from `warm-admin` or `warm-server`, or a copy of the closed store."
+      },
+      "python": {
+        "absent": "Snapshots come from `warm-admin` or `warm-server`, or a copy of the closed store."
+      },
+      "c": "hms1_store_snapshot",
+      "go": "Snapshot",
+      "java": "snapshot",
+      "dotnet": "Snapshot",
+      "mobile": "snapshot"
+    },
+    "Storage statistics": {
+      "node": "storageHealth",
+      "python": "storage_health",
+      "c": "hms1_store_stats",
+      "go": "Stats",
+      "java": "stats",
+      "dotnet": "Stats",
+      "mobile": "stats"
+    },
+    "Index status": {
+      "node": "indexStatus",
+      "python": "index_status",
+      "c": {
+        "absent": "The store statistics include it."
+      },
+      "go": {
+        "absent": "The store statistics include it."
+      },
+      "java": {
+        "absent": "The store statistics include it."
+      },
+      "dotnet": {
+        "absent": "The store statistics include it."
+      },
+      "mobile": {
+        "absent": "The store statistics include it."
+      }
+    },
+    "Security status": {
+      "node": "securityStatus",
+      "python": "security_status",
+      "c": "hms1_store_security_status",
+      "go": "SecurityStatus",
+      "java": "securityStatus",
+      "dotnet": "SecurityStatus",
+      "mobile": {
+        "absent": "The store statistics include it."
+      }
+    },
+    "Explain a vector query": {
+      "node": "explainQuery",
+      "python": "explain_query",
+      "c": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "go": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "java": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "dotnet": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "mobile": {
+        "absent": "The mobile binding covers document storage and search only."
+      }
+    },
+    "Memory API": {
+      "node": "memoryCall",
+      "python": "memory_call",
+      "c": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "go": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "java": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "dotnet": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "mobile": {
+        "absent": "The mobile binding covers document storage and search only."
+      }
+    },
+    "History": {
+      "node": "queryHistory",
+      "python": "query_history",
+      "c": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "go": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "java": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "dotnet": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "mobile": {
+        "absent": "The mobile binding covers document storage and search only."
+      }
+    },
+    "Store a vector": {
+      "node": "memorizeVector",
+      "python": "memorize_vector",
+      "c": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "go": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "java": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "dotnet": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "mobile": {
+        "absent": "The mobile binding covers document storage and search only."
+      }
+    },
+    "Query by vector": {
+      "node": "queryVector",
+      "python": "query_vector",
+      "c": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "go": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "java": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "dotnet": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "mobile": {
+        "absent": "The mobile binding covers document storage and search only."
+      }
+    },
+    "Store a triplet": {
+      "node": "memorizeTriplet",
+      "python": "memorize_triplet",
+      "c": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "go": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "java": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "dotnet": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "mobile": {
+        "absent": "The mobile binding covers document storage and search only."
+      }
+    },
+    "Query a triplet": {
+      "node": "queryTriplet",
+      "python": "query_triplet",
+      "c": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "go": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "java": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "dotnet": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "mobile": {
+        "absent": "The mobile binding covers document storage and search only."
+      }
+    },
+    "Find an analogy": {
+      "node": "findAnalogy",
+      "python": "find_analogy",
+      "c": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "go": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "java": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "dotnet": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "mobile": {
+        "absent": "The mobile binding covers document storage and search only."
+      }
+    },
+    "Structural query": {
+      "node": "structuralQuery",
+      "python": "structural_query",
+      "c": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "go": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "java": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "dotnet": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "mobile": {
+        "absent": "The mobile binding covers document storage and search only."
+      }
+    },
+    "Add a relation": {
+      "node": "addRelation",
+      "python": "add_relation",
+      "c": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "go": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "java": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "dotnet": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "mobile": {
+        "absent": "The mobile binding covers document storage and search only."
+      }
+    },
+    "Traverse relations": {
+      "node": "traverse",
+      "python": "traverse",
+      "c": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "go": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "java": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "dotnet": {
+        "absent": "The C ABI and its wrappers cover document storage and search only."
+      },
+      "mobile": {
+        "absent": "The mobile binding covers document storage and search only."
+      }
+    }
+  }
+}

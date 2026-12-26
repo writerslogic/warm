@@ -580,6 +580,24 @@ fileprivate struct FfiConverterString: FfiConverter {
     }
 }
 
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterData: FfiConverterRustBuffer {
+    typealias SwiftType = Data
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Data {
+        let len: Int32 = try readInt(&buf)
+        return Data(try readBytes(&buf, count: Int(len)))
+    }
+
+    public static func write(_ value: Data, into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        writeBytes(&buf, value)
+    }
+}
+
 
 
 
@@ -588,6 +606,11 @@ fileprivate struct FfiConverterString: FfiConverter {
  * directory can be open once per process; opening it again fails with `StoreLocked`.
  */
 public protocol WarmStoreProtocol: AnyObject, Sendable {
+    
+    /**
+     * The last committed bookmark, if the store has one.
+     */
+    func bookmark() throws  -> Data?
     
     /**
      * Rewrites the journal to its live content. Optional: the store stays correct without it.
@@ -676,6 +699,16 @@ public protocol WarmStoreProtocol: AnyObject, Sendable {
      * Blocking form of `train_index`.
      */
     func trainIndexBlocking() throws 
+    
+    /**
+     * Applies a batch as one commit: after a crash the store has all of it or none of it.
+     */
+    func writeBatch(batch: WriteBatch) async throws  -> WriteResult
+    
+    /**
+     * Blocking form of `write_batch`.
+     */
+    func writeBatchBlocking(batch: WriteBatch) throws  -> WriteResult
     
 }
 /**
@@ -800,6 +833,18 @@ public static func restoreBlocking(snapshotPath: String, path: String, options: 
 }
     
 
+    
+    /**
+     * The last committed bookmark, if the store has one.
+     */
+open func bookmark()throws  -> Data?  {
+    return try  FfiConverterOptionData.lift(try rustCallWithError(FfiConverterTypeWarmError_lift) {
+        uniffiCallStatus in
+    uniffi_warm_mobile_fn_method_warmstore_bookmark(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
     
     /**
      * Rewrites the journal to its live content. Optional: the store stays correct without it.
@@ -1059,6 +1104,38 @@ open func trainIndexBlocking()throws   {try rustCallWithError(FfiConverterTypeWa
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
+}
+    
+    /**
+     * Applies a batch as one commit: after a crash the store has all of it or none of it.
+     */
+open func writeBatch(batch: WriteBatch)async throws  -> WriteResult  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_warm_mobile_fn_method_warmstore_write_batch(
+                        self.uniffiCloneHandle(),FfiConverterTypeWriteBatch_lower(batch)
+                )
+            },
+            pollFunc: ffi_warm_mobile_rust_future_poll_rust_buffer,
+            completeFunc: ffi_warm_mobile_rust_future_complete_rust_buffer,
+            freeFunc: ffi_warm_mobile_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeWriteResult_lift,
+            errorHandler: FfiConverterTypeWarmError_lift
+        )
+}
+    
+    /**
+     * Blocking form of `write_batch`.
+     */
+open func writeBatchBlocking(batch: WriteBatch)throws  -> WriteResult  {
+    return try  FfiConverterTypeWriteResult_lift(try rustCallWithError(FfiConverterTypeWarmError_lift) {
+        uniffiCallStatus in
+    uniffi_warm_mobile_fn_method_warmstore_write_batch_blocking(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeWriteBatch_lower(batch),uniffiCallStatus
+    )
+})
 }
     
 
@@ -1609,7 +1686,8 @@ public struct StoreOptions: Equatable, Hashable {
     public var dimensions: UInt32
     /**
      * Passphrase that encrypts the store (journal and chunk-text cache; Argon2id key derivation,
-     * AES-256-GCM). `None` stores plaintext. Fixed when the store is created. Use a random
+     * AES-256-GCM). `None` creates a plaintext store and can reopen an existing master-key
+     * store. Protection is fixed when the store is created. Use a random
      * secret from the platform keystore, not a short user-typed password.
      */
     public var encryptionKey: String?
@@ -1630,7 +1708,8 @@ public struct StoreOptions: Equatable, Hashable {
          */dimensions: UInt32 = UInt32(4096), 
         /**
          * Passphrase that encrypts the store (journal and chunk-text cache; Argon2id key derivation,
-         * AES-256-GCM). `None` stores plaintext. Fixed when the store is created. Use a random
+         * AES-256-GCM). `None` creates a plaintext store and can reopen an existing master-key
+         * store. Protection is fixed when the store is created. Use a random
          * secret from the platform keystore, not a short user-typed password.
          */encryptionKey: String? = nil, 
         /**
@@ -1811,6 +1890,147 @@ public func FfiConverterTypeStoreStats_lift(_ buf: RustBuffer) throws -> StoreSt
 #endif
 public func FfiConverterTypeStoreStats_lower(_ value: StoreStats) -> RustBuffer {
     return FfiConverterTypeStoreStats.lower(value)
+}
+
+
+/**
+ * Deletes and documents committed together: the deletes apply first, then the documents. At most
+ * 4096 together.
+ */
+public struct WriteBatch: Equatable, Hashable {
+    public var deletes: [String]
+    public var documents: [DocumentInput]
+    /**
+     * Up to 1024 opaque bytes stored with the batch, for example the position of an import.
+     * Absent leaves the stored one as it is. Releases up to 0.8.2 refuse to open a store that
+     * has one.
+     */
+    public var bookmark: Data?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(deletes: [String] = [], documents: [DocumentInput] = [], 
+        /**
+         * Up to 1024 opaque bytes stored with the batch, for example the position of an import.
+         * Absent leaves the stored one as it is. Releases up to 0.8.2 refuse to open a store that
+         * has one.
+         */bookmark: Data? = nil) {
+        self.deletes = deletes
+        self.documents = documents
+        self.bookmark = bookmark
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension WriteBatch: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWriteBatch: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WriteBatch {
+        return
+            try WriteBatch(
+                deletes: FfiConverterSequenceString.read(from: &buf), 
+                documents: FfiConverterSequenceTypeDocumentInput.read(from: &buf), 
+                bookmark: FfiConverterOptionData.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WriteBatch, into buf: inout [UInt8]) {
+        FfiConverterSequenceString.write(value.deletes, into: &buf)
+        FfiConverterSequenceTypeDocumentInput.write(value.documents, into: &buf)
+        FfiConverterOptionData.write(value.bookmark, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWriteBatch_lift(_ buf: RustBuffer) throws -> WriteBatch {
+    return try FfiConverterTypeWriteBatch.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWriteBatch_lower(_ value: WriteBatch) -> RustBuffer {
+    return FfiConverterTypeWriteBatch.lower(value)
+}
+
+
+/**
+ * What a `WriteBatch` did, in the order of its lists.
+ */
+public struct WriteResult: Equatable, Hashable {
+    /**
+     * Whether each deleted id existed.
+     */
+    public var deleted: [Bool]
+    /**
+     * The chunks stored for each document.
+     */
+    public var chunkCounts: [UInt32]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Whether each deleted id existed.
+         */deleted: [Bool], 
+        /**
+         * The chunks stored for each document.
+         */chunkCounts: [UInt32]) {
+        self.deleted = deleted
+        self.chunkCounts = chunkCounts
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension WriteResult: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWriteResult: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WriteResult {
+        return
+            try WriteResult(
+                deleted: FfiConverterSequenceBool.read(from: &buf), 
+                chunkCounts: FfiConverterSequenceUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: WriteResult, into buf: inout [UInt8]) {
+        FfiConverterSequenceBool.write(value.deleted, into: &buf)
+        FfiConverterSequenceUInt32.write(value.chunkCounts, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWriteResult_lift(_ buf: RustBuffer) throws -> WriteResult {
+    return try FfiConverterTypeWriteResult.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWriteResult_lower(_ value: WriteResult) -> RustBuffer {
+    return FfiConverterTypeWriteResult.lower(value)
 }
 
 
@@ -2075,13 +2295,13 @@ public struct FfiConverterTypeWarmError: FfiConverterRustBuffer {
         case let .MutationCommitted(details):
             writeInt(&buf, Int32(9))
             FfiConverterString.write(details, into: &buf)
-
-
+            
+        
         case let .MutationUncertain(details):
             writeInt(&buf, Int32(10))
             FfiConverterString.write(details, into: &buf)
-
-
+            
+        
         case .Closed:
             writeInt(&buf, Int32(11))
         
@@ -2200,6 +2420,30 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterString.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionData: FfiConverterRustBuffer {
+    typealias SwiftType = Data?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterData.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterData.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -2394,6 +2638,31 @@ fileprivate struct FfiConverterSequenceDouble: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterDouble.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceBool: FfiConverterRustBuffer {
+    typealias SwiftType = [Bool]
+
+    public static func write(_ value: [Bool], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterBool.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Bool] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Bool]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterBool.read(from: &buf))
         }
         return seq
     }
@@ -2614,6 +2883,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_warm_mobile_checksum_func_chunk_document() != 53939) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_warm_mobile_checksum_method_warmstore_bookmark() != 22742) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_warm_mobile_checksum_method_warmstore_compact() != 62100) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2663,6 +2935,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_warm_mobile_checksum_method_warmstore_train_index_blocking() != 20893) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_warm_mobile_checksum_method_warmstore_write_batch() != 51395) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_warm_mobile_checksum_method_warmstore_write_batch_blocking() != 64111) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_warm_mobile_checksum_constructor_warmstore_open() != 7829) {

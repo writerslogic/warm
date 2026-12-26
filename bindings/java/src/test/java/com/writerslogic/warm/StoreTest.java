@@ -3,6 +3,7 @@
 
 package com.writerslogic.warm;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -91,6 +92,30 @@ class StoreTest {
     void versions() {
         assertEquals(Native.ABI_MAJOR, Store.abiVersion()[0]);
         assertFalse(Store.nativeVersion().isEmpty());
+    }
+
+    @Test
+    void writeCommitsABookmark() {
+        byte[] mark = {0, (byte) 0xff, 7};
+        try (Store store = Store.open(tmp.resolve("write"), 2048)) {
+            seed(store);
+            assertNull(store.bookmark());
+            WriteResult result = store.write(List.of("fox", "never"),
+                    List.of(Document.of("harbor", "Boats rest in the harbor.")), mark);
+            assertArrayEquals(new boolean[] {true, false}, result.deleted());
+            assertArrayEquals(new int[] {1}, result.chunkCounts());
+            assertThrows(WarmException.class, () -> store.write(List.of(),
+                    List.of(Document.of("late", "must not be stored")), new byte[Store.MAX_BOOKMARK_BYTES + 1]));
+            store.write(List.of("rust"), List.of(), null);
+        }
+        try (Store store = Store.open(tmp.resolve("write"), 2048)) {
+            assertArrayEquals(mark, store.bookmark());
+            assertTrue(store.delete("harbor"));
+            assertFalse(store.delete("fox"));
+            assertFalse(store.delete("late"));
+            store.write(List.of(), List.of(), new byte[0]);
+            assertArrayEquals(new byte[0], store.bookmark());
+        }
     }
 
     @Test

@@ -2,7 +2,8 @@
 
 Generated reference lives under [API](../api/index.md): rustdoc for the Rust crate, typedoc for the
 embedded Node package, the HTTP contract from `openapi.json`, the C header and the Python SDK. This
-page says which surface to use and lists the Cargo features.
+page says which surface to use and lists the Cargo features; [operations by language](bindings.md)
+compares the names.
 
 ## Surfaces
 
@@ -13,7 +14,7 @@ page says which surface to use and lists the Cargo features.
 | HTTP (`warm-server`) | Multi-process or remote access, any language | `/api/v1/documents`, `/api/v1/query`, `/api/v1/search`, memory endpoints; see [server](../server/index.md) and [errors](../server/errors.md) |
 | JavaScript client (`warm-sdk` on npm) | Calling `warm-server` from JavaScript or TypeScript | `WarmClient`, `.memory` |
 | Python client (`warm-sdk` on PyPI) | Calling `warm-server` from Python | `WarmClient`, `.memory.remember_many`, `.memory.recall`, importers |
-| Python native (`warm-python`) | In-process vector indexes and phase vectors, and the `Warm` class from 0.7.0 | `writerslogic_warm.Warm` |
+| Python native (`warm-python`) | The same engine in Python, in process, with standalone vector indexes and phase vectors | `writerslogic_warm.Warm` |
 | MCP (`warm-mcp`) | Agent and editor integration | memory tools over stdio or streamable HTTP |
 | C ABI | Go, Java and .NET bindings | `hms1_*` symbols; check `hms1_abi_version()` |
 
@@ -55,6 +56,8 @@ the index up to it. After a crash the index has both or neither.
 | Rust | `WarmCore::write_batch_bookmarked(Vec<BatchOp>, &IngestOptions, &[u8]) -> Vec<BatchResult>` | `WarmCore::bookmark() -> Option<Vec<u8>>` |
 | Node | `await sys.writeBatch(ops, buffer)` | `await sys.bookmark()` returns a `Buffer` or `null` |
 | Python | `warm.write_batch(ops, bookmark=b"...")` | `warm.bookmark()` returns `bytes` or `None` |
+| C | `hms1_store_write(store, delete_ids, n, documents, m, bookmark, len, deleted, chunk_counts)` | `hms1_store_bookmark` |
+| Go, Java, .NET, Swift, Kotlin | `Write` or `write_batch` with deletes, documents and a bookmark | `Bookmark` or `bookmark` |
 
 ```rust
 let done = core.bookmark().map_or(0, |b| u64::from_be_bytes(b.try_into().unwrap()));

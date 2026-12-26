@@ -29,6 +29,20 @@ final class WarmMemoryTests: XCTestCase {
         try store.searchBlocking(query: query, options: options).map(\.documentId)
     }
 
+    func testBatchCommitsWithItsBookmark() throws {
+        let store = try open()
+        _ = try store.ingestBlocking(input: DocumentInput(id: "old", text: "alpha"))
+        XCTAssertNil(try store.bookmark())
+        let mark = Data([0, 0xff, 7])
+        let added = DocumentInput(id: "new", text: "bravo")
+        let result = try store.writeBatchBlocking(
+            batch: WriteBatch(deletes: ["old", "never"], documents: [added], bookmark: mark))
+        XCTAssertEqual(result.deleted, [true, false])
+        XCTAssertEqual(result.chunkCounts, [1])
+        XCTAssertEqual(try store.bookmark(), mark)
+        XCTAssertEqual(try ids(store, "bravo"), ["new"])
+    }
+
     func testIngestSearchDeleteAndReopen() throws {
         var store: WarmStore? = try open()
         XCTAssertEqual(try store!.ingestBlocking(input: DocumentInput(id: "a", text: "the quick brown fox")), 1)

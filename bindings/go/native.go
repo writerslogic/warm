@@ -43,7 +43,7 @@ func (p *pins) release() {
 // calloc returns zeroed C memory freed by release.
 func (p *pins) calloc(ptr unsafe.Pointer) unsafe.Pointer {
 	if ptr == nil {
-		panic("hms: C allocation failed")
+		panic("warm: C allocation failed")
 	}
 	p.c = append(p.c, ptr)
 	return ptr

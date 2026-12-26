@@ -12,11 +12,18 @@ use writerslogic_warm::WarmCore;
 
 pub const DIM: u32 = 4096;
 
+/// A store below a directory of this name is encrypted under its master key, in the child and the parent alike.
+pub const ENCRYPTED: &str = "encrypted";
+
 pub fn open(path: &Path) -> anyhow::Result<Memory> {
+    let mut config = writerslogic_warm::core::WarmConfig::unencrypted();
+    if path.components().any(|part| part.as_os_str() == ENCRYPTED) {
+        config.security.plaintext = false;
+    }
     let core = Arc::new(WarmCore::new(
         DIM,
         Some(path.display().to_string()),
-        Some(writerslogic_warm::core::WarmConfig::unencrypted()),
+        Some(config),
     )?);
     Ok(Memory::new(core).with_clock(Arc::new(ManualClock::new(1))))
 }

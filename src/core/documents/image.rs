@@ -31,7 +31,7 @@ use std::sync::Arc;
 use anyhow::{bail, ensure, Context, Result};
 
 use super::binary::{put_bytes, put_varint, Reader};
-use super::impact::WindowBounds;
+use super::impact::{prefetch, WindowBounds};
 use super::index::{DocumentStore, StoreIdentity};
 use super::lists::{Cursor, ListRef, RankTable, RANKED_RUNS, RUN_BLOCKS};
 use super::packed_terms::StoredTerms;
@@ -58,6 +58,7 @@ pub(crate) fn known_magic(magic: &[u8]) -> bool {
 }
 mod champions;
 mod derived;
+mod ranges;
 pub(super) use champions::{Champions, CHAMPIONS};
 mod merge;
 mod weighted;
@@ -960,6 +961,10 @@ pub(crate) struct ServingImage {
     union_windows: Box<[(usize, WindowBounds)]>,
     /// Champion postings of the longest lists, set at open.
     champions: champions::ChampionIndex,
+    /// Range bounds of the longest lists, set at open.
+    ranges: ranges::RangeIndex,
+    /// Per slot, the class of its word count the multi-term ranker bounds by.
+    fine_classes: std::sync::OnceLock<Vec<u8>>,
 }
 
 /// Where a chunk's text is.
@@ -1163,6 +1168,8 @@ impl ServingImage {
             decoded: DecodedBlocks::default(),
             union_windows: Box::default(),
             champions: champions::ChampionIndex::default(),
+            ranges: ranges::RangeIndex::default(),
+            fine_classes: std::sync::OnceLock::new(),
         };
         if text_blocks {
             image.text_stream()?;
@@ -1568,6 +1575,40 @@ impl ServingImage {
         // SAFETY: `check_documents` verified at open that the whole id section is UTF-8 and
         // that every document's span lies on character boundaries; a checkpoint is immutable.
         unsafe { std::str::from_utf8_unchecked(&ids[start..end]) }
+    }
+
+    /// The hits of ranked `(score, slot)` pairs. Each hit's id is three loads that depend on one
+    /// another, so every step loads for a group of hits before the next step reads.
+    pub(super) fn hits(&self, ranked: &[(f64, u32)]) -> Vec<super::LexicalHit> {
+        const GROUP: usize = 32;
+        let slots = self.section(Section::Slots);
+        let offsets = self.section(Section::IdOffsets);
+        let ids = self.section(Section::Ids);
+        let mut hits = Vec::with_capacity(ranked.len());
+        for group in ranked.chunks(GROUP) {
+            for &(_, slot) in group {
+                prefetch(slots, slot as usize * SLOT_BYTES);
+            }
+            for &(_, slot) in group {
+                let (_, ordinal, _) = self.slot(slot as usize);
+                prefetch(offsets, 4 * ordinal as usize);
+            }
+            for &(_, slot) in group {
+                let (_, ordinal, _) = self.slot(slot as usize);
+                if ordinal != FREE {
+                    prefetch(ids, self.span(Section::IdOffsets, ordinal as usize).0);
+                }
+            }
+            hits.extend(group.iter().map(|&(score, slot)| {
+                let (id, chunk_index) = self.slot_order(slot as usize);
+                super::LexicalHit {
+                    document_id: id.to_owned(),
+                    chunk_index,
+                    score,
+                }
+            }));
+        }
+        hits
     }
 
     /// The tie order of `slot` as one integer. Ids ascend with ordinals (checked at open), so
@@ -2275,6 +2316,13 @@ impl ServingImage {
         })
     }
 
+    /// Per slot the class of its word count that [`super::impact::slot_classes`] gives, computed
+    /// once by the first query that ranks through them.
+    pub(super) fn fine_classes(&self) -> &[u8] {
+        self.fine_classes
+            .get_or_init(|| super::impact::slot_classes(self.word_counts()))
+    }
+
     /// Per slot its word count, `u16::MAX` for counts that do not fit (read the slot table then):
     /// a table a sixth the size of the slot table, so it stays in cache where the slot table
     /// does not.
@@ -2531,6 +2579,10 @@ impl LexicalSource for ServingImage {
             return ("", index as usize);
         }
         (self.id(ordinal as usize), index as usize)
+    }
+
+    fn hits(&self, ranked: &[(f64, u32)]) -> Vec<super::LexicalHit> {
+        ServingImage::hits(self, ranked)
     }
 
     fn slot_tie_key(&self, slot: usize) -> Option<u64> {

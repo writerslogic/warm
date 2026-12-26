@@ -22,7 +22,7 @@ PACKAGES = [
     ("warm-claude-tool-npm", "npm", "@writerslogic/warm-claude-tool", "https://www.npmjs.com/package/@writerslogic/warm-claude-tool",
      "Backend for Anthropic's client-side memory tool (`memory_20250818`)"),
     ("warm-python", "PyPI", "warm-python", "https://pypi.org/project/warm-python/",
-     "Native Python bindings: vector search and vector-symbolic algebra"),
+     "Native engine for Python: local document search, the memory API and vector search, in process"),
     ("warm-models", "PyPI", "warm-models", "https://pypi.org/project/warm-models/",
      "Offline embedding model pack for `warm-python`"),
     ("warm-sdk-pypi", "PyPI", "warm-sdk", "https://pypi.org/project/warm-sdk/",
@@ -49,7 +49,8 @@ NOTES = (
 
 # README path -> key of the package it is published as
 READMES = {
-    "README.md": "warm-memory",
+    "README.md": "warm-rust",
+    "npm/README.md": "warm-memory",
     "bindings/js/warm-sdk/README.md": "warm-sdk-npm",
     "integrations/mcp/npm/README.md": "warm-mcp-npm",
     "integrations/claude-memory-tool/typescript/README.md": "warm-claude-tool-npm",

@@ -117,6 +117,62 @@ public sealed class Store : IDisposable
     public Task<uint[]> IngestAsync(IReadOnlyList<Document> documents, CancellationToken cancellationToken = default) =>
         Run(() => Ingest(documents), cancellationToken);
 
+    /// <summary>The size limit of a <see cref="Write"/> bookmark.</summary>
+    public const int MaxBookmarkBytes = 1024;
+
+    /// <summary>
+    /// Deletes <paramref name="deletes"/>, then stores <paramref name="documents"/> and
+    /// <paramref name="bookmark"/>, as one atomic write: after a crash the store has all of it or none
+    /// of it. At most 4096 deletes and documents together.
+    /// </summary>
+    /// <param name="deletes">Document ids to delete.</param>
+    /// <param name="documents">Documents to add or replace.</param>
+    /// <param name="bookmark">
+    /// Up to <see cref="MaxBookmarkBytes"/> opaque bytes, for example the position of an import; null
+    /// leaves the stored one as it is. Releases up to 0.8.2 refuse to open a store that has one.
+    /// </param>
+    public unsafe WriteResult Write(IReadOnlyList<string> deletes, IReadOnlyList<Document> documents, byte[]? bookmark = null)
+    {
+        ArgumentNullException.ThrowIfNull(deletes);
+        ArgumentNullException.ThrowIfNull(documents);
+        using var arena = new Arena();
+        var ids = (WarmStr*)arena.Alloc(NativeArrayBytes(deletes.Count, (nuint)sizeof(WarmStr), nameof(deletes)));
+        for (int i = 0; i < deletes.Count; i++) ids[i] = arena.Str(deletes[i]);
+        var native = (DocumentNative*)arena.Alloc(
+            NativeArrayBytes(documents.Count, (nuint)sizeof(DocumentNative), nameof(documents)));
+        for (int i = 0; i < documents.Count; i++) native[i] = arena.Document(documents[i]);
+        byte* mark = null;
+        if (bookmark is not null)
+        {
+            mark = (byte*)arena.Alloc((nuint)bookmark.Length);
+            bookmark.CopyTo(new Span<byte>(mark, bookmark.Length));
+        }
+        var deleted = new int[deletes.Count];
+        var counts = new uint[documents.Count];
+        fixed (int* deletedPtr = deleted)
+        fixed (uint* countsPtr = counts)
+        {
+            Check(Native.StoreWrite(_handle, ids, (nuint)deletes.Count, native, (nuint)documents.Count, mark,
+                (nuint)(bookmark?.Length ?? 0), deletedPtr, countsPtr));
+        }
+        return new WriteResult(Array.ConvertAll(deleted, d => d == 1), counts);
+    }
+
+    /// <inheritdoc cref="Write"/>
+    public Task<WriteResult> WriteAsync(IReadOnlyList<string> deletes, IReadOnlyList<Document> documents,
+        byte[]? bookmark = null, CancellationToken cancellationToken = default) =>
+        Run(() => Write(deletes, documents, bookmark), cancellationToken);
+
+    /// <summary>The last committed bookmark, or null when the store has none.</summary>
+    public unsafe byte[]? Bookmark()
+    {
+        var buffer = stackalloc byte[MaxBookmarkBytes];
+        nuint length = 0;
+        int present = 0;
+        Check(Native.StoreBookmark(_handle, buffer, MaxBookmarkBytes, &length, &present));
+        return present == 0 ? null : new Span<byte>(buffer, (int)length).ToArray();
+    }
+
     /// <summary>Hybrid lexical (BM25) and, with an embedding, semantic search.</summary>
     public unsafe IReadOnlyList<SearchResult> Search(string query, SearchOptions? options = null)
     {

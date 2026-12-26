@@ -266,6 +266,34 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
+    public void WriteCommitsABookmark()
+    {
+        var dir = Dir("write");
+        byte[] mark = { 0, 0xff, 7 };
+        using (var store = Store.Open(dir, 2048))
+        {
+            Seed(store);
+            Assert.Null(store.Bookmark());
+            var result = store.Write(new[] { "fox", "never" },
+                new[] { new Document("harbor", "Boats rest in the harbor.") }, mark);
+            Assert.Equal(new[] { true, false }, result.Deleted);
+            Assert.Equal(new uint[] { 1 }, result.ChunkCounts);
+            Assert.Throws<WarmException>(() => store.Write(Array.Empty<string>(),
+                new[] { new Document("late", "must not be stored") }, new byte[Store.MaxBookmarkBytes + 1]));
+            store.Write(new[] { "rust" }, Array.Empty<Document>());
+        }
+        using (var store = Store.Open(dir, 2048))
+        {
+            Assert.Equal(mark, store.Bookmark());
+            Assert.True(store.Delete("harbor"));
+            Assert.False(store.Delete("fox"));
+            Assert.False(store.Delete("late"));
+            store.Write(Array.Empty<string>(), Array.Empty<Document>(), Array.Empty<byte>());
+            Assert.Equal(Array.Empty<byte>(), store.Bookmark());
+        }
+    }
+
+    [Fact]
     public async Task AsyncAndConcurrentUse()
     {
         using var store = await Store.OpenAsync(Dir("mt"), 2048);

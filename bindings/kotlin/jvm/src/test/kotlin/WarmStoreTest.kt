@@ -6,6 +6,7 @@ import com.writerslogic.warm.WarmException
 import com.writerslogic.warm.WarmStore
 import com.writerslogic.warm.SearchOptions
 import com.writerslogic.warm.StoreOptions
+import com.writerslogic.warm.WriteBatch
 import com.writerslogic.warm.chunkDocument
 import java.io.File
 import java.nio.file.Files
@@ -17,6 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -56,6 +58,26 @@ class WarmStoreTest {
         assertEquals(1uL, reopened.stats().documentCount)
         assertEquals(listOf("b"), reopened.ids("turtle"))
         assertTrue(reopened.ids("fox").isEmpty())
+        reopened.shutdown()
+    }
+
+    @Test
+    fun batchCommitsWithItsBookmark() {
+        val store = open()
+        store.ingestBlocking(DocumentInput(id = "old", text = "alpha"))
+        assertNull(store.bookmark())
+        val mark = byteArrayOf(0, -1, 7)
+        val result = store.writeBatchBlocking(
+            WriteBatch(listOf("old", "never"), listOf(DocumentInput(id = "new", text = "bravo")), mark),
+        )
+        assertEquals(listOf(true, false), result.deleted)
+        assertEquals(listOf(1u), result.chunkCounts)
+        store.writeBatchBlocking(WriteBatch(deletes = listOf("never")))
+        store.shutdown()
+
+        val reopened = open()
+        assertContentEquals(mark, reopened.bookmark())
+        assertEquals(listOf("new"), reopened.ids("bravo"))
         reopened.shutdown()
     }
 

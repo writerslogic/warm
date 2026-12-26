@@ -37,7 +37,7 @@ pub use types::*;
 use std::os::raw::c_char;
 
 /// The ABI version, packed as `major << 16 | minor << 8 | patch`.
-pub const WARM_ABI_VERSION: u32 = 0x01_00_00;
+pub const WARM_ABI_VERSION: u32 = 0x01_01_00;
 /// The ABI major version, equal to the numeric suffix of the `hms1_` symbols.
 pub const WARM_ABI_MAJOR: u32 = 1;
 

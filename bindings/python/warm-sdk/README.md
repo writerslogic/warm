@@ -21,7 +21,7 @@ stores vectors you supply and exposes document and query endpoints. See the
 | npm | [`warm-sdk`](https://www.npmjs.com/package/warm-sdk) | HTTP client for a running WARM service |
 | npm | [`warm-mcp`](https://www.npmjs.com/package/warm-mcp) | MCP server launcher: persistent local memory for MCP clients |
 | npm | [`@writerslogic/warm-claude-tool`](https://www.npmjs.com/package/@writerslogic/warm-claude-tool) | Backend for Anthropic's client-side memory tool (`memory_20250818`) |
-| PyPI | [`warm-python`](https://pypi.org/project/warm-python/) | Native Python bindings: vector search and vector-symbolic algebra |
+| PyPI | [`warm-python`](https://pypi.org/project/warm-python/) | Native engine for Python: local document search, the memory API and vector search, in process |
 | PyPI | [`warm-models`](https://pypi.org/project/warm-models/) | Offline embedding model pack for `warm-python` |
 | PyPI | **[`warm-sdk`](https://pypi.org/project/warm-sdk/)** (this package) | HTTP client and agent-framework adapters for a running WARM service |
 | PyPI | [`warm-integrations`](https://pypi.org/project/warm-integrations/) | Agent and RAG framework adapters for Python |
@@ -76,7 +76,6 @@ client.close()
 | `smolagents` | `smolagents>=1.26.0` | `WarmSearchTool` |
 | `pydantic-ai` | `pydantic-ai-slim>=2.64.0` | add your provider extra, e.g. `pydantic-ai-slim[openai]` |
 | `llamaindex` | `llama-index-core>=0.10.0` | |
-| `fast` | `orjson>=3.9` | cheaper request encoding for embeddings |
 | `import-*` | one source library each | used by `warm-import` |
 
 Extras bring their own dependency trees; audit the environment you deploy. See the [dependency security notes](https://github.com/writerslogic/warm/blob/main/docs/SECURITY.md#optional-python-integration-dependencies).

@@ -3,9 +3,9 @@
 //! Writes the checkpoint of a checkpoint plus the live store written since, or of a live store
 //! alone, as a stream: term dictionaries merge in term order, the checkpoint's documents and
 //! posting lists of terms the live store lacks are copied as bytes, and every section goes to a
-//! block-addressed run ([`BlockWriter`]) instead of a buffer. Nothing larger than the live
-//! store, one posting list and one document record is held at once, however large the
-//! checkpoint is. The result is byte-for-byte the checkpoint [`super::encode`] writes for the
+//! block-addressed run ([`BlockWriter`]) instead of a buffer. Posting lists are encoded a round at a
+//! time ([`ROUND_POSTINGS`]) and written in term order: nothing larger than the live store, one
+//! round and the longest list is held at once, however large the checkpoint is. The result is byte-for-byte the checkpoint [`super::encode`] writes for the
 //! store holding both sets of documents (`tests::merged_checkpoint_equals_the_whole_encoding`).
 //! The merge writes a version 4 checkpoint and needs a version 4 base with no dead documents, so it applies to a store
 //! written once and extended by inserts; anything else keeps its in-memory path.
@@ -13,6 +13,7 @@
 use std::path::Path;
 
 use anyhow::{ensure, Context, Result};
+use rayon::prelude::*;
 
 use super::{
     append_skips, encode_document, put_bytes, put_varint, DocumentStore, PositionPacker, Reader,
@@ -23,6 +24,7 @@ use super::{
 use super::{u32_at, Section};
 use crate::core::documents::lists::{Cursor, ListRef, NO_DOC};
 use crate::core::documents::postings::{BlockInfo, CheckpointPacker};
+use crate::core::documents::search::LexicalSource;
 use crate::core::durable_file::{BlockWriter, Spool};
 
 /// Pages of the mapped checkpoint are released after this many bytes of it were read.
@@ -195,124 +197,229 @@ impl Streams<'_> {
     }
 }
 
-/// Merges one form's terms. `None` when an offset exceeds the format.
+/// Postings whose lists are encoded before any is written, and the terms: what a merge holds
+/// beside its inputs.
+const ROUND_POSTINGS: usize = 1 << 21;
+const ROUND_TERMS: usize = 1 << 16;
+/// Postings each task encodes at least.
+const TASK_POSTINGS: usize = 1 << 14;
+
+/// The encoded lists of consecutive terms: one buffer per run, and each term's ends there.
+#[derive(Default)]
+struct Encoded {
+    postings: Vec<u8>,
+    skips: Vec<u8>,
+    positions: Vec<u8>,
+    ends: Vec<[usize; 3]>,
+    /// No list held a posting of frequency zero.
+    positive: bool,
+}
+
+/// What every task of a form's merge reads.
+struct FormMerge<'a> {
+    store: &'a DocumentStore,
+    split: usize,
+    order: Option<&'a SlotOrder>,
+    /// Word count by slot of the merged checkpoint, for the impact bounds.
+    words: &'a (dyn Fn(usize) -> u32 + Sync),
+    positional: bool,
+}
+
+impl<'a> FormMerge<'a> {
+    /// Whether the checkpoint's bytes of the term go to the merged checkpoint as they are.
+    fn copies(&self, term: &MergedTerm<'_>) -> bool {
+        self.order.is_none() && term.live.is_none()
+    }
+
+    /// `None` when an offset exceeds the format. A copied term adds nothing.
+    fn encode(&self, terms: &[MergedTerm<'a>]) -> Result<Option<Encoded>> {
+        let mut encoded = Encoded {
+            positive: true,
+            ..Encoded::default()
+        };
+        let words = |slot: usize| (self.words)(slot);
+        let mut packer = CheckpointPacker::with_info(true, &words, true);
+        let mut placed = PositionPacker::new();
+        let mut scratch = Vec::new();
+        let mut moved: Vec<(u32, u32, &[u8])> = Vec::new();
+        for term in terms {
+            if !self.copies(term) {
+                scratch.clear();
+                placed.reset();
+                moved.clear();
+                let mut failure = false;
+                {
+                    let mut push = |slot: usize, frequency: u32, bytes: &'a [u8]| {
+                        if let Some(order) = self.order {
+                            moved.push((order.map[slot], frequency, bytes));
+                        } else {
+                            packer.push(slot, frequency, &mut scratch);
+                            if self.positional {
+                                placed.push(bytes);
+                            }
+                        }
+                    };
+                    if let Some(b) = &term.base {
+                        let mut cursor = Cursor::open(ListRef {
+                            bytes: b.bytes,
+                            count: b.count,
+                            skips: b.skips,
+                            positions: b.positions,
+                        });
+                        while cursor.doc() != NO_DOC {
+                            let bytes = if self.positional {
+                                cursor.position_bytes()
+                            } else {
+                                &[]
+                            };
+                            push(cursor.doc() as usize, cursor.frequency(), bytes);
+                            cursor.next();
+                        }
+                    }
+                    if let Some(list) = term.live {
+                        encoded.positive &= list.positive_len() == list.len();
+                        list.for_each_with_ordinal(|slot, frequency, ordinal| {
+                            let source = self
+                                .positional
+                                .then(|| self.store.position_source(slot).filter(|_| ordinal > 0));
+                            let bytes = match source {
+                                Some(Some(source)) => source.bytes(ordinal as usize - 1),
+                                Some(None) => {
+                                    failure = true;
+                                    &[]
+                                }
+                                None => &[],
+                            };
+                            push(self.split + slot, frequency, bytes);
+                        });
+                    }
+                }
+                ensure!(!failure, "positional posting lacks its positions");
+                moved.sort_unstable_by_key(|posting| posting.0);
+                for &(slot, frequency, bytes) in &moved {
+                    packer.push(slot as usize, frequency, &mut scratch);
+                    if self.positional {
+                        placed.push(bytes);
+                    }
+                }
+                packer.finish(&mut scratch);
+                let infos: Vec<BlockInfo> = packer.take_infos();
+                if !placed.finish()
+                    || u32::try_from(scratch.len()).is_err()
+                    || !append_skips(
+                        &infos,
+                        &placed.offsets,
+                        &scratch,
+                        term.count() as u64,
+                        &mut encoded.skips,
+                    )
+                {
+                    return Ok(None);
+                }
+                encoded.postings.extend_from_slice(&scratch);
+                encoded.positions.extend_from_slice(&placed.out);
+            }
+            encoded.ends.push([
+                encoded.postings.len(),
+                encoded.skips.len(),
+                encoded.positions.len(),
+            ]);
+        }
+        Ok(Some(encoded))
+    }
+
+    /// Encodes `terms` on every thread and writes them in order.
+    fn write(
+        &self,
+        terms: &[MergedTerm<'a>],
+        out: &mut FormWriter,
+        streams: &mut Streams<'_>,
+    ) -> Result<Option<()>> {
+        let mut tasks: Vec<&[MergedTerm<'a>]> = Vec::new();
+        let (mut start, mut weight) = (0, 0);
+        for (at, term) in terms.iter().enumerate() {
+            weight += if self.copies(term) {
+                1
+            } else {
+                1 + term.count()
+            };
+            if weight >= TASK_POSTINGS || at + 1 == terms.len() {
+                tasks.push(&terms[start..=at]);
+                (start, weight) = (at + 1, 0);
+            }
+        }
+        let encoded = tasks
+            .par_iter()
+            .map(|terms| self.encode(terms))
+            .collect::<Result<Vec<_>>>()?;
+        for (terms, encoded) in tasks.into_iter().zip(encoded) {
+            let Some(encoded) = encoded else {
+                return Ok(None);
+            };
+            streams.positive &= encoded.positive;
+            let mut start = [0; 3];
+            for (term, &end) in terms.iter().zip(&encoded.ends) {
+                let at = streams.lens();
+                let [postings, skips, positions] = match &term.base {
+                    Some(b) if self.copies(term) => [b.bytes, b.skips, b.positions],
+                    _ => [
+                        &encoded.postings[start[0]..end[0]],
+                        &encoded.skips[start[1]..end[1]],
+                        &encoded.positions[start[2]..end[2]],
+                    ],
+                };
+                start = end;
+                streams.postings.write(postings)?;
+                streams.skips.write(skips)?;
+                streams.positions.write(positions)?;
+                let count = term.count() as u64;
+                if out.push(term.term(), count, at, &streams.lens())?.is_none() {
+                    return Ok(None);
+                }
+            }
+        }
+        Ok(Some(()))
+    }
+}
+
+/// Merges one form's terms, with every posting moved to its slot in `order` when there is one:
+/// a list then is unpacked, sorted by new slot with its positions, and packed again. Without
+/// one, the checkpoint's lists of terms the live store lacks are copied as bytes. `None` when an
+/// offset exceeds the format.
 fn merge_form(
     base: Option<&ServingImage>,
     store: &DocumentStore,
     form: usize,
-    split: usize,
+    order: Option<&SlotOrder>,
+    words: &(dyn Fn(usize) -> u32 + Sync),
     out: &mut FormWriter,
     streams: &mut Streams<'_>,
 ) -> Result<Option<()>> {
-    let (terms, offsets, lists) = store.postings[form].sorted_terms();
-    let mut live = (0..lists.len())
-        .filter(|&i| !lists[i].is_empty())
-        .peekable();
-    let mut checkpoint = base.map(|image| BaseTerms::new(image, form));
-    let mut pending = match checkpoint.as_mut() {
-        Some(source) => source.next()?,
-        None => None,
+    let terms = store.postings[form].sorted_terms();
+    let merge = FormMerge {
+        store,
+        split: base.map_or(0, |image| image.slots),
+        order,
+        words,
+        positional: streams.positional,
     };
-    let positional = streams.positional;
-    let mut scratch = Vec::new();
-    let mut skip_scratch = Vec::new();
-    let mut read = 0usize;
-    // The impact bounds of a list come from the word count of each slot it holds: the checkpoint's
-    // for its own slots, the store's for those written since.
-    let slot_table = base.map_or(&[][..], |image| image.section(Section::Slots));
-    let words = |slot: usize| {
-        if slot < split {
-            u32_at(slot_table, slot * SLOT_BYTES)
-        } else {
-            DocumentStore::slot_word_count(store, slot - split)
+    let mut round: Vec<MergedTerm<'_>> = Vec::new();
+    let (mut postings, mut read) = (0usize, 0usize);
+    let mut fits = true;
+    for_each_merged_term(base, form, &terms, |term| {
+        if !fits {
+            return Ok(());
         }
-    };
-    let mut packer = CheckpointPacker::with_info(true, &words, true);
-    let mut placed = PositionPacker::new();
-    loop {
-        let live_term = live
-            .peek()
-            .map(|&i| &terms[offsets[i] as usize..offsets[i + 1] as usize]);
-        let order = match (&pending, live_term) {
-            (None, None) => break,
-            (Some(_), None) => std::cmp::Ordering::Less,
-            (None, Some(_)) => std::cmp::Ordering::Greater,
-            (Some(b), Some(l)) => b.term.as_slice().cmp(l),
-        };
-        let at = streams.lens();
-        let (term, count) = if order == std::cmp::Ordering::Less {
-            let b = pending.take().expect("ordered by a checkpoint term");
-            streams.postings.write(b.bytes)?;
-            streams.skips.write(b.skips)?;
-            streams.positions.write(b.positions)?;
-            read += b.bytes.len() + b.skips.len() + b.positions.len();
-            (b.term, u64::from(b.count))
-        } else {
-            let from_base = order == std::cmp::Ordering::Equal;
-            let base_term = from_base.then(|| pending.take().expect("equal terms"));
-            let i = live.next().expect("a live term");
-            scratch.clear();
-            skip_scratch.clear();
-            placed.reset();
-            if let Some(b) = &base_term {
-                let mut cursor = Cursor::open(ListRef {
-                    bytes: b.bytes,
-                    count: b.count,
-                    skips: b.skips,
-                    positions: b.positions,
-                });
-                while cursor.doc() != NO_DOC {
-                    packer.push(cursor.doc() as usize, cursor.frequency(), &mut scratch);
-                    if positional {
-                        placed.push(cursor.position_bytes());
-                    }
-                    cursor.next();
-                }
-                read += b.bytes.len() + b.skips.len() + b.positions.len();
-            }
-            streams.positive &= lists[i].positive_len() == lists[i].len();
-            let mut failure = None;
-            lists[i].for_each_with_ordinal(|slot, frequency, ordinal| {
-                packer.push(slot + split, frequency, &mut scratch);
-                if positional && failure.is_none() {
-                    match store
-                        .position_source(slot)
-                        .filter(|_| ordinal > 0)
-                        .map(|source| source.bytes(ordinal as usize - 1))
-                    {
-                        Some(bytes) => placed.push(bytes),
-                        None => failure = Some("positional posting lacks its positions"),
-                    }
-                }
-            });
-            ensure!(failure.is_none(), "{}", failure.unwrap_or_default());
-            packer.finish(&mut scratch);
-            let infos: Vec<BlockInfo> = packer.take_infos();
-            if !placed.finish() || u32::try_from(scratch.len()).is_err() {
-                return Ok(None);
-            }
-            let count =
-                lists[i].len() as u64 + base_term.as_ref().map_or(0, |b| u64::from(b.count));
-            if !append_skips(&infos, &placed.offsets, &scratch, count, &mut skip_scratch) {
-                return Ok(None);
-            }
-            streams.postings.write(&scratch)?;
-            streams.skips.write(&skip_scratch)?;
-            streams.positions.write(&placed.out)?;
-            let term = match base_term {
-                Some(b) => b.term,
-                None => terms[offsets[i] as usize..offsets[i + 1] as usize].to_vec(),
-            };
-            (term, count)
-        };
-        if out.push(&term, count, at, &streams.lens())?.is_none() {
-            return Ok(None);
-        }
-        if order != std::cmp::Ordering::Greater {
-            pending = match checkpoint.as_mut() {
-                Some(source) => source.next()?,
-                None => None,
-            };
+        postings += term.count();
+        read += term
+            .base
+            .as_ref()
+            .map_or(0, |b| b.bytes.len() + b.skips.len() + b.positions.len());
+        round.push(term);
+        if postings >= ROUND_POSTINGS || round.len() >= ROUND_TERMS {
+            fits = merge.write(&round, out, streams)?.is_some();
+            round.clear();
+            postings = 0;
             if read >= RELEASE_EVERY {
                 read = 0;
                 if let Some(image) = base {
@@ -320,8 +427,12 @@ fn merge_form(
                 }
             }
         }
+        Ok(())
+    })?;
+    if fits {
+        fits = merge.write(&round, out, streams)?.is_some();
     }
-    Ok(Some(()))
+    Ok(fits.then_some(()))
 }
 
 /// Streams the checkpoint of `base` (when there is one) plus `store` to `destination`, durably
@@ -375,15 +486,19 @@ pub(crate) fn merge(
         }
         words
     });
-    let new_word = |slot: usize| new_words[slot];
+    let table = base.map_or(&[][..], |image| image.section(Section::Slots));
+    let word = |slot: usize| {
+        if order.is_some() {
+            new_words[slot]
+        } else if slot < split {
+            u32_at(table, slot * SLOT_BYTES)
+        } else {
+            DocumentStore::slot_word_count(store, slot - split)
+        }
+    };
     for form in 0..2 {
         let mut out = FormWriter::new(directory)?;
-        let merged = match order {
-            Some(order) => {
-                merge_form_ordered(base, store, form, order, &new_word, &mut out, &mut streams)?
-            }
-            None => merge_form(base, store, form, split, &mut out, &mut streams)?,
-        };
+        let merged = merge_form(base, store, form, order, &word, &mut out, &mut streams)?;
         if merged.is_none() {
             return Ok(None);
         }
@@ -728,10 +843,14 @@ fn for_each_merged_term<'a>(
 
 /// Bytes [`bisection_order`] and the permuted [`merge`] hold beyond what a plain merge holds,
 /// from the counts alone: the forward index (`pairs` 4-byte entries and two offset arrays), the
-/// slot tables (owner, map, document slots, new word counts, the new slot table), the bisection's
-/// per-document arrays, and the longest list's postings sorted by new slot.
+/// slot tables (owner, map, document slots, new word counts, the new slot table), what the
+/// bisection holds (`reorder::order_bytes`), and one round's postings sorted by new slot.
 fn order_estimate(documents: usize, slots: usize, pairs: usize, longest: usize) -> usize {
-    pairs * 4 + documents * (2 * 8 + 4 + 4 + 16) + slots * (4 + 4 + 4 + 4 + 12) + longest * 24
+    pairs * 4
+        + documents * (2 * 8 + 4 + 12)
+        + crate::core::documents::reorder::order_bytes(documents, pairs)
+        + slots * (4 + 4 + 4 + 4 + 12)
+        + (longest + ROUND_POSTINGS) * 24
 }
 
 /// The slot order recursive graph bisection gives the merge of `base` and `store` (see
@@ -891,11 +1010,31 @@ pub(crate) fn bisection_order(
     }
     offsets[documents] = write;
     terms.truncate(write);
+    // Each document's words per chunk.
+    let mut words = vec![0u64; documents];
+    let mut chunks = vec![0u32; documents];
+    for (slot, &document) in owner.iter().enumerate() {
+        if document != u32::MAX {
+            words[document as usize] += match base {
+                Some(image) if slot < split => {
+                    u64::from(LexicalSource::slot_word_count(image, slot))
+                }
+                _ => u64::from(DocumentStore::slot_word_count(store, slot - split)),
+            };
+            chunks[document as usize] += 1;
+        }
+    }
+    let words = words
+        .into_iter()
+        .zip(chunks)
+        .map(|(words, chunks)| (words / u64::from(chunks.max(1))) as u32)
+        .collect();
     let order =
         crate::core::documents::reorder::order(&crate::core::documents::reorder::ForwardIndex {
             offsets,
             terms,
             term_count,
+            words,
         });
 
     // Each document's slots, ascending (its chunks in order), then the map in bisection order.
@@ -934,110 +1073,4 @@ pub(crate) fn bisection_order(
             slots: next as usize,
         }),
     ))
-}
-
-/// [`merge_form`] with every posting moved to its slot in `order` (`words` by new slot): each
-/// list is unpacked, its postings sorted by new slot with their positions, and packed again.
-fn merge_form_ordered(
-    base: Option<&ServingImage>,
-    store: &DocumentStore,
-    form: usize,
-    order: &SlotOrder,
-    words: &dyn Fn(usize) -> u32,
-    out: &mut FormWriter,
-    streams: &mut Streams<'_>,
-) -> Result<Option<()>> {
-    let split = base.map_or(0, |image| image.slots);
-    let terms = store.postings[form].sorted_terms();
-    let positional = streams.positional;
-    let mut packer = CheckpointPacker::with_info(true, words, true);
-    let mut placed = PositionPacker::new();
-    let (mut scratch, mut skip_scratch) = (Vec::new(), Vec::new());
-    let mut moved: Vec<(u32, u32, &[u8])> = Vec::new();
-    let mut read = 0usize;
-    let mut fits = true;
-    for_each_merged_term(base, form, &terms, |term| {
-        if !fits {
-            return Ok(());
-        }
-        moved.clear();
-        if let Some(b) = &term.base {
-            let mut cursor = Cursor::open(ListRef {
-                bytes: b.bytes,
-                count: b.count,
-                skips: b.skips,
-                positions: b.positions,
-            });
-            while cursor.doc() != NO_DOC {
-                let slot = order.map[cursor.doc() as usize];
-                let frequency = cursor.frequency();
-                let bytes = if positional {
-                    cursor.position_bytes()
-                } else {
-                    &[][..]
-                };
-                moved.push((slot, frequency, bytes));
-                cursor.next();
-            }
-            read += b.bytes.len() + b.skips.len() + b.positions.len();
-        }
-        if let Some(list) = term.live {
-            streams.positive &= list.positive_len() == list.len();
-            let mut failure = false;
-            list.for_each_with_ordinal(|slot, frequency, ordinal| {
-                let bytes = if positional {
-                    match store
-                        .position_source(slot)
-                        .filter(|_| ordinal > 0)
-                        .map(|source| source.bytes(ordinal as usize - 1))
-                    {
-                        Some(bytes) => bytes,
-                        None => {
-                            failure = true;
-                            &[][..]
-                        }
-                    }
-                } else {
-                    &[][..]
-                };
-                moved.push((order.map[split + slot], frequency, bytes));
-            });
-            ensure!(!failure, "positional posting lacks its positions");
-        }
-        moved.sort_unstable_by_key(|posting| posting.0);
-        scratch.clear();
-        skip_scratch.clear();
-        placed.reset();
-        for &(slot, frequency, bytes) in &moved {
-            packer.push(slot as usize, frequency, &mut scratch);
-            if positional {
-                placed.push(bytes);
-            }
-        }
-        packer.finish(&mut scratch);
-        let infos: Vec<BlockInfo> = packer.take_infos();
-        let count = moved.len() as u64;
-        if !placed.finish()
-            || u32::try_from(scratch.len()).is_err()
-            || !append_skips(&infos, &placed.offsets, &scratch, count, &mut skip_scratch)
-        {
-            fits = false;
-            return Ok(());
-        }
-        let at = streams.lens();
-        streams.postings.write(&scratch)?;
-        streams.skips.write(&skip_scratch)?;
-        streams.positions.write(&placed.out)?;
-        if out.push(term.term(), count, at, &streams.lens())?.is_none() {
-            fits = false;
-        }
-        if read >= RELEASE_EVERY {
-            read = 0;
-            if let Some(image) = base {
-                image.release_pages();
-            }
-        }
-        Ok(())
-    })?;
-    Ok(fits.then_some(()))
 }

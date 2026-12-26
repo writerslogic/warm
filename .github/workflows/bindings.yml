@@ -10,6 +10,8 @@ on:
       - "bindings/go/**"
       - "bindings/java/**"
       - "bindings/dotnet/**"
+      - "bindings/uniffi/**"
+      - "bindings/wasm/**"
       - "src/**"
       - "Cargo.toml"
       - ".github/workflows/bindings.yml"
@@ -20,6 +22,8 @@ on:
       - "bindings/go/**"
       - "bindings/java/**"
       - "bindings/dotnet/**"
+      - "bindings/uniffi/**"
+      - "bindings/wasm/**"
 
 permissions:
   contents: read
@@ -54,6 +58,16 @@ jobs:
 
       - name: C crate tests
         run: cargo test --locked --manifest-path bindings/c/Cargo.toml
+
+      - name: Mobile (UniFFI) crate tests
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo test --locked --manifest-path bindings/uniffi/Cargo.toml
+
+      - name: WebAssembly crate builds
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo check --target wasm32-unknown-unknown --manifest-path bindings/wasm/Cargo.toml
 
       - name: Build release library
         run: cargo build --locked --release --manifest-path bindings/c/Cargo.toml

@@ -13,22 +13,24 @@
 
 use std::cmp::Ordering;
 
+mod block;
 mod count;
 mod lazy;
 mod merge;
 
+use self::block::{keep, Matching, Sums};
 use self::count::{bitmap_common, keep_probed};
 use self::lazy::keep_common_lazy;
 use self::merge::merge_block;
-use super::wand::{sum_bound, Bound};
+use super::wand::{sum_bound, Bound, Reach};
 use super::*;
 use crate::core::documents::image::{Champions, ServingImage, CHAMPIONS};
-use crate::core::documents::impact::{prefetch, Dense};
+use crate::core::documents::impact::{prefetch, Dense, Listed, WIDE_LIMIT};
 use crate::core::documents::lists::{
     dense_word, holds, Cursor, ListRef, PositionIter, RankTable, NO_DOC, RUN_BLOCKS,
 };
-use crate::core::documents::postings::CHECKPOINT_BLOCK;
-use crate::core::documents::search::LexicalSource;
+use crate::core::documents::postings::{Postings, CHECKPOINT_BLOCK};
+use crate::core::documents::search::{rank_listed, LexicalSource};
 
 /// One clause with its cursors: a single word, or a phrase's words rarest first.
 struct Rt<'a> {
@@ -306,12 +308,7 @@ fn worse_key(score: f64) -> u64 {
 
 /// The score `worse_key` was made from.
 fn key_score(key: u64) -> f64 {
-    let ordered = !key;
-    f64::from_bits(if ordered >> 63 == 1 {
-        ordered & !(1 << 63)
-    } else {
-        !ordered
-    })
+    crate::core::documents::screen::key_order(!key)
 }
 
 /// A hit in the top-k heap: its score key and its slot. The tie order is read from the image
@@ -464,28 +461,28 @@ impl<'a> Top<'a> {
         if self.lazy && self.heap.len() > self.k {
             self.settle();
         }
-        let mut keyed: Vec<(f64, u64, u32)> = self
+        // Best first by score as one integer compare, then runs of equal scores by id.
+        let mut keyed: Vec<u128> = self
             .heap
-            .into_iter()
-            .map(|hit| {
-                (
-                    key_score(hit.key),
-                    image.slot_tie_key(hit.slot as usize),
-                    hit.slot,
-                )
-            })
+            .iter()
+            .map(|hit| u128::from(hit.key) << 32 | u128::from(hit.slot))
             .collect();
-        // Best first: score descending, then the tie order.
-        keyed.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        keyed.sort_unstable();
+        let slot = |keyed: u128| keyed as u32;
+        for tied in keyed.chunk_by_mut(|a, b| a >> 32 == b >> 32) {
+            if tied.len() > 1 {
+                tied.sort_unstable_by_key(|&hit| image.slot_tie_key(slot(hit) as usize));
+            }
+        }
         keyed
             .into_iter()
-            .map(|(score, _, slot)| (score, slot))
+            .map(|hit| (key_score((hit >> 32) as u64), slot(hit)))
             .collect()
     }
 
     fn finish(self) -> Vec<LexicalHit> {
         let image = self.image;
-        hits_of(image, self.ranked().into_iter())
+        image.hits(&self.ranked())
     }
 }
 
@@ -515,20 +512,6 @@ pub(in crate::core::documents) fn build_champions(
         }
     }
     Ok(all.ranked())
-}
-
-/// The hits of ranked `(score, slot)` pairs.
-fn hits_of(image: &ServingImage, ranked: impl Iterator<Item = (f64, u32)>) -> Vec<LexicalHit> {
-    ranked
-        .map(|(score, slot)| {
-            let (id, chunk) = image.slot_order(slot as usize);
-            LexicalHit {
-                document_id: id.to_owned(),
-                chunk_index: chunk,
-                score,
-            }
-        })
-        .collect()
 }
 
 /// The score of the chunk in `slot` as the exhaustive scorer sums it.
@@ -746,6 +729,18 @@ pub(in crate::core::documents) fn execute(
             .chain(&optional)
             .all(|rt| !rt.phrase && rt.bound.is_some())
     {
+        if run.windowed(&required, &optional) {
+            if let Some(hits) = run.rank_required(form, &required, &optional) {
+                let count = options.count.then(|| {
+                    if required.len() == 1 {
+                        required[0].rarest()
+                    } else {
+                        intersect_count(image, &mut required)
+                    }
+                });
+                return Ok(Some(LexicalResults { hits, count }));
+            }
+        }
         let (hits, count) = run.required_optional(required, optional, options.count, &reopen)?;
         return Ok(Some(LexicalResults {
             hits,
@@ -805,6 +800,12 @@ pub(in crate::core::documents) fn execute(
         && optional.is_empty()
         && required.iter().all(|rt| !rt.phrase && rt.bound.is_some());
     if terms_only {
+        if run.windowed(&required, &[]) {
+            if let Some(hits) = run.rank_required(form, &required, &[]) {
+                let count = options.count.then(|| intersect_count(image, &mut required));
+                return Ok(Some(LexicalResults { hits, count }));
+            }
+        }
         merge_twins(&mut required);
         let (hits, count) = run.terms_top(&mut required)?;
         return Ok(Some(LexicalResults {
@@ -838,19 +839,10 @@ pub(in crate::core::documents) fn execute(
         }
         if excluded.is_empty()
             && ranker.is_some()
-            && (2..=6).contains(&optional.len())
+            && !run.common_trio(&optional)
             // The classes of n terms number 2^n - 2, and each opens its lists afresh, while the
-            // ranker's windows read every list once whatever n is. Past three terms (six
-            // classes) the classes are taken only at k = 10, whose cover is a different plan.
-            // Two lists of a fifth of the chunks or more leave the classes as costly as the
-            // ranker's windows: the narrow ones are not skipped and each walks a dense list.
-            && (optional.len() <= 3
-                || (k == 10
-                    && optional
-                        .iter()
-                        .filter(|rt| rt.rarest() * 5 >= image.chunk_count())
-                        .count()
-                        <= 1))
+            // ranker's windows read every list once whatever n is.
+            && (2..=3).contains(&optional.len())
             && optional.iter().all(|rt| !rt.phrase && rt.bound.is_some())
             && distinct_words(query, form, &optional)
         {
@@ -920,7 +912,96 @@ struct Run<'a, 'q> {
 /// over the same lists cost more.
 const DEEP_CLASSES_K: usize = 100;
 
+/// From this `k` a query of required and two or more optional words reads its required lists
+/// once. The classes prune little under so low a floor, and each reads those lists again.
+const SINGLE_PASS_K: usize = 100;
+
+/// Optional words with at most one posting per this many of the required word's are read whole
+/// and looked up in its list, instead of walking that list.
+const RARE_OPTIONAL: usize = 32;
+
+/// Excluded words with at most one posting per this many of the required word's are counted by
+/// what they take away from it.
+const RARE_EXCLUDED: usize = 4;
+
 impl<'a> Run<'a, '_> {
+    /// Whether scoring every document of a window at once beats walking the rarest required word:
+    /// that word has to be common, the more so the better a few best documents rule others out.
+    fn windowed(&self, required: &[Rt<'_>], optional: &[Rt<'_>]) -> bool {
+        let share = match (optional.is_empty(), self.k > WIDE_LIMIT) {
+            (true, false) => 80,
+            (true, true) => 40,
+            (false, true) => 64,
+            (false, false) => return false,
+        };
+        let rarest = required.iter().map(Rt::rarest).min().unwrap_or(0);
+        required.len() + optional.len() > 2
+            && rarest.saturating_mul(share) >= self.word_counts.len()
+    }
+
+    /// Whether `optional` is three words none of which is rare, a union the windowed ranker
+    /// answers in one pass sooner than its classes do in several.
+    fn common_trio(&self, optional: &[Rt<'_>]) -> bool {
+        let share = if self.k > WIDE_LIMIT { 512 } else { 128 };
+        optional.len() == 3
+            && optional
+                .iter()
+                .all(|rt| rt.rarest().saturating_mul(share) >= self.image.slot_count())
+    }
+
+    /// The top `k` of the documents that match every clause of `required`, scored with those of
+    /// `optional` too; `None` when the windowed ranker does not take them.
+    fn rank_required(
+        &self,
+        form: usize,
+        required: &[Rt<'a>],
+        optional: &[Rt<'a>],
+    ) -> Option<Vec<LexicalHit>> {
+        let mut terms: Vec<(&Rt<'a>, bool)> = required
+            .iter()
+            .map(|rt| (rt, true))
+            .chain(optional.iter().map(|rt| (rt, false)))
+            .collect();
+        terms.sort_by_key(|(rt, _)| rt.clause);
+        let words = |rt: &Rt<'_>| &self.query.clauses[rt.clause].words[form];
+        if (1..terms.len()).any(|i| {
+            terms[..i]
+                .iter()
+                .any(|(b, _)| words(b) == words(terms[i].0))
+        }) {
+            return None;
+        }
+        let listed = terms
+            .iter()
+            .map(|&(rt, required)| {
+                let list = rt.cursors[0].list();
+                Some(Listed {
+                    list: Postings {
+                        bytes: list.bytes,
+                        count: list.count,
+                        blocked: true,
+                        impacts: true,
+                    },
+                    skips: Some(list),
+                    idf: self.idfs[rt.clause],
+                    bound: rt.bound?,
+                    required,
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        let ranked = rank_listed(
+            self.image,
+            listed,
+            self.shape.bm25,
+            self.shape.average,
+            self.k,
+        );
+        let hits = self.image.hits(&ranked?);
+        #[cfg(test)]
+        reached(13);
+        Some(hits)
+    }
+
     /// The word count of the chunk in `slot`.
     fn words(&self, slot: u32) -> u32 {
         match self.word_counts[slot as usize] {
@@ -1125,6 +1206,7 @@ impl<'a> Run<'a, '_> {
         // Row 0: each candidate's index in the lead block; row `p`: its frequency in list
         // `sequence[p - 1]`.
         let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; lists];
+        let mut sums = Sums::new();
         let (lead, rest) = terms.split_first_mut().expect("two or more lists");
         let lead_bound = lead.bound.expect("a bounded term");
         // The other lists' ceilings: a lead block whose bound with them is below the k-th best
@@ -1134,6 +1216,14 @@ impl<'a> Run<'a, '_> {
             .zip(&times[1..])
             .map(|(rt, t)| rt.ceiling * t)
             .sum();
+        let plan = Matching {
+            lead: lead_bound,
+            clauses,
+            times: &times,
+            sequence: &sequence,
+            tabled,
+            rows: Matching::clause_rows(&ids, &sequence),
+        };
         'blocks: loop {
             let floor = top.floor();
             if !self.count && floor.is_some_and(|floor| ceiling < floor) {
@@ -1238,55 +1328,11 @@ impl<'a> Run<'a, '_> {
                 }
                 count += n;
                 if n > 0 {
-                    // The candidates are known: start loading their word counts together.
-                    for &slot in &slots[..n] {
-                        prefetch(self.word_counts, slot as usize);
-                    }
                     let frequencies = lead.cursors[0].block_frequencies();
-                    for (m, &slot) in slots[..n].iter().enumerate() {
-                        let lead_frequency = frequencies[rows[0][m] as usize];
-                        if rows[1..1 + tabled].iter().any(|row| row[m] == SATURATED) {
-                            // A tabled list holds this candidate fifteen times or more: bound
-                            // its weight by the list's largest frequency, and read the list only
-                            // when the bound reaches the k-th best score.
-                            if let Some(floor) = top.floor() {
-                                let words = self.words(slot);
-                                let mut sum = lead_bound.at(lead_frequency, words) * times[0];
-                                for (p, &l) in sequence.iter().enumerate() {
-                                    let other = &rest[l];
-                                    let bound = other.bound.expect("a bounded term");
-                                    let found = rows[p + 1][m];
-                                    let frequency = if p < tabled && found == SATURATED {
-                                        other.cursors[0].list_bounds().0
-                                    } else {
-                                        found
-                                    };
-                                    sum += bound.at(frequency, words) * times[l + 1];
-                                }
-                                if sum_bound(sum, clauses) < floor {
-                                    continue;
-                                }
-                            }
-                            for (p, &l) in sequence[..tabled].iter().enumerate() {
-                                if rows[p + 1][m] == SATURATED {
-                                    let cursor = &mut rest[l].cursors[0];
-                                    let at = cursor.advance_to(slot);
-                                    debug_assert_eq!(at, slot, "a tabled slot is in its list");
-                                    rows[p + 1][m] = cursor.frequency();
-                                }
-                            }
-                        }
-                        for &id in &ids[0] {
-                            self.frequencies[id] = lead_frequency;
-                        }
-                        for (p, &l) in sequence.iter().enumerate() {
-                            for &id in &ids[l + 1] {
-                                self.frequencies[id] = rows[p + 1][m];
-                            }
-                        }
-                        let score = self.score(slot)?;
-                        top.offer(score, slot);
+                    for value in &mut rows[0][..n] {
+                        *value = frequencies[*value as usize];
                     }
+                    self.offer_matches(&plan, rest, (&mut slots, &mut rows, n), 1, &mut sums, top)?;
                 }
             }
             if !live || !lead.cursors[0].advance_block(last.saturating_add(1)) {
@@ -1302,7 +1348,7 @@ impl<'a> Run<'a, '_> {
     /// first optional clause they lack, taking the optional clauses strongest first: class `j`
     /// has the first `j` and lacks the next, so a document is in one class only. Each class is
     /// walked with the floor found so far, and the strongest clause's class, the widest, is the
-    /// one its weight makes cheapest to prune. From [`LAZY_TOP_K`], with two optional clauses or
+    /// one its weight makes cheapest to prune. From [`SINGLE_PASS_K`], with two optional clauses or
     /// more, one pass over the required lists probes every optional list instead.
     /// `reopen` opens fresh cursors on a clause by its index.
     #[inline(never)]
@@ -1321,7 +1367,13 @@ impl<'a> Run<'a, '_> {
         strongest.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let musts: Vec<usize> = required.iter().map(|rt| rt.clause).collect();
         let order: Vec<usize> = strongest.iter().map(|&(_, clause)| clause).collect();
-        if self.k >= LAZY_TOP_K && optional.len() >= 2 {
+        if let ([lead], true) = (required.as_slice(), self.k > 0) {
+            if self.rare_optional(lead, &optional, &mut top)? {
+                let found = if count { lead.rarest() } else { 0 };
+                return Ok((top.finish(), found));
+            }
+        }
+        if self.k >= SINGLE_PASS_K && optional.len() >= 2 {
             // From this k the floor stays low enough that the classes prune little, and each
             // walks the required lists again: one pass reads them once, probing every optional
             // list. With one optional clause there are only two classes, the cheaper plan.
@@ -1380,6 +1432,86 @@ impl<'a> Run<'a, '_> {
         Ok((top.finish(), found))
     }
 
+    /// The top `k` of one required word whose optional words are rare: the documents with an
+    /// optional word, found from those words' lists, and of the others the word's best, read
+    /// from its champions. `false`, with `top` untouched, when that plan does not apply.
+    fn rare_optional(
+        &mut self,
+        lead: &Rt<'a>,
+        optional: &[Rt<'a>],
+        top: &mut Top<'a>,
+    ) -> Result<bool> {
+        let lists = || std::iter::once(lead).chain(optional);
+        let postings: usize = optional.iter().map(Rt::rarest).sum();
+        if postings.saturating_mul(RARE_OPTIONAL) > lead.rarest()
+            || lists().any(|rt| rt.cursors.len() != 1 || !rt.twins.is_empty())
+        {
+            return Ok(false);
+        }
+        let Some(others) = self.surviving_champions(lead, optional)? else {
+            return Ok(false);
+        };
+        #[cfg(test)]
+        reached(11);
+        for (score, slot) in others {
+            top.offer(score, slot);
+        }
+        let mut found: Vec<(u32, usize, u32)> = Vec::with_capacity(postings);
+        for rt in optional {
+            let mut cursor = Cursor::open(rt.cursors[0].list());
+            while cursor.doc() != NO_DOC {
+                found.push((cursor.doc(), rt.clause, cursor.frequency()));
+                cursor.next();
+            }
+        }
+        found.sort_unstable();
+        let mut required = Cursor::open(lead.cursors[0].list());
+        for words in found.chunk_by(|a, b| a.0 == b.0) {
+            let slot = words[0].0;
+            if required.advance_to(slot) != slot {
+                continue;
+            }
+            self.frequencies.fill(0);
+            self.frequencies[lead.clause] = required.frequency();
+            for &(_, clause, frequency) in words {
+                self.frequencies[clause] = frequency;
+            }
+            top.offer(self.score(slot)?, slot);
+        }
+        self.frequencies.fill(0);
+        Ok(true)
+    }
+
+    /// The documents one required word matches and no excluded word does: its postings less
+    /// those the excluded words share. `None` when that is not the cheaper way to count.
+    fn count_less(&self, terms: &[Rt<'a>], excluded: &[Rt<'a>]) -> Option<usize> {
+        let [lead] = terms else { return None };
+        let total = lead.rarest();
+        if lead.cursors.len() != 1
+            || excluded.len() > 2
+            || excluded
+                .iter()
+                .any(|rt| rt.rarest().saturating_mul(RARE_EXCLUDED) > total)
+        {
+            return None;
+        }
+        #[cfg(test)]
+        reached(12);
+        let shared = |words: &[&Rt<'a>]| {
+            let mut cursors: Vec<Cursor<'a>> = std::iter::once(&lead)
+                .chain(words)
+                .map(|rt| Cursor::open(rt.cursors[0].list()))
+                .collect();
+            cursors.sort_by_key(|cursor| cursor.list().count);
+            intersect_count(self.image, &mut cursors)
+        };
+        Some(match excluded {
+            [one] => total - shared(&[one]),
+            [one, other] => total + shared(&[one, other]) - shared(&[one]) - shared(&[other]),
+            _ => return None,
+        })
+    }
+
     /// Offers to `top` the documents `lead` has and `dropped` (when given) lacks, scored with the
     /// `optional` clauses that have them: `lead` a block at a time, a block whose bounds, with
     /// those of the optional lists over it, are below the k-th best score skipped, the rest
@@ -1395,7 +1527,16 @@ impl<'a> Run<'a, '_> {
     ) -> Result<()> {
         // The other required lists, which filter the candidates, then the optional ones.
         let filtering = filters.len();
+        let mut optional = optional;
+        // The strongest first: a candidate's weight there decides most.
+        optional.sort_by(|a, b| b.ceiling.total_cmp(&a.ceiling));
         let mut optional = filters.into_iter().chain(optional).collect::<Vec<_>>();
+        // Row 0 is the lead's; each clause's row, in the order a score sums them.
+        let mut clause_rows: Vec<(usize, usize)> = std::iter::once(lead.clause)
+            .chain(optional.iter().map(|rt| rt.clause))
+            .zip(0..)
+            .collect();
+        clause_rows.sort_unstable();
         let tables: Vec<_> = optional
             .iter()
             .map(|rt| self.image.frequency_table(rt.cursors[0].list()))
@@ -1408,7 +1549,11 @@ impl<'a> Run<'a, '_> {
         );
         let mut slots = [0u32; CHECKPOINT_BLOCK];
         let mut index = [0u32; CHECKPOINT_BLOCK];
-        let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; optional.len()];
+        let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; 1 + optional.len()];
+        let mut kept = [0u32; CHECKPOINT_BLOCK];
+        let mut sums = Sums::new();
+        // The most each other list adds in the lead block.
+        let mut weights = vec![0.0f64; optional.len()];
         // See `terms_top_into`: a lead block below the floor with every other list's ceiling is
         // passed without moving the other cursors.
         let rest_ceiling: f64 = optional.iter().map(|rt| rt.ceiling).sum();
@@ -1456,6 +1601,7 @@ impl<'a> Run<'a, '_> {
                     };
                     sum += weight;
                     rest_sum += weight;
+                    weights[o] = weight;
                 }
                 if sum_bound(sum, clauses) < floor {
                     if !lead.cursors[0].advance_block(last.saturating_add(1)) {
@@ -1492,54 +1638,68 @@ impl<'a> Run<'a, '_> {
                     *value = i as u32;
                 }
             }
-            if let Some(dropped) = dropped.as_mut() {
-                n = drop_common(&mut dropped.cursors[0], &mut slots, &mut index, n);
+            let frequencies = lead.cursors[0].block_frequencies();
+            for (value, &at) in rows[0].iter_mut().zip(&index[..n]) {
+                *value = frequencies[at as usize];
             }
-            for f in 0..filtering {
+            let reach = floor.map(|floor| Reach::new(floor, clauses));
+            self.start(&slots[..n], &mut sums);
+            if let Some(reach) = reach {
+                self.add(lead.clause, &rows[0][..n], &mut sums);
+                let k = sums.reaching(n, reach, rest_sum, |_| true, &mut kept);
+                keep(&mut slots, &kept[..k], n);
+                keep(&mut rows[0], &kept[..k], n);
+                sums.keep(&kept[..k], n);
+                n = k;
+            }
+            if let (Some(dropped), true) = (dropped.as_mut(), n > 0) {
+                for (i, value) in index[..n].iter_mut().enumerate() {
+                    *value = i as u32;
+                }
+                let k = drop_common(&mut dropped.cursors[0], &mut slots, &mut index, n);
+                keep(&mut rows[0], &index[..k], n);
+                sums.keep(&index[..k], n);
+                n = k;
+            }
+            for (o, other) in optional.iter_mut().enumerate() {
                 if n == 0 {
                     break;
                 }
-                match &tables[f] {
-                    Some(table) => {
-                        probe_tabled(table, &mut optional[f].cursors[0], &slots, n, &mut rows[f]);
-                    }
-                    None => probe_common(&mut optional[f].cursors[0], &slots, n, &mut rows[f]),
+                let row = &mut rows[o + 1];
+                match &tables[o] {
+                    Some(table) => probe_tabled(table, &mut other.cursors[0], &slots, n, row),
+                    None => probe_common(&mut other.cursors[0], &slots, n, row),
                 }
-                let mut kept = 0usize;
-                for m in 0..n {
-                    slots[kept] = slots[m];
-                    index[kept] = index[m];
-                    for row in &mut rows[..=f] {
-                        row[kept] = row[m];
+                let row = &rows[o + 1];
+                let required = o < filtering;
+                let k = if let Some(reach) = reach {
+                    self.add(other.clause, &row[..n], &mut sums);
+                    let rest = weights[o + 1..].iter().sum();
+                    sums.reaching(n, reach, rest, |m| !required || row[m] > 0, &mut kept)
+                } else if required {
+                    let mut k = 0;
+                    for (m, &frequency) in row[..n].iter().enumerate() {
+                        kept[k] = m as u32;
+                        k += usize::from(frequency > 0);
                     }
-                    kept += usize::from(rows[f][m] > 0);
+                    k
+                } else {
+                    continue;
+                };
+                if k < n {
+                    keep(&mut slots, &kept[..k], n);
+                    for row in &mut rows[..=o + 1] {
+                        keep(row, &kept[..k], n);
+                    }
+                    sums.keep(&kept[..k], n);
+                    n = k;
                 }
-                n = kept;
             }
             if n > 0 {
-                for (o, (other, row)) in optional
-                    .iter_mut()
-                    .zip(rows.iter_mut())
-                    .enumerate()
-                    .skip(filtering)
-                {
-                    match &tables[o] {
-                        Some(table) => probe_tabled(table, &mut other.cursors[0], &slots, n, row),
-                        None => probe_common(&mut other.cursors[0], &slots, n, row),
-                    }
-                }
-                for &slot in &slots[..n] {
-                    prefetch(self.word_counts, slot as usize);
-                }
-                let frequencies = lead.cursors[0].block_frequencies();
-                for (m, &slot) in slots[..n].iter().enumerate() {
-                    self.frequencies[lead.clause] = frequencies[index[m] as usize];
-                    for (other, row) in optional.iter().zip(&rows) {
-                        self.frequencies[other.clause] = row[m];
-                    }
-                    let score = self.score(slot)?;
-                    top.offer(score, slot);
-                }
+                let rows = clause_rows
+                    .iter()
+                    .map(|&(clause, row)| (clause, &rows[row]));
+                self.offer_rows(&slots[..n], rows, &mut sums, top)?;
             }
             if !lead.cursors[0].advance_block(last.saturating_add(1)) {
                 break;
@@ -1560,10 +1720,6 @@ impl<'a> Run<'a, '_> {
         mut terms: Vec<Rt<'a>>,
         reopen: &dyn Fn(usize) -> Option<Rt<'a>>,
     ) -> Result<Option<Vec<LexicalHit>>> {
-        // Decided here rather than in `execute`, whose inlined body the extra branch reshapes.
-        if self.k == 10 && !self.count && terms.len() >= 4 {
-            return self.union_classes_cover(terms, reopen);
-        }
         // The ranking never counts.
         self.count = false;
         let n = terms.len();
@@ -1573,7 +1729,7 @@ impl<'a> Run<'a, '_> {
         merge_twins(&mut terms);
         self.terms_top_into(&mut terms, &mut top)?;
         drop(terms);
-        if top.floor().is_none() && !(self.k >= DEEP_CLASSES_K && n <= 3) {
+        if top.floor().is_none() && self.k < DEEP_CLASSES_K {
             #[cfg(test)]
             reached(8);
             return Ok(None);
@@ -1645,9 +1801,19 @@ impl<'a> Run<'a, '_> {
         terms: &mut [Rt<'a>],
         excluded: &mut [Rt<'a>],
     ) -> Result<(Vec<LexicalHit>, usize)> {
-        if !self.count && terms.len() == 1 && terms[0].twins.is_empty() {
-            if let Some(hits) = self.negated_champions(&mut terms[0], &*excluded)? {
-                return Ok((hits, 0));
+        let known = if self.count {
+            self.count_less(terms, excluded)
+        } else {
+            Some(0)
+        };
+        if let (Some(count), [lead]) = (known, &*terms) {
+            if self.k == 0 {
+                return Ok((Vec::new(), count));
+            }
+            if lead.twins.is_empty() {
+                if let Some(kept) = self.surviving_champions(lead, excluded)? {
+                    return Ok((self.image.hits(&kept), count));
+                }
             }
         }
         let mut top = Top::new(self.image, self.k);
@@ -1691,6 +1857,7 @@ impl<'a> Run<'a, '_> {
         // Row 0: each candidate's index in the lead block; row `p`: its frequency in list
         // `sequence[p - 1]`.
         let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; lists];
+        let mut sums = Sums::new();
         let (lead, rest) = terms.split_first_mut().expect("two or more lists");
         let scoring = self.k > 0;
         let lead_bound = lead.bound.unwrap_or_else(|| {
@@ -1749,6 +1916,14 @@ impl<'a> Run<'a, '_> {
                 top,
             );
         }
+        let plan = Matching {
+            lead: lead_bound,
+            clauses,
+            times: &times,
+            sequence: &sequence,
+            tabled,
+            rows: Matching::clause_rows(&ids, &sequence),
+        };
         'blocks: loop {
             let floor = top.floor();
             if !self.count && floor.is_some_and(|floor| ceiling < floor) {
@@ -1860,59 +2035,18 @@ impl<'a> Run<'a, '_> {
                 );
                 count += n;
                 if n > 0 {
-                    // The candidates are known: start loading their word counts together.
-                    for &slot in &slots[..n] {
-                        prefetch(self.word_counts, slot as usize);
-                    }
                     let frequencies = lead.cursors[0].block_frequencies();
-                    for (m, &slot) in slots[..n].iter().enumerate() {
-                        let lead_frequency = frequencies[rows[0][m] as usize];
-                        if lead_frequency < need {
-                            // Counted, but too light to enter the top.
-                            continue;
-                        }
-                        if rows[1..1 + tabled].iter().any(|row| row[m] == SATURATED) {
-                            // A tabled list holds this candidate fifteen times or more: bound
-                            // its weight by the list's largest frequency, and read the list only
-                            // when the bound reaches the k-th best score.
-                            if let Some(floor) = top.floor() {
-                                let words = self.words(slot);
-                                let mut sum = lead_bound.at(lead_frequency, words) * times[0];
-                                for (p, &l) in sequence.iter().enumerate() {
-                                    let other = &rest[l];
-                                    let bound = other.bound.expect("a bounded term");
-                                    let found = rows[p + 1][m];
-                                    let frequency = if p < tabled && found == SATURATED {
-                                        other.cursors[0].list_bounds().0
-                                    } else {
-                                        found
-                                    };
-                                    sum += bound.at(frequency, words) * times[l + 1];
-                                }
-                                if sum_bound(sum, clauses) < floor {
-                                    continue;
-                                }
-                            }
-                            for (p, &l) in sequence[..tabled].iter().enumerate() {
-                                if rows[p + 1][m] == SATURATED {
-                                    let cursor = &mut rest[l].cursors[0];
-                                    let at = cursor.advance_to(slot);
-                                    debug_assert_eq!(at, slot, "a tabled slot is in its list");
-                                    rows[p + 1][m] = cursor.frequency();
-                                }
-                            }
-                        }
-                        for &id in &ids[0] {
-                            self.frequencies[id] = lead_frequency;
-                        }
-                        for (p, &l) in sequence.iter().enumerate() {
-                            for &id in &ids[l + 1] {
-                                self.frequencies[id] = rows[p + 1][m];
-                            }
-                        }
-                        let score = self.score(slot)?;
-                        top.offer(score, slot);
+                    for value in &mut rows[0][..n] {
+                        *value = frequencies[*value as usize];
                     }
+                    self.offer_matches(
+                        &plan,
+                        rest,
+                        (&mut slots, &mut rows, n),
+                        need,
+                        &mut sums,
+                        top,
+                    )?;
                 }
             }
             if !live || !lead.cursors[0].advance_block(last.saturating_add(1)) {
@@ -1962,6 +2096,7 @@ impl<'a> Run<'a, '_> {
         }
         weights.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
         let mut rows = [[0u32; CHECKPOINT_BLOCK]; 1];
+        let mut sums = Sums::new();
         for &(weight, block) in &weights {
             let floor = top.floor();
             if floor.is_some_and(|floor| sum_bound(weight, clauses) < floor) {
@@ -2002,18 +2137,13 @@ impl<'a> Run<'a, '_> {
                 kept += ((mask >> index) & 1) as usize;
             }
             n = kept;
-            for &slot in &slots[..n] {
-                prefetch(self.word_counts, slot as usize);
-            }
             let frequencies = cursor.block_frequencies();
-            for (m, &slot) in slots[..n].iter().enumerate() {
-                let frequency = frequencies[rows[0][m] as usize];
-                for &id in ids {
-                    self.frequencies[id] = frequency;
-                }
-                let score = self.score(slot)?;
-                top.offer(score, slot);
+            for value in &mut rows[0][..n] {
+                *value = frequencies[*value as usize];
             }
+            self.start(&slots[..n], &mut sums);
+            let clauses = ids.iter().map(|&clause| (clause, &rows[0]));
+            self.offer_rows(&slots[..n], clauses, &mut sums, top)?;
         }
         Ok(count)
     }
@@ -2031,6 +2161,7 @@ impl<'a> Run<'a, '_> {
         // Row 0: each candidate's index in the lead block; rows `2c - 1` and `2c`: where the
         // positions of cursor `c` start and end.
         let mut rows = vec![[0u32; CHECKPOINT_BLOCK]; 2 * words - 1];
+        let mut sums = Sums::new();
         let mut bytes: Vec<&'a [u8]> = vec![&[]; words];
         let mut iters = Vec::with_capacity(words);
         let mut order = Vec::with_capacity(words);
@@ -2127,6 +2258,21 @@ impl<'a> Run<'a, '_> {
                     break;
                 }
             }
+            if let (true, false, Some(floor)) = (scored, self.count, top.floor()) {
+                // The same test at each candidate's own word count, before positions are read.
+                let frequencies = lead.block_frequencies();
+                let mut own = [0u32; CHECKPOINT_BLOCK];
+                for (own, &at) in own.iter_mut().zip(&rows[0][..n]) {
+                    *own = frequencies[at as usize];
+                }
+                self.start(&slots[..n], &mut sums);
+                self.add(rt.clause, &own[..n], &mut sums);
+                let mut kept = [0u32; CHECKPOINT_BLOCK];
+                let k = sums.reaching(n, Reach::new(floor, 1), 0.0, |_| true, &mut kept);
+                keep(&mut slots, &kept[..k], n);
+                keep(&mut rows[0], &kept[..k], n);
+                n = k;
+            }
             let mut live = true;
             for (c, other) in rest.iter_mut().enumerate() {
                 if twin[c + 1].is_some() || n == 0 {
@@ -2216,7 +2362,8 @@ impl<'a> Run<'a, '_> {
         };
         let image = self.image;
         if let Some(found) = self.champions(cursor) {
-            return Ok(hits_of(image, found.iter(0..self.k.min(found.len()))));
+            let found: Vec<_> = found.iter(0..self.k.min(found.len())).collect();
+            return Ok(image.hits(&found));
         }
         if let Some(table) = image.rank_table(cursor, self.shape.bm25, self.shape.average) {
             for &run in table.order.iter() {
@@ -2269,11 +2416,11 @@ impl<'a> Run<'a, '_> {
     /// other chunk ranks after the last champion. Ranks are examined in windows that double from
     /// `k`, so the work is at most twice that of the last window. `None` when the champions run
     /// out before `k` survive.
-    fn negated_champions(
+    fn surviving_champions(
         &self,
-        lead: &mut Rt<'a>,
+        lead: &Rt<'a>,
         excluded: &[Rt<'a>],
-    ) -> Result<Option<Vec<LexicalHit>>> {
+    ) -> Result<Option<Vec<(f64, u32)>>> {
         let Some(found) = self.champions(&lead.cursors[0]) else {
             return Ok(None);
         };
@@ -2303,7 +2450,7 @@ impl<'a> Run<'a, '_> {
             }
             examined = end;
         }
-        Ok((kept.len() == self.k).then(|| hits_of(self.image, kept.into_iter())))
+        Ok((kept.len() == self.k).then_some(kept))
     }
 
     /// Scores a block for the query's only clause with matching postings.
@@ -3099,8 +3246,7 @@ fn reached(path: usize) {
 
 #[cfg(test)]
 thread_local! {
-    static CLASS_COVERS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    static PATHS: std::cell::Cell<[usize; 11]> = const { std::cell::Cell::new([0; 11]) };
+    static PATHS: std::cell::Cell<[usize; 14]> = const { std::cell::Cell::new([0; 14]) };
     /// Blocks whose candidates `terms_top` filtered by lead frequency, on this thread.
     static PREFILTERED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Excluded lists `negated_top` scattered into a bitmap, on this thread.
@@ -3793,7 +3939,7 @@ mod tests {
             .collect();
         let live = corpus(&docs, true);
         let image = image_of(&live);
-        PATHS.with(|c| c.set([0; 11]));
+        PATHS.with(|c| c.set([0; 14]));
         for text in [
             "+w0 w1",
             "+w1 w0",
@@ -3830,11 +3976,12 @@ mod tests {
 
     #[test]
     fn union_classes_keep_the_exhaustive_result() {
-        // Documents repeat, so scores tie; word 12 is in every document of the second corpus.
+        // Documents repeat, so scores tie; word 12 is in every document of the second corpus. Word 13
+        // is rare enough that three words with it go through their classes.
         let build = |every: bool| -> Vec<Vec<u8>> {
             (0..2600u32)
-                .map(|i| {
-                    let i = i % 900;
+                .map(|n| {
+                    let i = n % 900;
                     let mut words: Vec<u8> = (0..4 + i % 9)
                         .map(|j| {
                             let x = i
@@ -3853,11 +4000,14 @@ mod tests {
                     if every {
                         words.push(12);
                     }
+                    if n % 650 == 3 {
+                        words.push(13);
+                    }
                     words
                 })
                 .collect()
         };
-        PATHS.with(|c| c.set([0; 11]));
+        PATHS.with(|c| c.set([0; 14]));
         // The ranker declines, so a result means the class path served the query.
         let declined = || -> Result<Option<Vec<LexicalHit>>> { Ok(None) };
         for every in [false, true] {
@@ -3871,6 +4021,9 @@ mod tests {
                 "w3 w0 w5",
                 "w6 w7 w8",
                 "w4 w10 w11",
+                "w0 w13 w1",
+                "w13 w2 w9",
+                "w1 w12 w13",
                 "w4 w5 w6 w7",
                 "w1 w5 w6 w7 w8",
                 "w2 w3 w4 w5 w6 w10",
@@ -3920,53 +4073,6 @@ mod tests {
     }
 
     #[test]
-    fn class_cover_only_ranks_top_ten_long_unions_and_keeps_ties() {
-        let declined = || -> Result<Option<Vec<LexicalHit>>> { Ok(None) };
-        for words in 3u8..=7 {
-            let mut docs = vec![vec![90u8]; 3000];
-            let mut full: Vec<u8> = (0..words).collect();
-            full.extend(std::iter::repeat_n(90, 160));
-            docs.extend(std::iter::repeat_n(full, 22));
-            for mask in 1..(1usize << words) - 1 {
-                let mut doc = Vec::new();
-                for word in 0..words {
-                    if mask & (1 << word) != 0 {
-                        let frequency = 1 + (mask + usize::from(word) * 11) % 20;
-                        doc.extend(std::iter::repeat_n(word, frequency));
-                    }
-                }
-                docs.extend(std::iter::repeat_n(doc, 3));
-            }
-            let live = corpus(&docs, true);
-            let image = image_of(&live);
-            let text = (0..words)
-                .map(|word| format!("w{word}"))
-                .collect::<Vec<_>>()
-                .join(" ");
-            let query = LexicalQuery::parse(&text).unwrap();
-            for (k, count) in [(0, true), (9, false), (10, false), (10, true), (11, false)] {
-                let options = LexicalOptions {
-                    k,
-                    count,
-                    ..Default::default()
-                };
-                CLASS_COVERS.with(|calls| calls.set(0));
-                let ranker =
-                    (k > 0).then_some(&declined as &dyn Fn() -> Result<Option<Vec<LexicalHit>>>);
-                let ranked = assert_same_ranked(&image, &live, &query, &options, ranker);
-                // Past three terms the classes rank only at k = 10; other k go to the ranker.
-                let classes = words <= 3 || (k == 10 && words <= 6);
-                assert_eq!(ranked, classes || k == 0, "{text} {options:?}");
-                assert_eq!(
-                    CLASS_COVERS.with(|calls| calls.get()),
-                    usize::from(k == 10 && !count && (4..=6).contains(&words)),
-                    "{text} {options:?}"
-                );
-            }
-        }
-    }
-
-    #[test]
     fn required_and_optional_clauses_over_ranked_and_sparse_lists_keep_the_result() {
         let hash = |x: u32| {
             x.wrapping_mul(2654435761)
@@ -3985,6 +4091,9 @@ mod tests {
                 if hash(i + 5) % 16 == 0 {
                     words.push(9);
                 }
+                if hash(i + 13) % 100 == 0 {
+                    words.push(10);
+                }
                 if hash(i + 9) % 40 == 0 {
                     // Saturates a frequency table's nibble.
                     words.extend([0, 1, 2].repeat(18));
@@ -3995,8 +4104,19 @@ mod tests {
         let live = corpus(&docs, true);
         let image = image_of(&live).with_derived_tables().unwrap();
         assert!(image.list(0, "w0").unwrap().blocks() >= 256);
-        PATHS.with(|c| c.set([0; 11]));
-        for text in ["+w0 w1 w9", "+w0 w9", "+w9 w0 w1", "+w1 w2 w9 w0"] {
+        PATHS.with(|c| c.set([0; 14]));
+        for text in [
+            "+w0 w1 w9",
+            "+w0 w9",
+            "+w9 w0 w1",
+            "+w1 w2 w9 w0",
+            "+w0 +w1 w2 w9",
+            "+w0 +w1 +w2",
+            "+w3 +w9 +w0 +w1",
+            "+w0 +w1 +w0 +w2",
+            "+w10 w0 w1",
+            "+w10 +w0 +w2 w1",
+        ] {
             let query = LexicalQuery::parse(text).unwrap();
             for k in [1, 10, 100, LAZY_TOP_K - 1, LAZY_TOP_K, LAZY_TOP_K + 1] {
                 for count in [false, true] {
@@ -4010,7 +4130,7 @@ mod tests {
             }
         }
         let paths = PATHS.with(|c| c.get());
-        for path in [0, 3, 4, 5, 6] {
+        for path in [0, 3, 4, 5, 6, 13] {
             assert!(paths[path] > 0, "path {path} never ran: {paths:?}");
         }
     }
@@ -4949,6 +5069,69 @@ mod tests {
         }
     }
 
+    /// One common required word with rare optional or excluded ones, which are read whole and
+    /// looked up in its list: the exhaustive scorer's result to the bit, with and without counts,
+    /// either side of the ratios, with a word given twice and with rare words that meet.
+    #[test]
+    fn rare_words_beside_a_common_one_keep_the_result() {
+        let hash = |x: u32| {
+            x.wrapping_mul(2654435761)
+                .rotate_left(7)
+                .wrapping_mul(40503)
+        };
+        let docs: Vec<Vec<u8>> = (0..40_000u32)
+            .map(|i| {
+                let mut words: Vec<u8> = (0..2 + hash(i) % 30)
+                    .map(|j| ((hash(i * 97 + j) >> 8) % 8).min((hash(i * 97 + j) >> 20) % 8) as u8)
+                    .collect();
+                for (word, every) in [(8, 3001), (9, 1500), (10, 41), (11, 7), (12, 3)] {
+                    if hash(i + u32::from(word)) % every == 0 || i % 9000 == 7 {
+                        words.extend([word].repeat(1 + (i % 3) as usize));
+                    }
+                }
+                words
+            })
+            .collect();
+        let live = corpus(&docs, false);
+        let image = image_of(&live).with_derived_tables().unwrap();
+        PATHS.with(|c| c.set([0; 14]));
+        for text in [
+            "+w0 w8",
+            "+w0 w8 w9",
+            "+w0 w9 w9",
+            "+w0 w8 w10",
+            "+w0 w11",
+            "+w0 w8 w1",
+            "+w8 w9",
+            "+w0 +w0 w8",
+            "+w0 -w8",
+            "+w0 -w8 -w9",
+            "+w0 -w9 -w9",
+            "+w0 -w11",
+            "+w0 -w12",
+            "+w0 -w11 -w10",
+            "+w0 -w8 -w9 -w10",
+            "+w0 +w0 -w8",
+            "+w8 -w9",
+        ] {
+            let query = LexicalQuery::parse(text).unwrap();
+            for k in [0, 1, 10, 100, 1000] {
+                for count in [false, true] {
+                    let options = LexicalOptions {
+                        k,
+                        count,
+                        ..Default::default()
+                    };
+                    assert!(assert_same(&image, &live, &query, &options), "{text}");
+                }
+            }
+        }
+        let paths = PATHS.with(|c| c.get());
+        for path in [11, 12] {
+            assert!(paths[path] > 0, "path {path} never ran: {paths:?}");
+        }
+    }
+
     /// Excluded lists that are only decoded and within SCATTER_RATIO times the required list
     /// are scattered into a bitmap when counting: the exhaustive scorer's result to the bit
     /// either side of the ratio, for k of 0, 10 and 100, and the scatter ran exactly then.
@@ -5124,4 +5307,3 @@ mod tests {
 }
 
 mod best_first;
-mod class_cover;

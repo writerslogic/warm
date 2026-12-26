@@ -487,6 +487,46 @@ static void test_concurrency(void) {
   remove_tree(dir);
 }
 
+/* Deletes, documents and the bookmark commit together and survive a reopen. */
+static void test_write(void) {
+  char dir[512];
+  make_dir(dir, sizeof dir, "write");
+  warm_store_t *store = open_store(dir, NULL);
+  uint8_t mark[WARM_MAX_BOOKMARK_BYTES];
+  size_t len = 9;
+  int32_t present = 9;
+  CHECK(warm_store_bookmark(store, mark, sizeof mark, &len, &present) == WARM_OK);
+  CHECK(present == 0 && len == 0);
+  CHECK(warm_store_write(store, NULL, 0, NULL, 0, NULL, 0, NULL, NULL) == WARM_OK);
+
+  warm_document_t old = doc("old", "an old harbor note", NULL);
+  CHECK(warm_store_ingest(store, &old, 1, NULL) == WARM_OK);
+  warm_str_t gone[2] = {cstr("old"), cstr("never")};
+  warm_document_t added[2] = {doc("a", "first harbor note", NULL), doc("b", "second harbor note", NULL)};
+  int32_t deleted[2] = {9, 9};
+  uint32_t chunks[2] = {0, 0};
+  const uint8_t position[4] = {0, 0xff, 7, 0};
+  CHECK(warm_store_write(store, gone, 2, added, 2, position, sizeof position, deleted, chunks) == WARM_OK);
+  CHECK(deleted[0] == 1 && deleted[1] == 0 && chunks[0] == 1 && chunks[1] == 1);
+
+  static const uint8_t big[WARM_MAX_BOOKMARK_BYTES + 1];
+  warm_document_t late = doc("late", "must not be stored", NULL);
+  CHECK(warm_store_write(store, NULL, 0, &late, 1, big, sizeof big, NULL, NULL) != WARM_OK);
+  CHECK(warm_store_write(store, NULL, 0, &late, 1, NULL, 4, NULL, NULL) == WARM_ERR_NULL_POINTER);
+  CHECK(warm_store_delete(store, cstr("late"), &present) == WARM_OK && present == 0);
+  CHECK(warm_store_close(store) == WARM_OK);
+
+  store = open_store(dir, NULL);
+  CHECK(warm_store_bookmark(store, mark, 2, &len, &present) == WARM_ERR_LIMIT_EXCEEDED);
+  CHECK(len == sizeof position);
+  CHECK(warm_store_bookmark(store, mark, sizeof mark, &len, &present) == WARM_OK);
+  CHECK(present == 1 && len == sizeof position && memcmp(mark, position, len) == 0);
+  CHECK(warm_store_delete(store, cstr("old"), &present) == WARM_OK && present == 0);
+  CHECK(warm_store_delete(store, cstr("b"), &present) == WARM_OK && present == 1);
+  CHECK(warm_store_close(store) == WARM_OK);
+  remove_tree(dir);
+}
+
 /* The at-rest scan must find what is there, honour `skip`, and cleanup must remove the tree. */
 static void test_tree_helpers(void) {
   char dir[512], sub[600], file[700];
@@ -515,6 +555,7 @@ int main(void) {
   test_encryption();
   test_chunking();
   test_concurrency();
+  test_write();
   if (failures) {
     fprintf(stderr, "%d check(s) failed\n", failures);
     return 1;

@@ -47,6 +47,9 @@ pub const WARM_ERR_INTERNAL: warm_status_t = 99;
 pub const WARM_MAX_BUFFER_BYTES: usize = 1 << 30;
 /// Largest element count accepted for any input array.
 pub const WARM_MAX_ARRAY_LEN: usize = 1 << 24;
+/// The most bytes a bookmark (`hms1_store_write`) holds.
+pub const WARM_MAX_BOOKMARK_BYTES: usize = 1024;
+const _: () = assert!(WARM_MAX_BOOKMARK_BYTES == writerslogic_warm::MAX_BOOKMARK_BYTES);
 
 pub(crate) struct ApiError {
     pub code: warm_status_t,

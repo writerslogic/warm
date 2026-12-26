@@ -139,6 +139,59 @@ func TestEmptyAndUnicodeText(t *testing.T) {
 	}
 }
 
+func TestWriteCommitsABookmark(t *testing.T) {
+	ctx := context.Background()
+	s, dir := open(t)
+	seed(t, s)
+	if mark, err := s.Bookmark(ctx); err != nil || mark != nil {
+		t.Fatalf("Bookmark = %v, %v; want none", mark, err)
+	}
+	want := []byte("\x00save 7\xff")
+	got, err := s.Write(ctx, warm.Batch{
+		Deletes:   []string{"fox", "never"},
+		Documents: []warm.Document{{ID: "harbor", Text: "Boats rest in the harbor."}},
+		Bookmark:  want,
+	})
+	if err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	if !got.Deleted[0] || got.Deleted[1] || len(got.ChunkCounts) != 1 || got.ChunkCounts[0] != 1 {
+		t.Fatalf("result = %+v", got)
+	}
+	if _, err := s.Write(ctx, warm.Batch{
+		Documents: []warm.Document{{ID: "late", Text: "must not be stored"}},
+		Bookmark:  make([]byte, warm.MaxBookmarkBytes+1),
+	}); err == nil {
+		t.Fatal("an oversized bookmark was accepted")
+	}
+	// A batch without a bookmark leaves the stored one.
+	if _, err := s.Write(ctx, warm.Batch{Deletes: []string{"rust"}}); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = warm.Open(dir, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if mark, err := s.Bookmark(ctx); err != nil || string(mark) != string(want) {
+		t.Fatalf("Bookmark = %q, %v", mark, err)
+	}
+	for id, stored := range map[string]bool{"harbor": true, "fox": false, "rust": false, "late": false} {
+		if existed, err := s.Delete(ctx, id); err != nil || existed != stored {
+			t.Fatalf("Delete(%s) = %v, %v", id, existed, err)
+		}
+	}
+	if _, err := s.Write(ctx, warm.Batch{Bookmark: []byte{}}); err != nil {
+		t.Fatal(err)
+	}
+	if mark, err := s.Bookmark(ctx); err != nil || mark == nil || len(mark) != 0 {
+		t.Fatalf("Bookmark = %v, %v; want empty", mark, err)
+	}
+}
+
 func TestStatsAndSecurityStatus(t *testing.T) {
 	s, _ := open(t)
 	seed(t, s)

@@ -11,9 +11,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use parking_lot::{Condvar, Mutex, RwLock};
 use writerslogic_warm::core::admin::inspect_store;
+use writerslogic_warm::core::documents::IngestOptions;
 use writerslogic_warm::core::{EmbeddingSpace, WarmConfig};
 use writerslogic_warm::{
-    chunk_document, DocumentChunk, DocumentInput, DocumentResult, SearchOptions, WarmCore,
+    chunk_document, BatchOp, BatchResult, DocumentChunk, DocumentInput, DocumentResult,
+    SearchOptions, WarmCore,
 };
 
 use crate::error::*;
@@ -546,6 +548,129 @@ pub unsafe extern "C" fn hms1_store_delete(
             if let Some(deleted) = deleted.as_mut() {
                 *deleted = bool_i32(existed);
             }
+            Ok(())
+        })
+    })
+}
+
+/// Delete `delete_count` documents, then ingest `document_count` documents, and store `bookmark`,
+/// as one atomic write: after a crash the store has all of it or none of it.
+///
+/// `bookmark` is up to `WARM_MAX_BOOKMARK_BYTES` opaque bytes, for example the position of an
+/// import. NULL leaves the stored one as it is; non-NULL with `bookmark_len` 0 stores an empty one.
+/// Releases up to 0.8.2 refuse to open a store that has a bookmark. `chunk_counts`, if not NULL,
+/// receives `document_count` entries, and `deleted` `delete_count` entries that are 1 where the
+/// document existed. At most 4096 deletes and documents together. A write of nothing succeeds.
+///
+/// # Safety
+/// Every array must hold as many entries as its count, and every string must be valid for its
+/// length, for the duration of the call.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn hms1_store_write(
+    store: *mut warm_store_t,
+    delete_ids: *const warm_str_t,
+    delete_count: usize,
+    documents: *const warm_document_t,
+    document_count: usize,
+    bookmark: *const u8,
+    bookmark_len: usize,
+    deleted: *mut i32,
+    chunk_counts: *mut u32,
+) -> warm_status_t {
+    guard(|| {
+        admit(store, |store| {
+            let mut ops = Vec::new();
+            for id in slice(delete_ids, delete_count, "delete_ids")? {
+                let id = utf8(*id, "delete_ids[]")?.to_owned();
+                ops.push(BatchOp::Delete { id });
+            }
+            for document in slice(documents, document_count, "documents")? {
+                let document = document_input(document)?;
+                ops.push(BatchOp::Memorize { document });
+            }
+            let bookmark = if bookmark.is_null() && bookmark_len == 0 {
+                None
+            } else {
+                Some(slice(bookmark, bookmark_len, "bookmark")?)
+            };
+            if ops.is_empty() && bookmark.is_none() {
+                return Ok(());
+            }
+            let results = {
+                let _mutation = store.barrier.read();
+                match bookmark {
+                    Some(bookmark) => {
+                        store
+                            .core
+                            .write_batch_bookmarked(ops, &IngestOptions::default(), bookmark)
+                    }
+                    None => store.core.write_batch(ops),
+                }
+                .map_err(|e| ApiError::from_engine(&e, WARM_ERR_INVALID_ARGUMENT))?
+            };
+            for (index, result) in results.into_iter().enumerate() {
+                // SAFETY: the caller promised room for one entry per delete and per document, and
+                // the results are in the order of `ops`: the deletes, then the documents.
+                unsafe {
+                    match result {
+                        BatchResult::Delete { existed } if !deleted.is_null() => {
+                            *deleted.add(index) = bool_i32(existed);
+                        }
+                        BatchResult::Memorize { chunks } if !chunk_counts.is_null() => {
+                            *chunk_counts.add(index - delete_count) = chunks;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Ok(())
+        })
+    })
+}
+
+/// Copy the last committed bookmark into `buffer` and its length into `*length`. `*present`
+/// receives 0 when the store has none. A `buffer` of `WARM_MAX_BOOKMARK_BYTES` always suffices; a
+/// smaller one that cannot hold it fails with `WARM_ERR_LIMIT_EXCEEDED` after `*length` is set.
+///
+/// # Safety
+/// `buffer` must be writable for `capacity` bytes, and `length` and `present` writable.
+#[no_mangle]
+pub unsafe extern "C" fn hms1_store_bookmark(
+    store: *mut warm_store_t,
+    buffer: *mut u8,
+    capacity: usize,
+    length: *mut usize,
+    present: *mut i32,
+) -> warm_status_t {
+    guard(|| {
+        admit(store, |store| {
+            let (Some(length), Some(present)) = (length.as_mut(), present.as_mut()) else {
+                return Err(ApiError::new(
+                    WARM_ERR_NULL_POINTER,
+                    "length and present must not be NULL",
+                ));
+            };
+            let bookmark = store.core.bookmark();
+            *present = bool_i32(bookmark.is_some());
+            let bookmark = bookmark.unwrap_or_default();
+            *length = bookmark.len();
+            if bookmark.is_empty() {
+                return Ok(());
+            }
+            if buffer.is_null() {
+                return Err(ApiError::new(WARM_ERR_NULL_POINTER, "buffer is NULL"));
+            }
+            if bookmark.len() > capacity {
+                return Err(ApiError::new(
+                    WARM_ERR_LIMIT_EXCEEDED,
+                    format!(
+                        "the bookmark has {} bytes, buffer {capacity}",
+                        bookmark.len()
+                    ),
+                ));
+            }
+            std::ptr::copy_nonoverlapping(bookmark.as_ptr(), buffer, bookmark.len());
             Ok(())
         })
     })

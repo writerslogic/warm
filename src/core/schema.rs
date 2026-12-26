@@ -214,6 +214,16 @@ pub(crate) fn validate_store_resolved(
         super::audit_effects::crash_point("initialized");
         let analyzer = config.analyzer.unwrap_or_default();
         expected.lexical_analyzer = (!analyzer.is_legacy()).then(|| analyzer.name().to_owned());
+        // The key exists before `store.json` says it must, so a crash between the two leaves a
+        // directory the next open still treats as new.
+        #[cfg(feature = "security")]
+        if resolved.protection == Protection::MasterKey {
+            super::security::EncryptionManager::open_master(
+                path,
+                config.security.master_key_file.as_deref(),
+                true,
+            )?;
+        }
         super::durable_file::atomic_write(&schema_path, &serde_json::to_vec_pretty(&expected)?)?;
         Ok((expected.version, analyzer))
     }

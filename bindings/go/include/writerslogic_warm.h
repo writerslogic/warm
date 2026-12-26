@@ -16,7 +16,7 @@
 #include <stdint.h>
 
 // The ABI version, packed as `major << 16 | minor << 8 | patch`.
-#define WARM_ABI_VERSION 65536
+#define WARM_ABI_VERSION 65792
 
 // The ABI major version, equal to the numeric suffix of the `hms1_` symbols.
 #define WARM_ABI_MAJOR 1
@@ -26,6 +26,9 @@
 
 // Largest element count accepted for any input array.
 #define WARM_MAX_ARRAY_LEN (1 << 24)
+
+// The most bytes a bookmark (`hms1_store_write`) holds.
+#define WARM_MAX_BOOKMARK_BYTES 1024
 
 #define WARM_SEARCH_SET_LEXICAL_WEIGHT (1 << 0)
 
@@ -352,6 +355,40 @@ void hms1_results_free(warm_results_t *results);
 // `id` must be valid for its length; `deleted` NULL or writable.
 warm_status_t hms1_store_delete(warm_store_t *store, warm_str_t id, int32_t *deleted);
 
+// Delete `delete_count` documents, then ingest `document_count` documents, and store `bookmark`,
+// as one atomic write: after a crash the store has all of it or none of it.
+//
+// `bookmark` is up to `WARM_MAX_BOOKMARK_BYTES` opaque bytes, for example the position of an
+// import. NULL leaves the stored one as it is; non-NULL with `bookmark_len` 0 stores an empty one.
+// Releases up to 0.8.2 refuse to open a store that has a bookmark. `chunk_counts`, if not NULL,
+// receives `document_count` entries, and `deleted` `delete_count` entries that are 1 where the
+// document existed. At most 4096 deletes and documents together. A write of nothing succeeds.
+//
+// # Safety
+// Every array must hold as many entries as its count, and every string must be valid for its
+// length, for the duration of the call.
+warm_status_t hms1_store_write(warm_store_t *store,
+                               const warm_str_t *delete_ids,
+                               size_t delete_count,
+                               const warm_document_t *documents,
+                               size_t document_count,
+                               const uint8_t *bookmark,
+                               size_t bookmark_len,
+                               int32_t *deleted,
+                               uint32_t *chunk_counts);
+
+// Copy the last committed bookmark into `buffer` and its length into `*length`. `*present`
+// receives 0 when the store has none. A `buffer` of `WARM_MAX_BOOKMARK_BYTES` always suffices; a
+// smaller one that cannot hold it fails with `WARM_ERR_LIMIT_EXCEEDED` after `*length` is set.
+//
+// # Safety
+// `buffer` must be writable for `capacity` bytes, and `length` and `present` writable.
+warm_status_t hms1_store_bookmark(warm_store_t *store,
+                                  uint8_t *buffer,
+                                  size_t capacity,
+                                  size_t *length,
+                                  int32_t *present);
+
 // Read store statistics into `out`; set `out->struct_size` first.
 //
 // # Safety
@@ -436,6 +473,8 @@ void hms1_chunks_free(warm_chunks_t *chunks);
 #define warm_store_open hms1_store_open
 #define warm_store_close hms1_store_close
 #define warm_store_ingest hms1_store_ingest
+#define warm_store_write hms1_store_write
+#define warm_store_bookmark hms1_store_bookmark
 #define warm_store_search hms1_store_search
 #define warm_store_delete hms1_store_delete
 #define warm_store_stats hms1_store_stats

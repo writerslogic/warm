@@ -118,6 +118,30 @@ impl DocumentInput {
     }
 }
 
+/// Deletes and documents committed together: the deletes apply first, then the documents. At most
+/// 4096 together.
+#[derive(Clone, Debug, Default, uniffi::Record)]
+pub struct WriteBatch {
+    #[uniffi(default = [])]
+    pub deletes: Vec<String>,
+    #[uniffi(default = [])]
+    pub documents: Vec<DocumentInput>,
+    /// Up to 1024 opaque bytes stored with the batch, for example the position of an import.
+    /// Absent leaves the stored one as it is. Releases up to 0.8.2 refuse to open a store that
+    /// has one.
+    #[uniffi(default = None)]
+    pub bookmark: Option<Vec<u8>>,
+}
+
+/// What a `WriteBatch` did, in the order of its lists.
+#[derive(Clone, Debug, Default, uniffi::Record)]
+pub struct WriteResult {
+    /// Whether each deleted id existed.
+    pub deleted: Vec<bool>,
+    /// The chunks stored for each document.
+    pub chunk_counts: Vec<u32>,
+}
+
 /// A chunk of a document, with its byte offsets into the source text.
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct DocumentChunk {

@@ -34,7 +34,7 @@ func Version() string { return C.GoString(C.hms1_version()) }
 
 func checkABI() error {
 	if major, _, _ := ABIVersion(); major != ABIMajor {
-		return fmt.Errorf("hms: native library ABI major %d, this package needs %d", major, ABIMajor)
+		return fmt.Errorf("warm: native library ABI major %d, this package needs %d", major, ABIMajor)
 	}
 	return nil
 }
@@ -66,7 +66,7 @@ type Error struct {
 	Message string
 }
 
-func (e *Error) Error() string { return fmt.Sprintf("hms: %s (code %d)", e.Message, e.Code) }
+func (e *Error) Error() string { return fmt.Sprintf("warm: %s (code %d)", e.Message, e.Code) }
 
 // Is lets errors.Is(err, ErrLocked) match by code.
 func (e *Error) Is(target error) bool {
@@ -87,7 +87,7 @@ var (
 )
 
 // ErrClosed is returned for any use of a Store after Close.
-var ErrClosed = errors.New("hms: store is closed")
+var ErrClosed = errors.New("warm: store is closed")
 
 // Document is one document to ingest.
 type Document struct {
@@ -346,7 +346,7 @@ func jsonText(v any, what string) (string, bool, error) {
 	}
 	b, err := json.Marshal(v)
 	if err != nil {
-		return "", false, fmt.Errorf("hms: %s is not JSON-serializable: %w", what, err)
+		return "", false, fmt.Errorf("warm: %s is not JSON-serializable: %w", what, err)
 	}
 	return string(b), true, nil
 }
@@ -358,48 +358,13 @@ func (s *Store) Ingest(ctx context.Context, docs ...Document) ([]uint32, error) 
 		return nil, nil
 	}
 	p := &pins{}
-	cdocs := (*C.warm_document_t)(p.calloc(unsafe.Pointer(C.warm_go_docs_alloc(C.size_t(len(docs))))))
-	array := unsafe.Slice(cdocs, len(docs))
-	for i := range docs {
-		d := &docs[i]
-		meta, hasMeta, err := jsonText(d.Metadata, "Metadata")
-		if err != nil {
-			p.release()
-			return nil, err
-		}
-		var uri, version string
-		if d.SourceURI != nil {
-			uri = *d.SourceURI
-		}
-		if d.Version != nil {
-			version = *d.Version
-		}
-		C.warm_go_doc_set_strings(&array[i], p.str(d.ID, true), p.str(d.Text, true),
-			p.str(uri, d.SourceURI != nil), p.str(version, d.Version != nil), p.str(meta, hasMeta))
-		var store C.int32_t
-		if d.DiscardText {
-			store = -1
-		}
-		var flat *C.double
-		var rows, dim C.size_t
-		if len(d.Embeddings) > 0 {
-			dim = C.size_t(len(d.Embeddings[0]))
-			values := make([]float64, 0, len(d.Embeddings)*len(d.Embeddings[0]))
-			for _, row := range d.Embeddings {
-				if len(row) != int(dim) || dim == 0 {
-					p.release()
-					return nil, fmt.Errorf("hms: document %q has ragged or empty embeddings", d.ID)
-				}
-				values = append(values, row...)
-			}
-			rows = C.size_t(len(d.Embeddings))
-			flat = p.floats(values)
-		}
-		C.warm_go_doc_set_numbers(&array[i], C.uint32_t(d.ChunkWords), C.uint32_t(d.OverlapWords),
-			C.uint32_t(d.TitleWeight), store, flat, rows, dim)
+	cdocs, err := fillDocs(p, docs)
+	if err != nil {
+		p.release()
+		return nil, err
 	}
 	counts := make([]uint32, len(docs))
-	err := s.run(ctx, p, func(h *C.warm_store_t) error {
+	err = s.run(ctx, p, func(h *C.warm_store_t) error {
 		return call(func() C.warm_status_t {
 			return C.hms1_store_ingest(h, cdocs, C.size_t(len(docs)), (*C.uint32_t)(&counts[0]))
 		})
@@ -513,6 +478,119 @@ func fillSearch(o *C.warm_search_options_t, p *pins, opts *SearchOptions) error 
 	set(opts.BM25K1, C.WARM_SEARCH_SET_BM25_K1, &o.bm25_k1)
 	set(opts.BM25B, C.WARM_SEARCH_SET_BM25_B, &o.bm25_b)
 	return nil
+}
+
+// fillDocs copies docs into C structs that p releases.
+func fillDocs(p *pins, docs []Document) (*C.warm_document_t, error) {
+	cdocs := (*C.warm_document_t)(p.calloc(unsafe.Pointer(C.warm_go_docs_alloc(C.size_t(len(docs))))))
+	array := unsafe.Slice(cdocs, len(docs))
+	for i := range docs {
+		d := &docs[i]
+		meta, hasMeta, err := jsonText(d.Metadata, "Metadata")
+		if err != nil {
+			return nil, err
+		}
+		var uri, version string
+		if d.SourceURI != nil {
+			uri = *d.SourceURI
+		}
+		if d.Version != nil {
+			version = *d.Version
+		}
+		C.warm_go_doc_set_strings(&array[i], p.str(d.ID, true), p.str(d.Text, true),
+			p.str(uri, d.SourceURI != nil), p.str(version, d.Version != nil), p.str(meta, hasMeta))
+		var store C.int32_t
+		if d.DiscardText {
+			store = -1
+		}
+		var flat *C.double
+		var rows, dim C.size_t
+		if len(d.Embeddings) > 0 {
+			dim = C.size_t(len(d.Embeddings[0]))
+			values := make([]float64, 0, len(d.Embeddings)*len(d.Embeddings[0]))
+			for _, row := range d.Embeddings {
+				if len(row) != int(dim) || dim == 0 {
+					return nil, fmt.Errorf("warm: document %q has ragged or empty embeddings", d.ID)
+				}
+				values = append(values, row...)
+			}
+			rows = C.size_t(len(d.Embeddings))
+			flat = p.floats(values)
+		}
+		C.warm_go_doc_set_numbers(&array[i], C.uint32_t(d.ChunkWords), C.uint32_t(d.OverlapWords),
+			C.uint32_t(d.TitleWeight), store, flat, rows, dim)
+	}
+	return cdocs, nil
+}
+
+// Batch is one atomic write of [Store.Write]: the deletes apply first, then the documents.
+type Batch struct {
+	Deletes   []string
+	Documents []Document
+	// Bookmark is up to [MaxBookmarkBytes] opaque bytes stored with the batch, for example the
+	// position of an import. nil leaves the stored one as it is. Releases up to 0.8.2 refuse to
+	// open a store that has one.
+	Bookmark []byte
+}
+
+// BatchResult reports what a [Batch] did, in its order.
+type BatchResult struct {
+	Deleted     []bool
+	ChunkCounts []uint32
+}
+
+// MaxBookmarkBytes is the size limit of a [Batch] bookmark.
+const MaxBookmarkBytes = C.WARM_MAX_BOOKMARK_BYTES
+
+// Write commits a batch: after a crash the store has all of it or none of it. A batch holds at
+// most 4096 deletes and documents together.
+func (s *Store) Write(ctx context.Context, batch Batch) (BatchResult, error) {
+	p := &pins{}
+	docs, err := fillDocs(p, batch.Documents)
+	if err != nil {
+		p.release()
+		return BatchResult{}, err
+	}
+	n := len(batch.Deletes)
+	ids := (*C.warm_str_t)(p.calloc(unsafe.Pointer(C.warm_go_strs_alloc(C.size_t(n)))))
+	array := unsafe.Slice(ids, n)
+	for i, id := range batch.Deletes {
+		array[i] = p.str(id, true)
+	}
+	mark := p.str(unsafe.String(unsafe.SliceData(batch.Bookmark), len(batch.Bookmark)), batch.Bookmark != nil)
+	// One spare entry each, so an empty side still has an address.
+	deleted := make([]int32, n+1)
+	counts := make([]uint32, len(batch.Documents)+1)
+	err = s.run(ctx, p, func(h *C.warm_store_t) error {
+		return call(func() C.warm_status_t {
+			return C.hms1_store_write(h, ids, C.size_t(n), docs, C.size_t(len(batch.Documents)), mark.ptr, mark.len,
+				(*C.int32_t)(&deleted[0]), (*C.uint32_t)(&counts[0]))
+		})
+	})
+	if err != nil {
+		return BatchResult{}, err
+	}
+	result := BatchResult{Deleted: make([]bool, n), ChunkCounts: counts[:len(batch.Documents)]}
+	for i := range result.Deleted {
+		result.Deleted[i] = deleted[i] == 1
+	}
+	return result, nil
+}
+
+// Bookmark returns the last committed bookmark, or nil when the store has none.
+func (s *Store) Bookmark(ctx context.Context) ([]byte, error) {
+	buffer := make([]byte, MaxBookmarkBytes)
+	var length C.size_t
+	var present C.int32_t
+	err := s.run(ctx, &pins{}, func(h *C.warm_store_t) error {
+		return call(func() C.warm_status_t {
+			return C.hms1_store_bookmark(h, (*C.uint8_t)(&buffer[0]), C.size_t(len(buffer)), &length, &present)
+		})
+	})
+	if err != nil || present == 0 {
+		return nil, err
+	}
+	return buffer[:length], nil
 }
 
 // Delete removes a document and its chunks, reporting whether it existed.

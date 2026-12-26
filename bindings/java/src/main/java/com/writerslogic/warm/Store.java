@@ -134,11 +134,7 @@ public final class Store implements AutoCloseable {
         }
         return use(arena -> {
             int n = documents.size();
-            long stride = Native.DOCUMENT.size();
-            MemorySegment docs = arena.allocate(stride * n, 8);
-            for (int i = 0; i < n; i++) {
-                fillDocument(arena, docs.asSlice(stride * i, stride), documents.get(i));
-            }
+            MemorySegment docs = documentArray(arena, documents);
             MemorySegment counts = arena.allocate(4L * n, 4);
             check((int) invoke(Native.STORE_INGEST, handle, docs, (long) n, counts));
             int[] out = new int[n];
@@ -150,6 +146,71 @@ public final class Store implements AutoCloseable {
     /** Stores one document and returns its chunk count. */
     public int ingest(Document document) {
         return ingest(List.of(document))[0];
+    }
+
+    private static MemorySegment documentArray(Arena arena, List<Document> documents) {
+        long stride = Native.DOCUMENT.size();
+        MemorySegment docs = arena.allocate(Math.max(1, stride * documents.size()), 8);
+        for (int i = 0; i < documents.size(); i++) {
+            fillDocument(arena, docs.asSlice(stride * i, stride), documents.get(i));
+        }
+        return docs;
+    }
+
+    /** The size limit of a {@link #write} bookmark. */
+    public static final int MAX_BOOKMARK_BYTES = 1024;
+
+    /**
+     * Deletes {@code deletes}, then stores {@code documents} and {@code bookmark}, as one atomic
+     * write: after a crash the store has all of it or none of it. At most 4096 deletes and
+     * documents together.
+     *
+     * @param bookmark up to {@link #MAX_BOOKMARK_BYTES} opaque bytes, for example the position of an
+     *     import; {@code null} leaves the stored one as it is. Releases up to 0.8.2 refuse to open a
+     *     store that has one.
+     */
+    public WriteResult write(List<String> deletes, List<Document> documents, byte[] bookmark) {
+        Objects.requireNonNull(deletes, "deletes");
+        Objects.requireNonNull(documents, "documents");
+        return use(arena -> {
+            int n = deletes.size();
+            int m = documents.size();
+            long stride = Native.STR.byteSize();
+            MemorySegment ids = arena.allocate(Math.max(1, stride * n), 8);
+            for (int i = 0; i < n; i++) {
+                MemorySegment.copy(strArg(arena, deletes.get(i)), 0, ids, stride * i, stride);
+            }
+            MemorySegment mark = MemorySegment.NULL;
+            if (bookmark != null) {
+                mark = arena.allocate(Math.max(1, bookmark.length));
+                MemorySegment.copy(bookmark, 0, mark, ValueLayout.JAVA_BYTE, 0, bookmark.length);
+            }
+            MemorySegment deleted = arena.allocate(4L * n + 4, 4);
+            MemorySegment counts = arena.allocate(4L * m + 4, 4);
+            check((int) invoke(Native.STORE_WRITE, handle, ids, (long) n, documentArray(arena, documents), (long) m,
+                    mark, bookmark == null ? 0L : (long) bookmark.length, deleted, counts));
+            boolean[] existed = new boolean[n];
+            for (int i = 0; i < n; i++) {
+                existed[i] = deleted.getAtIndex(ValueLayout.JAVA_INT, i) == 1;
+            }
+            int[] chunks = new int[m];
+            MemorySegment.copy(counts, ValueLayout.JAVA_INT, 0, chunks, 0, m);
+            return new WriteResult(existed, chunks);
+        });
+    }
+
+    /** The last committed bookmark, or {@code null} when the store has none. */
+    public byte[] bookmark() {
+        return use(arena -> {
+            MemorySegment buffer = arena.allocate(MAX_BOOKMARK_BYTES);
+            MemorySegment length = arena.allocate(ValueLayout.JAVA_LONG);
+            MemorySegment present = arena.allocate(ValueLayout.JAVA_INT);
+            check((int) invoke(Native.STORE_BOOKMARK, handle, buffer, (long) MAX_BOOKMARK_BYTES, length, present));
+            if (present.get(ValueLayout.JAVA_INT, 0) == 0) {
+                return null;
+            }
+            return buffer.asSlice(0, length.get(ValueLayout.JAVA_LONG, 0)).toArray(ValueLayout.JAVA_BYTE);
+        });
     }
 
     private static void fillDocument(Arena arena, MemorySegment d, Document doc) {

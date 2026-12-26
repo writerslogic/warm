@@ -17,13 +17,14 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use writerslogic_warm::WarmCore;
 use parking_lot::RwLock;
+use writerslogic_warm::core::documents::IngestOptions;
+use writerslogic_warm::{BatchOp, BatchResult, WarmCore};
 
 pub use error::WarmError;
 pub use types::{
     DocumentChunk, DocumentInput, Fusion, SearchHit, SearchOptions, SnapshotInfo, StoreOptions,
-    StoreStats,
+    StoreStats, WriteBatch, WriteResult,
 };
 
 uniffi::setup_scaffolding!();
@@ -109,6 +110,44 @@ impl Inner {
         let core = self.core()?;
         let _writer = self.gate.read();
         guarded(|| Ok(core.memorize_documents(inputs)?))
+    }
+
+    fn write_batch(&self, batch: WriteBatch) -> Result<WriteResult, WarmError> {
+        let deletes = batch
+            .deletes
+            .into_iter()
+            .map(|id| Ok(BatchOp::Delete { id }));
+        let documents = batch.documents.into_iter().map(|document| {
+            let document = document.into_core()?;
+            Ok(BatchOp::Memorize { document })
+        });
+        let ops = deletes
+            .chain(documents)
+            .collect::<Result<Vec<_>, WarmError>>()?;
+        let mut result = WriteResult::default();
+        if ops.is_empty() && batch.bookmark.is_none() {
+            return Ok(result);
+        }
+        let core = self.core()?;
+        let _writer = self.gate.read();
+        let applied = guarded(|| match &batch.bookmark {
+            Some(bookmark) => {
+                Ok(core.write_batch_bookmarked(ops, &IngestOptions::default(), bookmark)?)
+            }
+            None => Ok(core.write_batch(ops)?),
+        })?;
+        for op in applied {
+            match op {
+                BatchResult::Delete { existed } => result.deleted.push(existed),
+                BatchResult::Memorize { chunks } => result.chunk_counts.push(chunks),
+            }
+        }
+        Ok(result)
+    }
+
+    fn bookmark(&self) -> Result<Option<Vec<u8>>, WarmError> {
+        let core = self.core()?;
+        guarded(|| Ok(core.bookmark()))
     }
 
     fn search(
@@ -278,6 +317,21 @@ impl WarmStore {
     /// Blocking form of `ingest_batch`.
     pub fn ingest_batch_blocking(&self, inputs: Vec<DocumentInput>) -> Result<Vec<u32>, WarmError> {
         self.inner.ingest_batch(inputs)
+    }
+
+    /// Applies a batch as one commit: after a crash the store has all of it or none of it.
+    pub async fn write_batch(self: Arc<Self>, batch: WriteBatch) -> Result<WriteResult, WarmError> {
+        offload(move || self.inner.write_batch(batch)).await
+    }
+
+    /// Blocking form of `write_batch`.
+    pub fn write_batch_blocking(&self, batch: WriteBatch) -> Result<WriteResult, WarmError> {
+        self.inner.write_batch(batch)
+    }
+
+    /// The last committed bookmark, if the store has one.
+    pub fn bookmark(&self) -> Result<Option<Vec<u8>>, WarmError> {
+        self.inner.bookmark()
     }
 
     /// Ranks chunks for `query`, best first.

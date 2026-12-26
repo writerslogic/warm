@@ -138,6 +138,10 @@ final class Native {
     static final MethodHandle STORE_OPEN = handle("hms1_store_open", FunctionDescriptor.of(I32, STR, I32, PTR, PTR));
     static final MethodHandle STORE_CLOSE = handle("hms1_store_close", FunctionDescriptor.of(I32, PTR));
     static final MethodHandle STORE_INGEST = handle("hms1_store_ingest", FunctionDescriptor.of(I32, PTR, PTR, I64, PTR));
+    static final MethodHandle STORE_WRITE = handle("hms1_store_write",
+            FunctionDescriptor.of(I32, PTR, PTR, I64, PTR, I64, PTR, I64, PTR, PTR));
+    static final MethodHandle STORE_BOOKMARK = handle("hms1_store_bookmark",
+            FunctionDescriptor.of(I32, PTR, PTR, I64, PTR, PTR));
     static final MethodHandle STORE_SEARCH = handle("hms1_store_search", FunctionDescriptor.of(I32, PTR, STR, PTR, PTR));
     static final MethodHandle STORE_DELETE = handle("hms1_store_delete", FunctionDescriptor.of(I32, PTR, STR, PTR));
     static final MethodHandle STORE_STATS = handle("hms1_store_stats", FunctionDescriptor.of(I32, PTR, PTR));

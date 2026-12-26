@@ -686,6 +686,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_warm_mobile_checksum_func_chunk_document(
     ): Int
+    external fun uniffi_warm_mobile_checksum_method_warmstore_bookmark(
+    ): Int
     external fun uniffi_warm_mobile_checksum_method_warmstore_compact(
     ): Int
     external fun uniffi_warm_mobile_checksum_method_warmstore_compact_blocking(
@@ -719,6 +721,10 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_warm_mobile_checksum_method_warmstore_train_index(
     ): Int
     external fun uniffi_warm_mobile_checksum_method_warmstore_train_index_blocking(
+    ): Int
+    external fun uniffi_warm_mobile_checksum_method_warmstore_write_batch(
+    ): Int
+    external fun uniffi_warm_mobile_checksum_method_warmstore_write_batch_blocking(
     ): Int
     external fun uniffi_warm_mobile_checksum_constructor_warmstore_open(
     ): Int
@@ -760,6 +766,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_warm_mobile_fn_constructor_warmstore_restore_blocking(`snapshotPath`: RustBuffer.ByValue,`path`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
+    external fun uniffi_warm_mobile_fn_method_warmstore_bookmark(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_warm_mobile_fn_method_warmstore_compact(`ptr`: Long,
     ): Long
     external fun uniffi_warm_mobile_fn_method_warmstore_compact_blocking(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -794,6 +802,10 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_warm_mobile_fn_method_warmstore_train_index_blocking(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    external fun uniffi_warm_mobile_fn_method_warmstore_write_batch(`ptr`: Long,`batch`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_warm_mobile_fn_method_warmstore_write_batch_blocking(`ptr`: Long,`batch`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_warm_mobile_fn_func_binding_version(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_warm_mobile_fn_func_chunk_document(`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -923,6 +935,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_warm_mobile_checksum_func_chunk_document() and 0xFFFF) != 53939) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_warm_mobile_checksum_method_warmstore_bookmark() and 0xFFFF) != 22742) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_warm_mobile_checksum_method_warmstore_compact() and 0xFFFF) != 62100) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -972,6 +987,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_warm_mobile_checksum_method_warmstore_train_index_blocking() and 0xFFFF) != 20893) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_warm_mobile_checksum_method_warmstore_write_batch() and 0xFFFF) != 51395) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_warm_mobile_checksum_method_warmstore_write_batch_blocking() and 0xFFFF) != 64111) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_warm_mobile_checksum_constructor_warmstore_open() and 0xFFFF) != 7829) {
@@ -1332,6 +1353,25 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
     }
 }
 
+/**
+ * @suppress
+ */
+public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
+    override fun read(buf: ByteBuffer): ByteArray {
+        val len = buf.getInt()
+        val byteArr = ByteArray(len)
+        buf.get(byteArr)
+        return byteArr
+    }
+    override fun allocationSize(value: ByteArray): ULong {
+        return 4UL + value.size.toULong()
+    }
+    override fun write(value: ByteArray, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        buf.put(value)
+    }
+}
+
 
 // This template implements a class for working with a Rust struct via a handle
 // to the live Rust struct on the other side of the FFI.
@@ -1435,6 +1475,11 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
 public interface WarmStoreInterface {
     
     /**
+     * The last committed bookmark, if the store has one.
+     */
+    fun `bookmark`(): kotlin.ByteArray?
+    
+    /**
      * Rewrites the journal to its live content. Optional: the store stays correct without it.
      */
     suspend fun `compact`()
@@ -1521,6 +1566,16 @@ public interface WarmStoreInterface {
      * Blocking form of `train_index`.
      */
     fun `trainIndexBlocking`()
+    
+    /**
+     * Applies a batch as one commit: after a crash the store has all of it or none of it.
+     */
+    suspend fun `writeBatch`(`batch`: WriteBatch): WriteResult
+    
+    /**
+     * Blocking form of `write_batch`.
+     */
+    fun `writeBatchBlocking`(`batch`: WriteBatch): WriteResult
     
     companion object
 }
@@ -1629,6 +1684,23 @@ open class WarmStore: Disposable, AutoCloseable, WarmStoreInterface
             UniffiLib.uniffi_warm_mobile_fn_clone_warmstore(handle, status)
         }
     }
+
+    
+    /**
+     * The last committed bookmark, if the store has one.
+     */
+    @Throws(WarmException::class)override fun `bookmark`(): kotlin.ByteArray? {
+            return FfiConverterOptionalByteArray.lift(
+    callWithHandle {
+    uniffiRustCallWithError(WarmException) { _status ->
+    UniffiLib.uniffi_warm_mobile_fn_method_warmstore_bookmark(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
 
     
     /**
@@ -1980,6 +2052,49 @@ open class WarmStore: Disposable, AutoCloseable, WarmStoreInterface
 }
     }
     
+    
+
+    
+    /**
+     * Applies a batch as one commit: after a crash the store has all of it or none of it.
+     */
+    @Throws(WarmException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `writeBatch`(`batch`: WriteBatch) : WriteResult {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_warm_mobile_fn_method_warmstore_write_batch(
+                uniffiHandle,
+                
+        FfiConverterTypeWriteBatch.lower(`batch`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_warm_mobile_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_warm_mobile_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_warm_mobile_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeWriteResult.lift(it) },
+        // Error FFI converter
+        WarmException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Blocking form of `write_batch`.
+     */
+    @Throws(WarmException::class)override fun `writeBatchBlocking`(`batch`: WriteBatch): WriteResult {
+            return FfiConverterTypeWriteResult.lift(
+    callWithHandle {
+    uniffiRustCallWithError(WarmException) { _status ->
+    UniffiLib.uniffi_warm_mobile_fn_method_warmstore_write_batch_blocking(
+        it,
+        
+        FfiConverterTypeWriteBatch.lower(`batch`),_status)
+}
+    }
+    )
+    }
     
 
     
@@ -2513,7 +2628,8 @@ data class StoreOptions (
     , 
     /**
      * Passphrase that encrypts the store (journal and chunk-text cache; Argon2id key derivation,
-     * AES-256-GCM). `None` stores plaintext. Fixed when the store is created. Use a random
+     * AES-256-GCM). `None` creates a plaintext store and can reopen an existing master-key
+     * store. Protection is fixed when the store is created. Use a random
      * secret from the platform keystore, not a short user-typed password.
      */
     var `encryptionKey`: kotlin.String? = null 
@@ -2668,6 +2784,105 @@ public object FfiConverterTypeStoreStats: FfiConverterRustBuffer<StoreStats> {
 
 
 /**
+ * Deletes and documents committed together: the deletes apply first, then the documents. At most
+ * 4096 together.
+ */
+data class WriteBatch (
+    var `deletes`: List<kotlin.String> = listOf() 
+    , 
+    var `documents`: List<DocumentInput> = listOf() 
+    , 
+    /**
+     * Up to 1024 opaque bytes stored with the batch, for example the position of an import.
+     * Absent leaves the stored one as it is. Releases up to 0.8.2 refuse to open a store that
+     * has one.
+     */
+    var `bookmark`: kotlin.ByteArray? = null 
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWriteBatch: FfiConverterRustBuffer<WriteBatch> {
+    override fun read(buf: ByteBuffer): WriteBatch {
+        return WriteBatch(
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypeDocumentInput.read(buf),
+            FfiConverterOptionalByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WriteBatch) = (
+            FfiConverterSequenceString.allocationSize(value.`deletes`) +
+            FfiConverterSequenceTypeDocumentInput.allocationSize(value.`documents`) +
+            FfiConverterOptionalByteArray.allocationSize(value.`bookmark`)
+    )
+
+    override fun write(value: WriteBatch, buf: ByteBuffer) {
+            FfiConverterSequenceString.write(value.`deletes`, buf)
+            FfiConverterSequenceTypeDocumentInput.write(value.`documents`, buf)
+            FfiConverterOptionalByteArray.write(value.`bookmark`, buf)
+    }
+}
+
+
+
+/**
+ * What a `WriteBatch` did, in the order of its lists.
+ */
+data class WriteResult (
+    /**
+     * Whether each deleted id existed.
+     */
+    var `deleted`: List<kotlin.Boolean>
+    , 
+    /**
+     * The chunks stored for each document.
+     */
+    var `chunkCounts`: List<kotlin.UInt>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWriteResult: FfiConverterRustBuffer<WriteResult> {
+    override fun read(buf: ByteBuffer): WriteResult {
+        return WriteResult(
+            FfiConverterSequenceBoolean.read(buf),
+            FfiConverterSequenceUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WriteResult) = (
+            FfiConverterSequenceBoolean.allocationSize(value.`deleted`) +
+            FfiConverterSequenceUInt.allocationSize(value.`chunkCounts`)
+    )
+
+    override fun write(value: WriteResult, buf: ByteBuffer) {
+            FfiConverterSequenceBoolean.write(value.`deleted`, buf)
+            FfiConverterSequenceUInt.write(value.`chunkCounts`, buf)
+    }
+}
+
+
+
+/**
  * How the lexical and semantic result lists combine.
  */
 
@@ -2810,24 +3025,24 @@ sealed class WarmException: kotlin.Exception() {
      * The requested mutation committed durably, but a follow-up effect failed. Reconcile before retrying.
      */
     class MutationCommitted(
-
+        
         val `details`: kotlin.String
         ) : WarmException() {
         override val message
             get() = "details=${ `details` }"
     }
-
+    
     /**
      * The write outcome is indeterminate; reopen/reconcile before further writes or retry.
      */
     class MutationUncertain(
-
+        
         val `details`: kotlin.String
         ) : WarmException() {
         override val message
             get() = "details=${ `details` }"
     }
-
+    
     /**
      * The store handle was closed.
      */
@@ -3169,6 +3384,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 /**
  * @suppress
  */
+public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteArray?> {
+    override fun read(buf: ByteBuffer): kotlin.ByteArray? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterByteArray.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ByteArray?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterByteArray.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ByteArray?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterByteArray.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeSearchOptions: FfiConverterRustBuffer<SearchOptions?> {
     override fun read(buf: ByteBuffer): SearchOptions? {
         if (buf.get().toInt() == 0) {
@@ -3407,6 +3654,34 @@ public object FfiConverterSequenceDouble: FfiConverterRustBuffer<List<kotlin.Dou
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterDouble.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceBoolean: FfiConverterRustBuffer<List<kotlin.Boolean>> {
+    override fun read(buf: ByteBuffer): List<kotlin.Boolean> {
+        val len = buf.getInt()
+        return List<kotlin.Boolean>(len) {
+            FfiConverterBoolean.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.Boolean>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterBoolean.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.Boolean>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterBoolean.write(it, buf)
         }
     }
 }

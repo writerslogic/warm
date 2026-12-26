@@ -76,7 +76,7 @@ fn background_compaction_reports_progress_reclaims_and_survives_reopen() -> Resu
         assert_eq!(
             report.write_amplification,
             (report.reclaimed_bytes > 0)
-                .then(|| report.progress.bytes_written as f64 / report.reclaimed_bytes as f64)
+                .then_some(report.progress.bytes_written as f64 / report.reclaimed_bytes as f64)
         );
         // A second wait returns the same report.
         assert_eq!(handle.wait(), report);

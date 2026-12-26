@@ -6,6 +6,7 @@ nav:
       - concepts.md
   - Reference:
       - reference/api.md
+      - reference/bindings.md
       - API:
           - api/index.md
           - Rust: api/rust/index.md

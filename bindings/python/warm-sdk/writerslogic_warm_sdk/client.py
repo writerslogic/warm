@@ -8,11 +8,6 @@ import httpx
 
 from ._transport import KeepAliveTransport, usable_for
 
-try:
-    import orjson
-except ImportError:  # optional: `uv add warm-sdk[fast]`
-    orjson = None
-
 if TYPE_CHECKING:
     from .memory import AsyncMemoryClient, MemoryClient
 
@@ -49,12 +44,6 @@ def _check(res: httpx.Response) -> None:
 
 def _dumps(payload: Any) -> bytes:
     """Encode a JSON body; rejects NaN and infinity with ``ValueError`` like httpx's ``json=``."""
-    if orjson is not None:
-        body = orjson.dumps(payload)
-        # orjson writes non-finite floats as null; re-encode those rare bodies with the stdlib
-        # so they raise as before.
-        if b"null" not in body:
-            return body
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
 
 

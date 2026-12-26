@@ -79,8 +79,25 @@ fn env_usize(name: &str, default: usize) -> usize {
 #[test]
 fn every_acknowledged_operation_survives_a_cut_at_every_durability_point() {
     let work = tempfile::tempdir().unwrap();
-    let trace = work.path().join("trace");
-    let (acked, code, _) = run_child(&work.path().join("count"), None, Some(&trace));
+    cut_at_every_point(work.path());
+}
+
+#[cfg(feature = "security")]
+#[test]
+fn an_encrypted_store_survives_a_cut_at_every_durability_point() {
+    let work = tempfile::tempdir().unwrap();
+    let work = work.path().join(ENCRYPTED);
+    std::fs::create_dir(&work).unwrap();
+    cut_at_every_point(&work);
+}
+
+fn cut_at_every_point(work: &Path) {
+    let trace = work.join("trace");
+    let count = work.join("count");
+    let (acked, code, _) = run_child(&count, None, Some(&trace));
+    let sealed = count.ancestors().any(|dir| dir.ends_with(ENCRYPTED));
+    let status = open(&count).unwrap().core().security_status();
+    assert_eq!(status["encryptionActive"], sealed);
     let ops = plan(OPS);
     assert_eq!((acked, code), (ops.len(), Some(0)));
     let names: Vec<String> = std::fs::read_to_string(&trace)
@@ -110,7 +127,7 @@ fn every_acknowledged_operation_survives_a_cut_at_every_durability_point() {
     );
     let mut cut = 0;
     for k in (1 + offset..=names.len()).step_by(stride) {
-        let dir = work.path().join(format!("run{k}"));
+        let dir = work.join(format!("run{k}"));
         let (acked, code, stderr) = run_child(&dir, Some(&format!("exit@{k}")), None);
         assert_eq!(
             code,
