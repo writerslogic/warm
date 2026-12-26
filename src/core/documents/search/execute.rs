@@ -365,27 +365,22 @@ pub(super) fn execute_chunks(captured: &CapturedQuery, chunks: &[CapturedChunk])
     // Each list's contribution per chunk, lexical first; a stable sort by chunk then sums them
     // in that order, starting from 0.
     let mut contributions = Vec::with_capacity(lexical.len() + semantic.len());
-    for (indices, weight) in [
-        (&lexical, prepared.lexical_weight),
-        (&semantic, prepared.semantic_weight),
+    for (indices, weight, floor) in [
+        (&lexical, prepared.lexical_weight, captured.lexical_floor),
+        (&semantic, prepared.semantic_weight, None),
     ] {
         if prepared.rrf {
             for (rank, &(_, i)) in indices.iter().enumerate() {
-                contributions.push((i, weight / (60.0 + rank as f64 + 1.0)));
+                contributions.push((i, weight / (RRF_RANK + rank as f64 + 1.0)));
             }
             continue;
         }
         let (high, low) = match (indices.first(), indices.last()) {
-            (Some(&(first, _)), Some(&(last, _))) => (first, last),
+            (Some(&(first, _)), Some(&(last, _))) => (first, floor.unwrap_or(last)),
             _ => continue,
         };
         for &(value, i) in indices {
-            let normalized = if high > low {
-                (value - low) / (high - low)
-            } else {
-                1.0
-            };
-            contributions.push((i, weight * normalized));
+            contributions.push((i, blend_share(value, high, low, weight)));
         }
     }
     // With one list contributing, each chunk appears once and the final selection orders

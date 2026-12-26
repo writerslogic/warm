@@ -15,6 +15,7 @@ pub(in super::super) fn transaction_payload(mutations: &[Mutation]) -> Result<Ve
     }
     let parts = mutations
         .par_iter()
+        .with_min_len(PARALLEL_SERIALIZATION)
         .map(serde_json::to_vec)
         .collect::<Result<Vec<Vec<u8>>, serde_json::Error>>()?;
     payload.reserve(parts.iter().map(Vec::len).sum::<usize>() + parts.len() + 1);
@@ -90,6 +91,8 @@ pub(in super::super) enum Mutation {
     },
     RelationType(RelationType),
     Rule(CompositionRule),
+    /// Always the last mutation of its frame.
+    Bookmark(Arc<[u8]>),
 }
 
 /// A batch of mutations with what [`WarmCore::prepare_mutations`] computed for each of them.

@@ -106,11 +106,26 @@ pub fn default_device() -> Result<Device> {
     if crate::compatibility::var("WARM_MODEL_DEVICE").is_ok_and(|v| v == "cpu") {
         return Ok(Device::Cpu);
     }
-    if candle_core::utils::cuda_is_available() {
-        return Ok(Device::new_cuda(0)?);
-    }
-    if candle_core::utils::metal_is_available() {
-        return Ok(Device::new_metal(0)?);
+    for (backend, available, open) in [
+        (
+            "CUDA",
+            candle_core::utils::cuda_is_available(),
+            Device::new_cuda as fn(usize) -> _,
+        ),
+        (
+            "Metal",
+            candle_core::utils::metal_is_available(),
+            Device::new_metal,
+        ),
+    ] {
+        if available {
+            match open(0) {
+                Ok(device) => return Ok(device),
+                Err(error) => {
+                    tracing::warn!(backend, %error, "local model accelerator initialization failed")
+                }
+            }
+        }
     }
     Ok(Device::Cpu)
 }

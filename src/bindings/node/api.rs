@@ -431,21 +431,40 @@ impl WarmMemorySystem {
     /// order; if any is invalid nothing is applied. Accepts 1..=4096 operations and at most
     /// 32 MiB of encoded transaction data. Document preparation allows up to 1,048,576
     /// embedding values per round of distinct document IDs.
+    ///
+    /// `bookmark`, at most 1024 opaque bytes, becomes the store's bookmark in the same unit; with
+    /// one, `ops` may be empty. Releases up to 0.8.2 refuse to open a store that has a bookmark.
     #[napi]
-    pub async fn write_batch(&self, ops: Vec<BatchOpJs>) -> Result<Vec<BatchResultJs>> {
+    pub async fn write_batch(
+        &self,
+        ops: Vec<BatchOpJs>,
+        bookmark: Option<Buffer>,
+    ) -> Result<Vec<BatchResultJs>> {
         let core = self.core()?;
+        let bookmark: Option<Vec<u8>> = bookmark.map(Into::into);
         run_async(move || {
             let ops = ops
                 .into_iter()
                 .map(BatchOpJs::into_op)
                 .collect::<anyhow::Result<Vec<_>>>()?;
-            Ok(core
-                .write_batch(ops)?
-                .into_iter()
-                .map(BatchResultJs::from)
-                .collect())
+            let results = match bookmark {
+                Some(bookmark) => {
+                    core.write_batch_bookmarked(ops, &Default::default(), &bookmark)?
+                }
+                None => core.write_batch(ops)?,
+            };
+            Ok(results.into_iter().map(BatchResultJs::from).collect())
         })
         .await
+    }
+
+    /// The bookmark of the last committed batch that had one, or `null`. Read it before the
+    /// documents: they then reflect at least the batches up to it. A purge that leaves no
+    /// documents clears it.
+    #[napi]
+    pub async fn bookmark(&self) -> Result<Option<Buffer>> {
+        let core = self.core()?;
+        run_async(move || Ok(core.bookmark().map(Buffer::from))).await
     }
 
     /// The embedding model the store was built with, or `null` without an embedding space.

@@ -18,6 +18,7 @@ pub use sparse_docs::{RankingMode, SparseSearch};
 mod document_api;
 mod document_batch;
 mod write_batch;
+pub use crate::core::format::MAX_BOOKMARK_BYTES;
 pub use write_batch::{BatchOp, BatchResult, MAX_BATCH_BYTES};
 #[cfg(feature = "local-embed")]
 mod embed_api;
@@ -140,6 +141,7 @@ pub struct WarmCore {
     graph: RelationStore,
     documents: RwLock<super::documents::DocumentStore>,
     image: image::ImageState,
+    bookmark: RwLock<Option<Arc<[u8]>>>,
     /// Snapshot answering unfiltered vector queries (`search_vectors`); built by maintenance.
     vector_index: super::documents::VectorIndexSlot,
     dense: dense_vectors::DenseVectors,

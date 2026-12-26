@@ -156,6 +156,8 @@ const CHAR_NGRAM_SIZES: [usize; 4] = [2, 3, 4, 5];
 /// The largest character n-gram scale; the memo key holds this many characters.
 const MAX_CHAR_NGRAM: usize = 5;
 const _: () = assert!(CHAR_NGRAM_SIZES[CHAR_NGRAM_SIZES.len() - 1] == MAX_CHAR_NGRAM);
+/// Fewer n-grams than this are bundled without asking whether they could have a majority.
+const MIN_BOUNDED_WINDOWS: usize = 16;
 
 /// Level seed offsets prevent cross-level hash collisions.
 const LEVEL_CHAR: u64 = 0x01;
@@ -220,6 +222,8 @@ struct EncodeState {
     ngrams: crate::core::hash::FastMap<NgramKey, Span>,
     ngram_arena: Vec<u32>,
     chars: Vec<char>,
+    /// The distinct characters of `chars` and how often each occurs.
+    char_counts: Vec<(char, u32)>,
     /// The multiset of (already permuted) indices of every vector in the level being bundled.
     flat: Vec<u32>,
     acc: Vec<u32>,
@@ -290,6 +294,77 @@ impl EncodeState {
         span
     }
 
+    /// Whether the majority bundle of `count` vectors is certainly empty when `flat` holds all
+    /// of them but `remaining`.
+    fn no_majority_with(&mut self, remaining: usize, count: usize) -> bool {
+        self.reset_counts(self.dim);
+        let mut most = 0;
+        for &idx in &self.flat {
+            let held = &mut self.counts[idx as usize];
+            *held += 1;
+            most = most.max(*held);
+        }
+        self.counts.fill(0);
+        most + (remaining as u32) < majority(count)
+    }
+
+    fn count_chars(&mut self) {
+        let mut ascii = [0u32; 128];
+        self.char_counts.clear();
+        let mut other = Vec::new();
+        for &c in &self.chars {
+            match ascii.get_mut(c as usize) {
+                Some(count) => *count += 1,
+                None => other.push(c),
+            }
+        }
+        other.sort_unstable();
+        self.char_counts.extend(
+            other
+                .chunk_by(|a, b| a == b)
+                .map(|run| (run[0], run.len() as u32)),
+        );
+        self.char_counts.extend(
+            (0u8..128)
+                .zip(ascii)
+                .filter(|&(_, count)| count > 0)
+                .map(|(c, count)| (char::from(c), count)),
+        );
+    }
+
+    /// Whether the majority bundle of the `windows` n-grams of `chars` is certainly empty.
+    ///
+    /// An n-gram holds an index only if one of its characters does after the shift of its
+    /// position, so the occurrences of those characters, summed over the positions, bound the
+    /// index's count. In more than a line or two of text the bound stays below a majority.
+    fn no_ngram_majority(&mut self, n: usize, windows: usize) -> bool {
+        let dim = self.dim;
+        if windows < MIN_BOUNDED_WINDOWS || dim < n {
+            return false;
+        }
+        self.reset_counts(dim);
+        for at in 0..self.char_counts.len() {
+            let (c, occurrences) = self.char_counts[at];
+            let seed = seeded(LEVEL_CHAR, n as u64, c as u64);
+            let span = term_span(&mut self.terms, &mut self.term_arena, dim, seed);
+            for &idx in &self.term_arena[span.range()] {
+                self.counts[idx as usize] += occurrences;
+            }
+        }
+        // `counts[i]` bounds position 0, `counts[i - p]` position p.
+        self.counts.extend_from_within(..n - 1);
+        let most = match n {
+            2 => largest_window::<2>(&self.counts),
+            3 => largest_window::<3>(&self.counts),
+            4 => largest_window::<4>(&self.counts),
+            5 => largest_window::<5>(&self.counts),
+            _ => unreachable!("every scale in CHAR_NGRAM_SIZES has an arm"),
+        };
+        self.counts.truncate(dim);
+        self.counts.fill(0);
+        most < majority(windows)
+    }
+
     /// Sizes `counts` to `dim` zeroed slots; it is all-zero between calls already.
     fn reset_counts(&mut self, dim: usize) {
         if self.counts.len() != dim {
@@ -307,7 +382,7 @@ impl EncodeState {
             return EntangledHVec::from_indices(Vec::new(), dim);
         }
         let union = encoder.bundles_by_union();
-        let threshold = if union { 1 } else { (count as u32).div_ceil(2) };
+        let threshold = if union { 1 } else { majority(count) };
         self.selected.clear();
         let dense = dim <= self.flat.len().saturating_mul(COUNTING_RATIO);
         if !union && self.flat.len() < dim && (dense || dim <= SPARSE_COUNTING_MAX_DIM) {
@@ -381,6 +456,31 @@ impl EncodeState {
     }
 }
 
+/// The largest sum of `N` consecutive counts.
+fn largest_window<const N: usize>(counts: &[u32]) -> u32 {
+    let len = counts.len() + 1 - N;
+    let shifted: [&[u32]; N] = std::array::from_fn(|p| &counts[p..p + len]);
+    let mut most = 0;
+    for i in 0..len {
+        let mut sum = 0;
+        for counts in shifted {
+            sum += counts[i];
+        }
+        most = most.max(sum);
+    }
+    most
+}
+
+/// The position at which a level of `count` vectors is checked for a majority still in reach.
+fn checkpoint(count: usize, encoder: TextEncoder) -> Option<usize> {
+    (!encoder.bundles_by_union() && count >= 2 * MIN_BOUNDED_WINDOWS).then_some(count * 9 / 16)
+}
+
+/// How many of `count` vectors hold every index of their majority bundle.
+fn majority(count: usize) -> u32 {
+    (count as u32).div_ceil(2)
+}
+
 /// Sorted indices of `EntangledHVec::new_deterministic(dim, seed)`, memoized in `arena`.
 /// The returned span is valid until the next call, which may clear the arena.
 fn term_span(
@@ -422,28 +522,33 @@ fn rotate_sorted(base: &[u32], shift: u32, dim: u32, out: &mut Vec<u32>) {
     out.extend(base[..split].iter().map(|&idx| idx + shift));
 }
 
-/// Sorted symmetric difference of two sorted index sets (`EntangledHVec::bind`).
+/// Sorted symmetric difference of two sorted index sets (`EntangledHVec::bind`). Which side
+/// comes next is random, so the merge does not branch on it.
 fn symmetric_difference(a: &[u32], b: &[u32], out: &mut Vec<u32>) {
     out.clear();
-    let (mut i, mut j) = (0, 0);
+    out.resize(a.len() + b.len(), 0);
+    let (mut i, mut j, mut len) = (0, 0, 0);
     while i < a.len() && j < b.len() {
-        match a[i].cmp(&b[j]) {
-            std::cmp::Ordering::Less => {
-                out.push(a[i]);
-                i += 1;
-            }
-            std::cmp::Ordering::Greater => {
-                out.push(b[j]);
-                j += 1;
-            }
-            std::cmp::Ordering::Equal => {
-                i += 1;
-                j += 1;
-            }
-        }
+        let (x, y) = (a[i], b[j]);
+        out[len] = x.min(y);
+        len += usize::from(x != y);
+        i += usize::from(x <= y);
+        j += usize::from(y <= x);
     }
+    out.truncate(len);
     out.extend_from_slice(&a[i..]);
     out.extend_from_slice(&b[j..]);
+}
+
+/// `(idx + shift) % dim` for `idx` and `shift` below `dim`.
+#[inline]
+fn shifted(idx: u32, shift: u32, dim: u32) -> u32 {
+    let sum = idx + shift;
+    if sum >= dim {
+        sum - dim
+    } else {
+        sum
+    }
 }
 
 /// [`encode_reference`] computed through the thread's memo tables; see the module head for
@@ -461,6 +566,9 @@ fn encode_cached(
     state.prepare(dim);
     state.chars.clear();
     state.chars.extend(text.chars());
+    if !encoder.bundles_by_union() && state.chars.len() >= MIN_BOUNDED_WINDOWS {
+        state.count_chars();
+    }
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut level_bundles: Vec<EntangledHVec> = Vec::with_capacity(CHAR_NGRAM_SIZES.len() + 2);
 
@@ -469,6 +577,9 @@ fn encode_cached(
             Some(rest) => rest + 1,
             None => continue,
         };
+        if !encoder.bundles_by_union() && state.no_ngram_majority(n, windows) {
+            continue;
+        }
         state.flat.clear();
         for start in 0..windows {
             let mut window = ['\0'; MAX_CHAR_NGRAM];
@@ -485,7 +596,12 @@ fn encode_cached(
 
     if !words.is_empty() {
         state.flat.clear();
+        let check = checkpoint(words.len(), encoder);
         for (pos, word) in words.iter().enumerate() {
+            if check == Some(pos) && state.no_majority_with(words.len() - pos, words.len()) {
+                state.flat.clear();
+                break;
+            }
             let span = term_span(
                 &mut state.terms,
                 &mut state.term_arena,
@@ -496,7 +612,7 @@ fn encode_cached(
             state.flat.extend(
                 state.term_arena[span.range()]
                     .iter()
-                    .map(|&idx| (idx + shift) % d),
+                    .map(|&idx| shifted(idx, shift, d)),
             );
         }
         level_bundles.push(state.bundle_flat(words.len(), encoder));
@@ -504,7 +620,13 @@ fn encode_cached(
 
     if words.len() >= 2 {
         state.flat.clear();
+        let pairs = words.len() - 1;
+        let check = checkpoint(pairs, encoder);
         for (pos, pair) in words.windows(2).enumerate() {
+            if check == Some(pos) && state.no_majority_with(pairs - pos, pairs) {
+                state.flat.clear();
+                break;
+            }
             let left = term_span(
                 &mut state.terms,
                 &mut state.term_arena,
@@ -532,9 +654,9 @@ fn encode_cached(
             let shift = (pos % dim) as u32;
             state
                 .flat
-                .extend(state.acc.iter().map(|&idx| (idx + shift) % d));
+                .extend(state.acc.iter().map(|&idx| shifted(idx, shift, d)));
         }
-        level_bundles.push(state.bundle_flat(words.len() - 1, encoder));
+        level_bundles.push(state.bundle_flat(pairs, encoder));
     }
 
     if level_bundles.is_empty() {
@@ -788,6 +910,44 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Texts from certainly no majority to certainly one, so the bound decides both ways.
+    #[test]
+    fn skipping_levels_without_a_majority_matches_the_reference() {
+        let mut state = 7u64;
+        let mut skipped = 0;
+        for alphabet in ["a", "ab", "aaab", "aaaaaaaé b", "the quick brown fox é世"] {
+            let letters: Vec<char> = alphabet.chars().collect();
+            for len in [15, 16, 17, 18, 19, 20, 21, 40, 90, 300] {
+                let text: String = (0..len)
+                    .map(|_| {
+                        state = hash_u64(state, 1);
+                        letters[(state % letters.len() as u64) as usize]
+                    })
+                    .collect();
+                for dim in [1, 4, 5, 6, 256, 1024, 16384] {
+                    for encoder in [
+                        TextEncoder::MultiscaleWordsV1,
+                        TextEncoder::MultiscaleWordsV2,
+                        TextEncoder::MultiscaleCappedUnionV1,
+                    ] {
+                        assert_eq!(
+                            encoder.encode(&text, dim).indices(),
+                            encoder.encode_reference(&text, dim).indices(),
+                            "{} dim {dim} text {text:?}",
+                            encoder.name()
+                        );
+                    }
+                }
+                let mut memo = EncodeState::default();
+                memo.prepare(1024);
+                memo.chars.extend(text.chars());
+                memo.count_chars();
+                skipped += usize::from(memo.no_ngram_majority(2, len - 1));
+            }
+        }
+        assert!((5..45).contains(&skipped), "{skipped} of 50 skipped");
     }
 
     #[test]

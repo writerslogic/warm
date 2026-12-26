@@ -21,7 +21,7 @@ fn parallel_install_matches_serial_install_list_for_list() {
             })
             .collect();
         let mut runs: Vec<TermRun<'_>> = Vec::new();
-        for name in names.iter().take(1500 + 400 * batch) {
+        for name in names.iter().take(3000 + 160 * batch) {
             if next() % 4 == 0 {
                 continue;
             }
@@ -79,6 +79,47 @@ fn parallel_install_matches_serial_install_list_for_list() {
         for name in &names {
             assert_eq!(serial.dictionary.get(name), parallel.dictionary.get(name));
         }
+    }
+}
+
+/// However many ranges scan a group, its merged lists are those of one scan.
+#[test]
+fn ranges_merge_into_the_lists_of_one_scan() {
+    use crate::core::documents::{prepare, StoredDocument};
+    let documents: Vec<StoredDocument> = (0..200usize)
+        .map(|i| {
+            let text = format!(
+                "shared {} word{} runs{}",
+                "again ".repeat(i % 4),
+                i % 23,
+                i % 61
+            );
+            let input = serde_json::from_value(serde_json::json!({
+                "id": format!("d{i:04}"), "text": text
+            }))
+            .unwrap();
+            prepare(input, 1024, None, Default::default()).unwrap()
+        })
+        .collect();
+    let chunks: Vec<(usize, &StoredChunk)> = documents
+        .iter()
+        .flat_map(|document| &document.chunks)
+        .enumerate()
+        .collect();
+    let word_counts: Vec<u32> = chunks.iter().map(|(_, c)| c.word_count as u32).collect();
+    let index = |range: usize| {
+        let mut postings = [PostingLists::default(), PostingLists::default()];
+        index_group(&mut postings, &chunks, &word_counts, range);
+        postings.map(|lists| {
+            lists.assert_valid();
+            let (terms, ends, lists) = lists.sorted_terms();
+            let entries: Vec<Vec<Posting>> = lists.iter().map(|l| l.iter().collect()).collect();
+            (terms, ends, entries)
+        })
+    };
+    let whole = index(chunks.len());
+    for range in [1, 7, 64, chunks.len() - 1] {
+        assert!(index(range) == whole, "ranges of {range} chunks");
     }
 }
 

@@ -258,6 +258,8 @@ pub enum PayloadKind<'a> {
     /// `HMS-TXN-3\0` followed by the binary mutations; [`transaction_json`] reads them as the
     /// JSON array an `HMS-TXN-2` frame of the same mutations holds.
     BinaryTransaction(&'a [u8]),
+    /// `HMS-TXN-4\0` followed by the binary mutations, the last a bookmark.
+    BookmarkTransaction(&'a [u8]),
     /// `HMS-TXN-<n>\0` with an `n` this build does not read.
     OtherTransactionVersion(String),
     /// No journal magic: damaged, foreign, or still encrypted.
@@ -271,6 +273,9 @@ pub fn classify_payload(payload: &[u8]) -> PayloadKind<'_> {
     if let Some(body) = payload.strip_prefix(BINARY_TRANSACTION_MAGIC) {
         return PayloadKind::BinaryTransaction(body);
     }
+    if let Some(body) = payload.strip_prefix(super::BOOKMARK_TRANSACTION_MAGIC) {
+        return PayloadKind::BookmarkTransaction(body);
+    }
     if let Some(rest) = payload.strip_prefix(TRANSACTION_MAGIC_PREFIX) {
         let digits = rest.iter().take_while(|b| b.is_ascii_digit()).count();
         if digits > 0 && digits <= 9 && rest.get(digits) == Some(&0) {
@@ -283,7 +288,7 @@ pub fn classify_payload(payload: &[u8]) -> PayloadKind<'_> {
 }
 
 /// Mutation variants the journal may carry (`docs/file-format/index.md`).
-pub const MUTATION_VARIANTS: [&str; 19] = [
+pub const MUTATION_VARIANTS: [&str; 20] = [
     "AuditPending",
     "AuditAcknowledged",
     "Vector",
@@ -303,6 +308,7 @@ pub const MUTATION_VARIANTS: [&str; 19] = [
     "RemoveRelation",
     "RelationType",
     "Rule",
+    "Bookmark",
 ];
 
 /// Limits the engine enforces on replay (`validate_mutation`).
@@ -671,6 +677,13 @@ fn check_mutation(
                 return Err("id is not 1..=65535 bytes without NUL".into());
             }
         }
+        "Bookmark" => {
+            let bookmark: Vec<u8> = serde_json::from_value(body.clone())
+                .map_err(|_| "bookmark is not an array of bytes")?;
+            if bookmark.len() > super::MAX_BOOKMARK_BYTES {
+                return Err("bookmark exceeds 1024 bytes".into());
+            }
+        }
         "RefreshMeaningIndices" => {
             if !body.as_object().is_some_and(|body| body.is_empty()) {
                 return Err("meaning index refresh body must be empty".into());
@@ -713,7 +726,7 @@ fn check_mutation(
     Ok(())
 }
 
-/// The JSON mutation array of a transaction payload of either journal format (`None` for
+/// The JSON mutation array of a transaction payload of any journal format (`None` for
 /// any other payload); a malformed binary payload is the problem as text.
 pub fn transaction_json(payload: &[u8]) -> Option<Result<std::borrow::Cow<'_, [u8]>, String>> {
     crate::core::engine::journal::payload_json(payload)
@@ -785,7 +798,12 @@ fn check_transaction_inner(
     {
         return Err("scoped meaning maintenance requires store schema 5".into());
     }
-    if mutations.is_empty() || mutations.len() > MAX_TRANSACTION_OPS {
+    let bookmarks = usize::from(
+        mutations
+            .last()
+            .is_some_and(|mutation| mutation.get("Bookmark").is_some()),
+    );
+    if mutations.is_empty() || mutations.len() - bookmarks > MAX_TRANSACTION_OPS {
         return Err(format!(
             "transaction has {} operations, expected 1..=4096",
             mutations.len()
@@ -1092,8 +1110,12 @@ mod tests {
             PayloadKind::BinaryTransaction(b"[]")
         );
         assert_eq!(
-            classify_payload(b"HMS-TXN-4\0"),
-            PayloadKind::OtherTransactionVersion("4".into())
+            classify_payload(b"HMS-TXN-4\0[]"),
+            PayloadKind::BookmarkTransaction(b"[]")
+        );
+        assert_eq!(
+            classify_payload(b"HMS-TXN-5\0"),
+            PayloadKind::OtherTransactionVersion("5".into())
         );
         assert_eq!(classify_payload(b"HMS-TXN-\0"), PayloadKind::Unrecognized);
         assert_eq!(classify_payload(b"HMS-TXN-2"), PayloadKind::Unrecognized);

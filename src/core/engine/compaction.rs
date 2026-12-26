@@ -47,6 +47,11 @@ impl Drop for StagingDir<'_> {
     }
 }
 
+/// Limits of the documents one compaction frame holds: enough that they share most terms, few
+/// enough that building one holds the store's read lock for about a millisecond.
+const FRAME_GROUP_DOCUMENTS: usize = 1024;
+const FRAME_GROUP_BYTES: usize = 256 * 1024;
+
 struct Snapshot<'a> {
     checkpoint: (String, usize),
     mutations: Vec<Mutation>,
@@ -57,6 +62,8 @@ struct Snapshot<'a> {
     /// The document store as the new generation's checkpoint (sealed for an encrypted store),
     /// in place of `documents` frames, when the store takes one (`image::encode_checkpoint`).
     document_checkpoint: Option<DocumentCheckpoint<'a>>,
+    /// The bookmark dropped by a purge that left no document.
+    dropped_bookmark: Option<Arc<[u8]>>,
     /// The reorder outcome and estimate to report once the generation is published.
     reorder: Option<(ReorderOutcome, usize)>,
 }
@@ -558,6 +565,8 @@ impl WarmCore {
             }
             None => {}
         }
+        let only_a_bookmark =
+            wrote_checkpoint && matches!(snapshot.mutations.as_slice(), [Mutation::Bookmark(_)]);
         let mut payload = Vec::new();
         for mutation in snapshot.mutations {
             let payload = self.transaction_payload(&[mutation])?;
@@ -568,46 +577,70 @@ impl WarmCore {
                 job,
             )?;
         }
-        for document in &snapshot.documents {
+        let mut documents = snapshot.documents.as_slice();
+        while !documents.is_empty() {
+            let mut count = self.frame_group(documents)?;
             // A document deleted since the snapshot has had its text zeroed; the delete is in
             // the tail, which the replay below applies, so it is simply not carried over.
-            {
+            let kept = loop {
                 let store = self.documents.read();
-                if store.is_deleted(document) {
-                    job.frames_written.fetch_add(1, Relaxed);
+                let kept: Vec<&StoredDocument> = documents[..count]
+                    .iter()
+                    .map(AsRef::as_ref)
+                    .filter(|document| !store.is_deleted(document))
+                    .collect();
+                match kept.as_slice() {
+                    [] => {}
+                    [document]
+                        if self.journal == super::journal::JournalFormat::Json
+                            || !super::journal::carried_by_binary(document) =>
+                    {
+                        // The JSON form carries any document; a binary store reads both.
+                        payload.clear();
+                        payload.extend_from_slice(super::mutation::TRANSACTION_MAGIC);
+                        serde_json::to_writer(
+                            &mut payload,
+                            &[DocumentMutation::Document(
+                                crate::core::documents::DocumentWithText {
+                                    document,
+                                    segment: snapshot.text.as_deref(),
+                                },
+                            )],
+                        )?;
+                    }
+                    several => {
+                        payload = super::journal::binary_documents_payload(
+                            several,
+                            snapshot.text.as_deref(),
+                        )?;
+                    }
+                }
+                if kept.len() > 1 && payload.len() > super::replay::OPEN_FRAME_BYTES {
+                    count /= 2;
                     continue;
                 }
-                let binary = match self.journal {
-                    super::journal::JournalFormat::Binary => {
-                        super::journal::binary_document_payload(document, snapshot.text.as_deref())?
-                    }
-                    super::journal::JournalFormat::Json => None,
-                };
-                if let Some(binary) = binary {
-                    payload = binary;
-                } else {
-                    // The JSON form carries any document; a binary store reads both.
-                    payload.clear();
-                    payload.extend_from_slice(super::mutation::TRANSACTION_MAGIC);
-                    serde_json::to_writer(
-                        &mut payload,
-                        &[DocumentMutation::Document(
-                            crate::core::documents::DocumentWithText {
-                                document,
-                                segment: snapshot.text.as_deref(),
-                            },
-                        )],
-                    )?;
-                }
+                break kept.len();
+            };
+            // Progress counts each document, and staging a frame counts one.
+            let staged = usize::from(kept > 0);
+            job.frames_written
+                .fetch_add((count - staged) as u64, Relaxed);
+            if kept > 0 {
+                self.stage_frame(
+                    &mut arena,
+                    &self.maybe_encrypt(&payload)?,
+                    checkpoint_len,
+                    job,
+                )?;
             }
-            self.stage_frame(
-                &mut arena,
-                &self.maybe_encrypt(&payload)?,
-                checkpoint_len,
-                job,
-            )?;
+            documents = &documents[count..];
         }
         let mut prepared = arena.prepare()?;
+        let carried = if only_a_bookmark {
+            prepared.stats().used_bytes
+        } else {
+            0
+        };
         job.set_stage(CompactionStage::CatchingUp);
         let mut tail_check = |capacity: usize, _raw: usize| -> Result<()> {
             job.check_disk(capacity, checkpoint_len)?;
@@ -704,6 +737,13 @@ impl WarmCore {
         }
         *self.history_floor.write() = self.initial_history_floor();
         self.journal_image.reset();
+        self.image.note_carried(carried);
+        if let Some(dropped) = &snapshot.dropped_bookmark {
+            // A newer one is in the tail and stays.
+            self.bookmark
+                .write()
+                .take_if(|live| Arc::ptr_eq(live, dropped));
+        }
         if let Some(intent) = audit_intent {
             self.audit_pending.write().push_back(intent);
         }
@@ -748,6 +788,31 @@ impl WarmCore {
 
     /// Writes one staged frame within the job's disk budget, observing cancellation and the
     /// CPU budget between frames (no lock is held here).
+    /// How many of the first `documents` to put in one frame, by the size of what they hold.
+    fn frame_group(&self, documents: &[Arc<StoredDocument>]) -> Result<usize> {
+        let (mut bytes, mut count) = (0, 0);
+        for document in documents.iter().take(FRAME_GROUP_DOCUMENTS) {
+            bytes += document.id.len()
+                + document.version.len()
+                + document.source_uri.as_ref().map_or(0, |uri| uri.len())
+                + serde_json::to_vec(&document.metadata)?.len();
+            for chunk in &document.chunks {
+                // The span stands for the text, or for the terms of a chunk stored without it.
+                bytes += (chunk.end_byte - chunk.start_byte) as usize
+                    + size_of_val(chunk.vector.indices())
+                    + chunk.embedding.as_ref().map_or(0, |e| 4 * e.len());
+            }
+            if bytes > FRAME_GROUP_BYTES
+                || self.journal != super::journal::JournalFormat::Binary
+                || !super::journal::carried_by_binary(document)
+            {
+                break;
+            }
+            count += 1;
+        }
+        Ok(count.max(1))
+    }
+
     fn stage_frame(
         &self,
         arena: &mut StagedArena,
@@ -963,6 +1028,14 @@ impl WarmCore {
                 .cloned()
                 .map(Mutation::AuditPending),
         );
+        let mut dropped_bookmark = None;
+        if let Some(bookmark) = self.bookmark.read().clone() {
+            if scrub && crate::core::documents::count(&self.documents.read()) == 0 {
+                dropped_bookmark = Some(bookmark);
+            } else {
+                mutations.push(Mutation::Bookmark(bookmark));
+            }
+        }
         // Every other record is cloned in its group above; its estimate is its encoded length.
         let vector_records = mutations
             .iter()
@@ -977,6 +1050,7 @@ impl WarmCore {
             documents,
             text,
             document_checkpoint,
+            dropped_bookmark,
             reorder,
         })
     }
@@ -1757,6 +1831,88 @@ pub(super) mod tests {
         assert!(!holds(&mut staged, "forgett"), "the staged copy is zeroed");
         core.finish_purge(ticket.unwrap())?;
         assert!(core.get_document("kept")?.is_some());
+        Ok(())
+    }
+
+    /// What a document holds beside its text counts too: together these exceed a frame's limit.
+    #[test]
+    fn compaction_splits_documents_with_large_metadata() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let open = || {
+            WarmCore::new(
+                256,
+                Some(dir.path().display().to_string()),
+                Some(crate::core::WarmConfig::unencrypted()),
+            )
+        };
+        let core = open()?;
+        let note = "n".repeat(60_000);
+        for batch in 0..10 {
+            let documents = (0..100)
+                .map(|i| {
+                    serde_json::from_value(serde_json::json!({
+                        "id": format!("d{batch}-{i}"), "text": "short", "metadata": {"note": note},
+                    }))
+                })
+                .collect::<serde_json::Result<Vec<_>>>()?;
+            core.memorize_documents(documents)?;
+        }
+        core.compact()?;
+        drop(core);
+        let stored = open()?.get_document("d9-99")?.unwrap();
+        assert_eq!(stored.metadata["note"], serde_json::json!(note));
+        Ok(())
+    }
+
+    /// Documents share compaction frames up to the byte limit, one over it has its own, and all
+    /// of them read back.
+    #[test]
+    fn compaction_groups_documents_into_frames() -> anyhow::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let open = || {
+            WarmCore::new(
+                256,
+                Some(dir.path().display().to_string()),
+                Some(crate::core::WarmConfig::unencrypted()),
+            )
+        };
+        let text = |i: usize| match i {
+            7 => format!(
+                "large {}",
+                "words that repeat ".repeat(FRAME_GROUP_BYTES / 18 + 1)
+            ),
+            _ => format!("document {i} shares most of its words with the others"),
+        };
+        let core = open()?;
+        for i in 0..40 {
+            core.memorize_document(serde_json::from_value(
+                serde_json::json!({"id": format!("d{i}"), "text": text(i)}),
+            )?)?;
+        }
+        core.delete_document("d3")?;
+        let read = |core: &WarmCore| -> anyhow::Result<Vec<_>> {
+            (0..40)
+                .map(|i| {
+                    Ok(core
+                        .get_document(&format!("d{i}"))?
+                        .map(|d| (d.text, d.chunk_count)))
+                })
+                .collect()
+        };
+        let stored = read(&core)?;
+        let before = core.arena.stats().used_bytes;
+        core.compact()?;
+        assert!(core.arena.stats().used_bytes < before);
+        let (mut offset, mut frames) = (0, 0);
+        while offset < core.arena.stats().used_bytes {
+            offset = core.arena.next_offset(offset)?;
+            frames += 1;
+        }
+        assert!((2..=3).contains(&frames), "{frames} frames");
+        drop(core);
+        let core = open()?;
+        assert!(read(&core)? == stored);
+        assert!(stored[3].is_none() && stored[7].is_some());
         Ok(())
     }
 }

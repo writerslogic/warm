@@ -648,7 +648,7 @@ impl WarmCore {
         while offset < pinned.end {
             check_control(control)?;
             let frame = self.history_frame(offset)?;
-            let stamp = frame
+            let mut stamps = frame
                 .mutations
                 .iter()
                 .filter_map(|mutation| match mutation {
@@ -656,13 +656,17 @@ impl WarmCore {
                         crate::core::memory_api::ingest_time(&document.version, &document.metadata)
                     }
                     _ => None,
-                })
-                .max();
-            if let Some(stamp) = stamp {
+                });
+            let first = stamps.next();
+            if let Some(stamp) = first.map(|first| stamps.fold(first, Ord::max)) {
                 let effective = high_water.map_or(stamp, |h| h.max(stamp));
                 high_water = Some(effective);
                 if effective > time_ms {
-                    // Effective times never decrease: no later anchor can qualify.
+                    // Effective times never decrease: no later anchor can qualify. A compacted
+                    // frame holds separate writes, so its first may still be early enough.
+                    if anchor.is_none() && offset < pinned.floor && first <= Some(time_ms) {
+                        anchor = Some((offset, None));
+                    }
                     break;
                 }
                 anchor = Some((frame.next, Some(effective)));
@@ -699,7 +703,7 @@ impl WarmCore {
             if let Some(json) = payload.strip_prefix(mutation::TRANSACTION_MAGIC) {
                 serde_json::from_slice(json)
                     .with_context(|| format!("cannot decode journal frame at {offset}"))?
-            } else if let Some(body) = payload.strip_prefix(journal::BINARY_MAGIC) {
+            } else if let Some(body) = journal::binary_body(&payload) {
                 let mut decoder = journal::BinaryDecoder::new(body)
                     .with_context(|| format!("cannot decode journal frame at {offset}"))?;
                 let mut mutations = Vec::new();
@@ -969,7 +973,7 @@ impl State {
                 self.grow(derived_bytes(id, children), old)?;
                 self.derived.insert(id.clone(), children.clone());
             }
-            // Meaning memory, relations and the audit queue are not part of a view.
+            // Meaning memory, relations, the audit queue and the bookmark are not part of a view.
             _ => {}
         }
         Ok(())

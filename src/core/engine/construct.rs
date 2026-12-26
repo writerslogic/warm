@@ -225,6 +225,7 @@ impl WarmCore {
             graph: RelationStore::new(),
             documents: RwLock::new(super::super::documents::DocumentStore::opened()),
             image: image::ImageState::default(),
+            bookmark: RwLock::default(),
             vector_index: super::super::documents::VectorIndexSlot::default(),
             dense,
             sparse: if read_only {

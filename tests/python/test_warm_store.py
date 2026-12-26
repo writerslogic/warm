@@ -312,6 +312,22 @@ def test_write_batch_is_visible_whole_to_a_reader_and_denied_to_it(tmp_path):
     assert reader.get_document("seed") is None
 
 
+def test_a_bookmark_commits_with_its_batch_and_survives_reopening(tmp_path):
+    path = str(tmp_path / "store")
+    store = hm.Warm(1024, path)
+    assert store.bookmark() is None
+    put = lambda i: {"op": "memorize", "document": {"id": i, "text": "a save"}}
+    store.write_batch([put("a")], bookmark=b"\x00\xff")
+    store.write_batch([put("b")])
+    assert store.bookmark() == b"\x00\xff"
+    with pytest.raises(ValueError, match="1024"):
+        store.write_batch([put("c")], bookmark=bytes(1025))
+    assert store.get_document("c") is None
+    assert store.write_batch([], bookmark=bytes(1024)) == []
+    del store
+    assert hm.Warm.open_read_only(1024, path).bookmark() == bytes(1024)
+
+
 def _filter_ids(store, filter):
     return sorted(hit["documentId"] for hit in store.search_documents("memo", {"filter": filter, "k": 10}))
 

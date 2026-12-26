@@ -1113,6 +1113,66 @@ fn checkpoint_ranks_and_rebuilds_as_the_store_that_wrote_it() {
     }
 }
 
+/// The hits of a smaller `k` are the first of a larger one's, scores included: a search over a
+/// checkpoint reads only the chunks it can return. The documents repeat, so many scores tie across
+/// the cut, and the largest `k` returns the whole list, so nothing is dropped from it.
+#[test]
+fn checkpoint_hits_do_not_depend_on_how_many_are_returned() {
+    let mut store = DocumentStore::default();
+    for i in 0..240 {
+        let text = format!(
+            "alpha {} {}",
+            "beta ".repeat(i % 5),
+            "filler ".repeat(i % 3)
+        );
+        let input =
+            serde_json::from_value(json!({"id": format!("d{i:04}"), "text": text})).unwrap();
+        let mut document = super::super::prepare(input, 1024, None, Default::default()).unwrap();
+        for chunk in &mut document.chunks {
+            chunk.vector_state = super::super::VectorState::Lexical;
+            chunk.vector = crate::core::entangled::EntangledHVec::from_indices(Vec::new(), 1024);
+        }
+        store.insert(document.id.clone(), document);
+    }
+    let bytes = super::super::image::encode(&store, 1, 1024)
+        .unwrap()
+        .unwrap();
+    let image = ServingImage::new(super::super::Backing::Owned(bytes)).unwrap();
+    let limit = 100;
+    for fusion in ["blend", "rrf"] {
+        for weight in [1.0, 0.3, f64::MIN_POSITIVE, 5e-324] {
+            for text in ["alpha", "beta", "alpha beta", "ghost"] {
+                let search = |k: u32| {
+                    let options = SearchOptions {
+                        k: Some(k),
+                        candidate_limit: Some(limit),
+                        lexical_weight: Some(weight),
+                        fusion: Some(fusion.into()),
+                        ..Default::default()
+                    };
+                    let captured = CapturedSearch {
+                        queries: vec![capture_image(
+                            &image,
+                            prepare_search(text, &options, None).unwrap(),
+                        )
+                        .unwrap()],
+                    };
+                    execute_search(&captured, 0)
+                        .unwrap()
+                        .iter()
+                        .map(|hit| serde_json::to_value(hit).unwrap())
+                        .collect::<Vec<_>>()
+                };
+                let whole = search(limit);
+                for k in [1, 2, 9, 10, 11, 47, 48, 49, 99] {
+                    let first = &whole[..whole.len().min(k as usize)];
+                    assert_eq!(search(k), first, "{fusion} {weight:e} {text:?} k={k}");
+                }
+            }
+        }
+    }
+}
+
 /// The lines of the repository changelog as one-chunk lexical documents, `every`th line
 /// from `first`: real prose, whose common words have the long posting lists a thread keeps
 /// decoded.

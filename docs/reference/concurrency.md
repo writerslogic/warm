@@ -108,7 +108,9 @@ Atomic batches (`write_batch`, [API](api.md#atomic-batches)) rest on this. A bat
 and deletes is one frame: it is durable before it is applied in memory, a reader applies it
 whole under one publication or not at all, and a store cut anywhere inside the frame replays as
 if the batch never ran (the test truncates the journal at every byte of the frame, for plain and
-sealed stores, and runs a refreshing reader against a writer committing batches).
+sealed stores, and runs a refreshing reader against a writer committing batches). A batch's
+[bookmark](api.md#bookmarks) is in the same frame and publication, so a reader never has a bookmark
+newer than its documents.
 
 Limits, stated plainly:
 

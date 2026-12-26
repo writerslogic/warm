@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::{PyAny, PyDict};
+use pyo3::types::{PyAny, PyBytes, PyDict};
 use serde_json::Value;
 
 use pyo3::create_exception;
@@ -512,15 +512,34 @@ impl PyWarm {
     /// atomic unit: after a crash or in a read-only reader, all of it is visible or none.
     /// Operations apply in order; if any is invalid nothing is applied. 1..=4096 operations.
     /// Returns `[{"op": "memorize", "chunks": n}, {"op": "delete", "existed": bool}, ...]`.
+    ///
+    /// `bookmark`, at most 1024 opaque bytes, becomes the store's bookmark in the same unit; with
+    /// one, `ops` may be empty. Releases up to 0.8.2 refuse to open a store that has a bookmark.
+    #[pyo3(signature = (ops, bookmark=None))]
     fn write_batch<'py>(
         &self,
         py: Python<'py>,
         ops: &Bound<'py, PyAny>,
+        bookmark: Option<Vec<u8>>,
     ) -> PyResult<Bound<'py, PyAny>> {
         let ops: Vec<crate::core::engine::BatchOp> = typed(py, ops)?;
         let core = self.core()?;
-        let results = py.detach(|| core.write_batch(ops)).map_err(err)?;
+        let results = py
+            .detach(|| match &bookmark {
+                Some(bookmark) => core.write_batch_bookmarked(ops, &Default::default(), bookmark),
+                None => core.write_batch(ops),
+            })
+            .map_err(err)?;
         to_py(py, &serde_json::to_value(results).map_err(err)?)
+    }
+
+    /// The bookmark of the last committed batch that had one, or `None`. Read it before the
+    /// documents: they then reflect at least the batches up to it. A purge that leaves no
+    /// documents clears it.
+    fn bookmark<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyBytes>>> {
+        let core = self.core()?;
+        let bookmark = py.detach(|| core.bookmark());
+        Ok(bookmark.map(|bookmark| PyBytes::new(py, &bookmark)))
     }
 
     /// Hybrid lexical (BM25) and semantic search over the documents. `options` takes `k`,

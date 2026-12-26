@@ -7,8 +7,12 @@
 //! the batch or none of it. The frame is the existing `HMS-TXN-2`/`HMS-TXN-3` payload, which
 //! already holds any mix of document and delete mutations: no new frame type, no format
 //! change, and every release that reads those frames reads these.
+//!
+//! A batch with a bookmark is an `HMS-TXN-4` frame. A compaction carries the bookmark in a frame of
+//! its own, never in `documents.ckpt`, so releases up to 0.8.2 refuse the compacted store too.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
@@ -16,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use super::mutation::Mutation;
 use super::WarmCore;
 use crate::core::documents::{BatchTooLarge, DocumentInput, IngestOptions, MAX_BATCH_ITEMS};
+use crate::core::format::MAX_BOOKMARK_BYTES;
 
 /// One operation of [`WarmCore::write_batch`].
 #[derive(Clone, Debug, Deserialize)]
@@ -61,9 +66,47 @@ impl WarmCore {
         ops: Vec<BatchOp>,
         options: &IngestOptions,
     ) -> Result<Vec<BatchResult>> {
+        self.write_batch_frame(ops, options, None)
+    }
+
+    /// [`Self::write_batch_with`], which also stores `bookmark` in the same journal frame: a crash
+    /// leaves both the operations and the bookmark or neither.
+    ///
+    /// The bytes are opaque, and `ops` may be empty. A batch without a bookmark leaves the stored
+    /// one as it is. More than [`MAX_BOOKMARK_BYTES`] fail with [`BatchTooLarge`] and write nothing.
+    ///
+    /// Releases up to 0.8.2 refuse to open a store once it has a bookmark.
+    pub fn write_batch_bookmarked(
+        &self,
+        ops: Vec<BatchOp>,
+        options: &IngestOptions,
+        bookmark: &[u8],
+    ) -> Result<Vec<BatchResult>> {
+        self.write_batch_frame(ops, options, Some(bookmark))
+    }
+
+    /// The last committed bookmark ([`Self::write_batch_bookmarked`]), if any. In a read-only
+    /// engine, the one as of its last refresh.
+    ///
+    /// Read it before the documents: they then reflect at least the batches up to it. A purge that
+    /// leaves no documents clears it.
+    pub fn bookmark(&self) -> Option<Vec<u8>> {
+        let _transaction = self.mutation_gate.read();
+        self.bookmark.read().as_deref().map(<[u8]>::to_vec)
+    }
+
+    fn write_batch_frame(
+        &self,
+        ops: Vec<BatchOp>,
+        options: &IngestOptions,
+        bookmark: Option<&[u8]>,
+    ) -> Result<Vec<BatchResult>> {
         self.ensure_writable()?;
         const OPS: &str = "write batch requires 1..=4096 operations";
-        ensure!(!ops.is_empty(), OPS);
+        ensure!(!ops.is_empty() || bookmark.is_some(), OPS);
+        if bookmark.is_some_and(|bookmark| bookmark.len() > MAX_BOOKMARK_BYTES) {
+            return Err(BatchTooLarge("bookmark exceeds 1024 bytes").into());
+        }
         if ops.len() > MAX_BATCH_ITEMS {
             return Err(BatchTooLarge(OPS).into());
         }
@@ -109,7 +152,7 @@ impl WarmCore {
             }
         }
         let mut present: HashMap<String, bool> = HashMap::new();
-        let mut mutations = Vec::with_capacity(kinds.len());
+        let mut mutations = Vec::with_capacity(kinds.len() + 1);
         let mut results = Vec::with_capacity(kinds.len());
         for (kind, prepared) in kinds.into_iter().zip(prepared) {
             match (kind, prepared) {
@@ -135,8 +178,9 @@ impl WarmCore {
                 _ => unreachable!("every memorize operation was prepared"),
             }
         }
+        mutations.extend(bookmark.map(|bookmark| Mutation::Bookmark(Arc::from(bookmark))));
         let payload = self.transaction_payload(&mutations)?;
-        // Both journal magics are the same length.
+        // All journal magics are the same length.
         if payload.len() - super::mutation::TRANSACTION_MAGIC.len() > MAX_BATCH_BYTES {
             return Err(BatchTooLarge(BYTES).into());
         }

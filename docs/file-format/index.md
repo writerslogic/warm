@@ -34,14 +34,24 @@ name)>/`. A snapshot is a copy of the whole directory taken while no engine hold
 Writes are appended as frames to arena segments. Each frame has a header with a CRC32, optional LZ4
 compression and an end marker. A torn tail is truncated on open; corruption before the tail is an
 error. The payload is a transaction of mutation records. `HMS-TXN-3`, written now, is binary, with
-one sorted front-coded term dictionary per frame; `HMS-TXN-2` is a JSON array. Both are read. Compaction writes a new
+one sorted front-coded term dictionary per frame; `HMS-TXN-2` is a JSON array. Both are read.
+
+A frame that commits a [bookmark](../reference/api.md#bookmarks) is an `HMS-TXN-4` frame, in a store
+of any schema: the binary body of `HMS-TXN-3`, whose last mutation is the bookmark (tag 3, then its
+length and up to 1024 bytes). The last such frame holds the store's bookmark. A compaction writes it
+again in a frame of its own, before the documents' frames or beside a checkpoint. A release that reads only
+versions 2 and 3 therefore refuses the store ("journal frame format HMS-TXN-4 is newer than the
+supported HMS-TXN-3"), and writes nothing to its journal. `store.json` keeps its schema, and a store
+without a bookmark has no such frame.
+
+Compaction writes a new
 generation, verifies it, and switches `CURRENT` atomically. The document store can also be
 checkpointed to `documents.ckpt` so that replay starts after it.
 
 A store of memory facts keeps its journal, whose history a checkpoint would end. A flush or close
 writes an image of the documents beside the segments instead, in the checkpoint's format:
 `seg_documents.a.bin` or `seg_documents.b.bin`, and `seg_documents.meta.bin`, which names the file
-and the last frame it covers with a CRC32 of each. The next writable open maps the image and replays
+and the last frame it covers with a CRC32 of each, and the bookmark at that point. The next writable open maps the image and replays
 only the frames after it. The image is a cache: one that is missing, damaged or of another journal
 means a full replay, and releases that do not know it ignore it. It leaves out text hypervectors,
 which are read back from the journal when something needs them. Compactions and purges remove it with
@@ -74,7 +84,7 @@ Each artefact has its own version; a store is the combination. The same numbers 
 | Arena manifest | `vectors_data.bin/format.json` `version` | 4 | 2, 3, 4 (no manifest is read as 2) |
 | Store schema | `store.json` `version` | 6 by default; 7 with vector records | 2 to 7 |
 | Document checkpoint | `documents.ckpt` magic | 2 | 1 to 2 |
-| Journal payload | magic `HMS-TXN-3\0` | 3 | 2, 3 |
+| Journal payload | magic `HMS-TXN-3\0`; `HMS-TXN-4\0` with a bookmark | 3, 4 | 2, 3, 4 |
 | Vector updates | `HMSVUP01`, `HMSVRW01`, `HMSVLG01` | 1 | 1 |
 | Memory stamp | `mem1:` / `_mem.v` | 1 | 1 |
 

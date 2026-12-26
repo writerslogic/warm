@@ -36,6 +36,21 @@ fn source_sizes(input: &DocumentInput) -> [usize; 4] {
     ]
 }
 
+/// Source bytes of the smallest task that measures inputs. Splitting further costs more in
+/// waking and stealing than the work takes.
+const MEASURE_TASK_BYTES: usize = 128 * 1024;
+/// Source bytes of the smallest task that prepares inputs.
+pub(super) const PREPARE_TASK_BYTES: usize = 32 * 1024;
+
+/// The inputs per task that give a task about `task_bytes` of the batch's text.
+pub(super) fn items_per_task(inputs: &[DocumentInput], task_bytes: usize) -> usize {
+    let bytes = inputs
+        .iter()
+        .fold(0usize, |sum, input| sum.saturating_add(input.text.len()));
+    let tasks = bytes.div_ceil(task_bytes).max(1);
+    inputs.len().div_ceil(tasks).max(1)
+}
+
 /// Checks a batch against every limit and returns each input's chunk spans
 /// ([`chunk_spans_with`]), which preparation then reuses.
 pub(super) fn validate_inputs_with(
@@ -65,6 +80,7 @@ pub(super) fn validate_inputs_with(
     // as it is when everything runs serially.
     let measured: Vec<Measured> = inputs[..measured_len]
         .par_iter()
+        .with_min_len(items_per_task(inputs, MEASURE_TASK_BYTES))
         .map(|input| {
             let metadata = input
                 .metadata

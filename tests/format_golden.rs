@@ -71,7 +71,10 @@ struct Spec {
     /// Lexical-only documents and nothing else, closed into a journal checkpoint
     /// (`documents.ckpt`) instead of the frames before it.
     checkpoint: bool,
+    bookmark: bool,
 }
+
+const BOOKMARK: &[u8] = b"save 42";
 
 const BASE: Spec = Spec {
     name: "",
@@ -90,6 +93,7 @@ const BASE: Spec = Spec {
     text_v1: false,
     no_text: false,
     checkpoint: false,
+    bookmark: false,
 };
 
 fn specs() -> Vec<Spec> {
@@ -113,6 +117,23 @@ fn specs() -> Vec<Spec> {
             schema: 6,
             audit: true,
             compact: true,
+            ..BASE
+        },
+        Spec {
+            name: "v6-bookmark",
+            description: "Schema 6 with a bookmarked batch: the v4-plain corpus, then one \
+                          HMS-TXN-4 frame holding a delete and a bookmark.",
+            schema: 6,
+            bookmark: true,
+            ..BASE
+        },
+        Spec {
+            name: "v6-bookmark-checkpoint",
+            description: "Schema 6, the v4-schema4-checkpoint documents and a bookmark, closed \
+                          into documents.ckpt and one HMS-TXN-4 frame carrying the bookmark.",
+            schema: 6,
+            checkpoint: true,
+            bookmark: true,
             ..BASE
         },
         Spec {
@@ -669,6 +690,13 @@ fn build(spec: &Spec, store: &Path) -> Result<Value> {
             facts
         }
     };
+    if spec.bookmark {
+        let ops = vec![writerslogic_warm::BatchOp::Delete {
+            id: "doc-absent".into(),
+        }];
+        core.write_batch_bookmarked(ops, &Default::default(), BOOKMARK)?;
+        expect["bookmark"] = json!(std::str::from_utf8(BOOKMARK)?);
+    }
     core.flush()?;
     if !matches!(spec.kind, Kind::Memory | Kind::Turns) {
         expect["vectorCount"] = json!(core.vector_count());
@@ -711,7 +739,7 @@ fn meta_for(spec: &Spec, expect: Value) -> Value {
         "provenance": spec.provenance,
         "storageFormat": format_version,
         "schema": spec.schema,
-        "transaction": if spec.schema >= 3 { "HMS-TXN-3" } else { "HMS-TXN-2" },
+        "transaction": if spec.bookmark { "HMS-TXN-4" } else if spec.schema >= 3 { "HMS-TXN-3" } else { "HMS-TXN-2" },
         "textSegment": if spec.no_text { Value::Null } else if spec.text_v1 { json!(1) } else { json!(format::TEXT_SEGMENT_VERSION) },
         "dimensions": DIM,
         "textEncoder": spec.encoder,
@@ -965,6 +993,7 @@ fn every_current_version_has_a_golden() -> Result<()> {
     assert!(has(&|g| g.meta["storageFormat"] == 1), "no format-1 golden");
     assert!(has(&|g| g.meta["schema"] == current.store_schema));
     assert!(has(&|g| g.meta["transaction"] == current.transaction_magic));
+    assert!(has(&|g| g.meta["transaction"] == "HMS-TXN-4"));
     assert!(has(&|g| g.meta["textSegment"] == current.text_segment));
     assert!(
         has(&|g| g.meta["textSegment"] == 1),
@@ -1076,6 +1105,11 @@ fn check_memory(core: &Arc<WarmCore>, expect: &Value) -> Result<()> {
     Ok(())
 }
 
+fn expected_bookmark(golden: &Golden) -> Option<Vec<u8>> {
+    let bookmark = golden.meta["expect"]["bookmark"].as_str()?;
+    Some(bookmark.as_bytes().to_vec())
+}
+
 fn open_and_check(golden: &Golden, store: &Path) -> Result<()> {
     let core = Arc::new(WarmCore::new(
         golden.dimensions(),
@@ -1087,6 +1121,7 @@ fn open_and_check(golden: &Golden, store: &Path) -> Result<()> {
     } else {
         check_expectations(&core, &golden.meta["expect"], golden.dimensions())?;
     }
+    assert_eq!(core.bookmark(), expected_bookmark(golden));
     if let Some(records) = golden.meta["expect"]["vectorRecords"].as_array() {
         for record in records {
             let expected: writerslogic_warm::core::vector_records::VectorRecordInput =
@@ -1345,6 +1380,8 @@ fn old_formats_stay_writable_in_place() -> Result<()> {
                 "id": "added-later", "text": "zephyrous quokka added by a newer build", "version": "9",
                 "metadata": {"era": "later"}
             }))?)?;
+            assert_eq!(core.bookmark(), expected_bookmark(&golden));
+            core.write_batch_bookmarked(Vec::new(), &Default::default(), b"later")?;
             core.flush()?;
         }
         let core = WarmCore::new(
@@ -1353,6 +1390,11 @@ fn old_formats_stay_writable_in_place() -> Result<()> {
             Some(golden.config()?),
         )?;
         ensure!(core.has_document("added-later"), "{}", golden.name);
+        ensure!(
+            core.bookmark().as_deref() == Some(b"later"),
+            "{}",
+            golden.name
+        );
         let mut expect = golden.meta["expect"].clone();
         expect["vectorCount"] = Value::Null;
         check_expectations(&core, &expect, golden.dimensions())

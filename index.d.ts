@@ -64,8 +64,17 @@ export declare class WarmMemorySystem {
    * order; if any is invalid nothing is applied. Accepts 1..=4096 operations and at most
    * 32 MiB of encoded transaction data. Document preparation allows up to 1,048,576
    * embedding values per round of distinct document IDs.
+   *
+   * `bookmark`, at most 1024 opaque bytes, becomes the store's bookmark in the same unit; with
+   * one, `ops` may be empty. Releases up to 0.8.2 refuse to open a store that has a bookmark.
    */
-  writeBatch(ops: Array<BatchOpJs>): Promise<Array<BatchResultJs>>
+  writeBatch(ops: Array<BatchOpJs>, bookmark?: Buffer | undefined | null): Promise<Array<BatchResultJs>>
+  /**
+   * The bookmark of the last committed batch that had one, or `null`. Read it before the
+   * documents: they then reflect at least the batches up to it. A purge that leaves no
+   * documents clears it.
+   */
+  bookmark(): Promise<Buffer | null>
   /**
    * The embedding model the store was built with, or `null` without an embedding space.
    * Compare `revision` (and `dimensions`) with your embedder's to detect a mismatch.

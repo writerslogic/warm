@@ -614,12 +614,14 @@ fn check_arena(
                 payload
             };
             match scan::classify_payload(payload) {
-                kind @ (PayloadKind::Transaction(_) | PayloadKind::BinaryTransaction(_)) => {
+                kind @ (PayloadKind::Transaction(_)
+                | PayloadKind::BinaryTransaction(_)
+                | PayloadKind::BookmarkTransaction(_)) => {
                     transaction_formats.insert(
-                        if matches!(kind, PayloadKind::Transaction(_)) {
-                            "HMS-TXN-2"
-                        } else {
-                            "HMS-TXN-3"
+                        match kind {
+                            PayloadKind::Transaction(_) => "HMS-TXN-2",
+                            PayloadKind::BinaryTransaction(_) => "HMS-TXN-3",
+                            _ => "HMS-TXN-4",
                         }
                         .to_owned(),
                     );
@@ -655,7 +657,10 @@ fn check_arena(
                 }
                 PayloadKind::OtherTransactionVersion(version) => {
                     payload_problems += 1;
-                    let newer = version.parse::<u32>().ok().is_none_or(|v| v > 3);
+                    let newer = version
+                        .parse::<u32>()
+                        .ok()
+                        .is_none_or(|v| v > super::TRANSACTION_VERSION_NEWEST);
                     transaction_formats.insert(format!("HMS-TXN-{version}"));
                     report.add(
                         Severity::Unsupported,
@@ -668,7 +673,7 @@ fn check_arena(
                         Some(offset),
                         format!(
                             "journal frame format HMS-TXN-{version} is {} than the supported \
-                             HMS-TXN-2 and HMS-TXN-3",
+                             HMS-TXN-2 to HMS-TXN-4",
                             if newer { "newer" } else { "older" }
                         ),
                     );

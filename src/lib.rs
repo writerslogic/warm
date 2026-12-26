@@ -20,7 +20,7 @@ pub use crate::core::documents::{
     SearchOptions, UnsupportedFilterOperator, SUPPORTED_FILTER_OPERATORS,
 };
 #[cfg(not(target_arch = "wasm32"))]
-pub use crate::core::engine::{BatchOp, BatchResult};
+pub use crate::core::engine::{BatchOp, BatchResult, MAX_BOOKMARK_BYTES};
 #[cfg(not(target_arch = "wasm32"))]
 pub use crate::core::engine::{
     CompactionHandle, CompactionOptions, CompactionProgress, CompactionReport, CompactionResource,

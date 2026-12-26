@@ -49,6 +49,15 @@ struct Described {
     covered: usize,
     /// Whether documents had text hypervectors, which the image leaves out.
     omits: bool,
+    /// The bookmark as of `covered`, and its CRC32.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bookmark: Option<(Arc<[u8]>, u32)>,
+}
+
+struct Covered {
+    end: usize,
+    omits: bool,
+    bookmark: Option<Arc<[u8]>>,
 }
 
 const VERSION: u32 = 1;
@@ -115,7 +124,15 @@ impl WarmCore {
             file_crc(&path)? == described.image,
             "another image is in its place"
         );
+        ensure!(
+            described
+                .bookmark
+                .as_ref()
+                .is_none_or(|(bookmark, crc)| crc32fast::hash(bookmark) == *crc),
+            "the described bookmark is damaged"
+        );
         self.serve_image_at(&path)?;
+        *self.bookmark.write() = described.bookmark.map(|(bookmark, _)| bookmark);
         self.journal_image
             .file
             .store(described.file, Ordering::Release);
@@ -237,7 +254,12 @@ impl WarmCore {
     /// in use, if an image cannot hold the documents.
     fn write_journal_image(&self, directory: &Path, file: usize) -> Result<bool> {
         let path = directory.join(IMAGES[file]);
-        let Some((end, omits)) = self.write_image_file(directory, &path)? else {
+        let Some(Covered {
+            end,
+            omits,
+            bookmark,
+        }) = self.write_image_file(directory, &path)?
+        else {
             return Ok(false);
         };
         // From the last covered frame, not the offset after it: a rotation since then leaves the
@@ -262,6 +284,10 @@ impl WarmCore {
             payload: crc32fast::hash(&self.arena.read_frame(frame)?.0),
             covered: end,
             omits,
+            bookmark: bookmark.map(|bookmark| {
+                let crc = crc32fast::hash(&bookmark);
+                (bookmark, crc)
+            }),
         };
         durable_file::sync_directory(directory)?;
         let description = serde_json::to_vec(&described)?;
@@ -274,9 +300,9 @@ impl WarmCore {
     }
 
     /// Writes the live documents, without hypervectors, to `path`, and returns the end of the
-    /// frames they are the state of and whether hypervectors were left out; `None` if an image
-    /// cannot hold them.
-    fn write_image_file(&self, directory: &Path, path: &Path) -> Result<Option<(usize, bool)>> {
+    /// frames they are the state of, whether hypervectors were left out and the bookmark there;
+    /// `None` if an image cannot hold them.
+    fn write_image_file(&self, directory: &Path, path: &Path) -> Result<Option<Covered>> {
         let generation = directory
             .file_name()
             .context("the journal has no name")?
@@ -302,9 +328,14 @@ impl WarmCore {
             return Ok(None);
         }
         let omits = self.journal_image.omits.load(Ordering::Acquire) || store.holds_vectors();
+        let covered = Covered {
+            end,
+            omits,
+            bookmark: self.bookmark.read().clone(),
+        };
         if merges {
             let written = self.stream_image(&store, path, &generation, None)?;
-            return Ok(written.map(|_| (end, omits)));
+            return Ok(written.map(|_| covered));
         }
         let Some(bytes) = self.encode_checkpoint(&store, &generation)? else {
             return Ok(None);
@@ -313,7 +344,7 @@ impl WarmCore {
         let mut file = std::fs::File::create_new(path)?;
         std::io::Write::write_all(&mut file, &bytes)?;
         file.sync_all()?;
-        Ok(Some((end, omits)))
+        Ok(Some(covered))
     }
 
     /// Reads the text hypervectors an image left out back from the journal, before anything

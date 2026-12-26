@@ -17,10 +17,11 @@ use crate::core::{
 
 pub(super) const TRANSACTION_MAGIC: &[u8] = crate::core::format::TRANSACTION_MAGIC;
 pub(super) const MEANING_PREFIX: &str = "hms:meaning:";
-/// Batches of at least this many mutations are validated on the thread pool.
-const PARALLEL_VALIDATION: usize = 64;
-/// Batches of at least this many mutations are serialized on the thread pool.
-const PARALLEL_SERIALIZATION: usize = 16;
+/// Batches of at least this many mutations are validated on the thread pool. A check takes a
+/// fraction of a microsecond, so a smaller batch finishes before the pool has woken.
+const PARALLEL_VALIDATION: usize = 2048;
+/// Batches of at least this many mutations are serialized on the thread pool, this many a task.
+const PARALLEL_SERIALIZATION: usize = 64;
 
 impl WarmCore {}
 

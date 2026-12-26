@@ -60,6 +60,12 @@ pub const STORE_SCHEMA_OLDEST: u32 = 2;
 pub const TRANSACTION_MAGIC: &[u8] = b"HMS-TXN-2\0";
 /// Prefix of a binary journal frame payload (schema 3 stores).
 pub const BINARY_TRANSACTION_MAGIC: &[u8] = b"HMS-TXN-3\0";
+/// Prefix of a binary frame whose last mutation is a bookmark.
+pub const BOOKMARK_TRANSACTION_MAGIC: &[u8] = b"HMS-TXN-4\0";
+/// Newest journal frame version this build reads.
+pub(crate) const TRANSACTION_VERSION_NEWEST: u32 = 4;
+/// Largest bookmark a batch may commit (`WarmCore::write_batch_bookmarked`).
+pub const MAX_BOOKMARK_BYTES: usize = 1024;
 /// Bytes shared by every journal format version: `HMS-TXN-`, then ASCII digits, then NUL.
 pub const TRANSACTION_MAGIC_PREFIX: &[u8] = b"HMS-TXN-";
 /// Header layout version of `documents.text` this build writes.

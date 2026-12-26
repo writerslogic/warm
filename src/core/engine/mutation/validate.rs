@@ -126,6 +126,10 @@ impl WarmCore {
                 }
             }
             Mutation::DeleteDocument { id } => validate_id(id)?,
+            Mutation::Bookmark(bookmark) => ensure!(
+                bookmark.len() <= crate::core::format::MAX_BOOKMARK_BYTES,
+                "bookmark exceeds 1024 bytes"
+            ),
             Mutation::DeleteAtom { id } | Mutation::DeleteComposite { id } => {
                 validate_id(id)?;
                 ensure!(

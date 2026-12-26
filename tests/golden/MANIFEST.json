@@ -959,6 +959,106 @@
         "5e5b5b9d"
       ]
     },
+    "v6-bookmark": {
+      "audit.effects.bin": [
+        8,
+        "67d6da0f"
+      ],
+      "documents.text": [
+        926,
+        "7ec875f8"
+      ],
+      "golden.json": [
+        3379,
+        "1bdacdfc"
+      ],
+      "indices.json": [
+        141,
+        "ba323787"
+      ],
+      "store.json": [
+        225,
+        "ac3e9ec6"
+      ],
+      "store.json.crc32": [
+        9,
+        "b156d7e3"
+      ],
+      "vectors_data.bin/committed_end": [
+        20,
+        "2144df1c"
+      ],
+      "vectors_data.bin/format.json": [
+        98,
+        "15e54d5a"
+      ],
+      "vectors_data.bin/format.json.crc32": [
+        9,
+        "c12182eb"
+      ],
+      "vectors_data.bin/seg_0.bin": [
+        3001,
+        "98db09a5"
+      ]
+    },
+    "v6-bookmark-checkpoint": {
+      "audit.effects.bin": [
+        8,
+        "67d6da0f"
+      ],
+      "documents.text": [
+        926,
+        "7ec875f8"
+      ],
+      "golden.json": [
+        3085,
+        "5cffa233"
+      ],
+      "indices.json": [
+        154,
+        "bf35fdc7"
+      ],
+      "store.json": [
+        225,
+        "ac3e9ec6"
+      ],
+      "store.json.crc32": [
+        9,
+        "b156d7e3"
+      ],
+      "vectors_data.bin/CURRENT": [
+        31,
+        "1c2031d3"
+      ],
+      "vectors_data.bin/format.json": [
+        98,
+        "15e54d5a"
+      ],
+      "vectors_data.bin/format.json.crc32": [
+        9,
+        "c12182eb"
+      ],
+      "vectors_data.bin/gen-2705617-1798249361638403764/committed_end": [
+        20,
+        "2144df1c"
+      ],
+      "vectors_data.bin/gen-2705617-1798249361638403764/documents.ckpt": [
+        69427,
+        "c99bb617"
+      ],
+      "vectors_data.bin/gen-2705617-1798249361638403764/format.json": [
+        98,
+        "15e54d5a"
+      ],
+      "vectors_data.bin/gen-2705617-1798249361638403764/format.json.crc32": [
+        9,
+        "c12182eb"
+      ],
+      "vectors_data.bin/gen-2705617-1798249361638403764/seg_0.bin": [
+        53,
+        "aff78844"
+      ]
+    },
     "v6-memory-turns": {
       "audit.effects.bin": [
         8,

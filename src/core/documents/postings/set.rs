@@ -5,17 +5,16 @@ use super::*;
 
 /// Term-hash buckets the per-range maps are merged by; the parallelism of that merge.
 pub(super) const MERGE_BUCKETS: usize = 16;
-/// Batches below this many chunks are scanned as one range into one bucket.
-pub(super) const PARALLEL_CHUNKS: usize = 64;
 /// Postings after which `index_chunks` closes a group of chunks and packs it.
 pub(super) const GROUP_POSTINGS: usize = 1 << 18;
 /// The group grows with the slots already indexed, so a large index is packed in few groups: the
 /// transient is small beside it and each group repeats the per-term work.
 pub(super) const GROUP_POSTINGS_PER_SLOT: usize = 256;
-/// Smallest chunk range one thread scans.
-pub(super) const MIN_RANGE: usize = 32;
-/// Run counts below this look their terms up on the calling thread.
-pub(super) const PARALLEL_LOOKUPS: usize = 256;
+/// Smallest chunk range one thread scans. A group split into ranges has to merge their maps, which
+/// costs more than the scan it divides until the ranges are long.
+pub(super) const MIN_RANGE: usize = 2048;
+/// Run counts below this look their terms up on the calling thread; a task takes at least as many.
+pub(super) const PARALLEL_LOOKUPS: usize = 2048;
 
 /// One term's new postings for a batch, in strictly ascending slot order.
 pub(in super::super) struct TermRun<'a> {
@@ -225,6 +224,7 @@ impl PostingLists {
         let dictionary = &self.dictionary;
         let found: Vec<Option<u32>> = if parallel {
             runs.par_iter()
+                .with_min_len(PARALLEL_LOOKUPS)
                 .map(|run| dictionary.get(run.term))
                 .collect()
         } else {
@@ -532,7 +532,7 @@ pub(super) fn merge_bucket<'a>(maps: Vec<RunMap<'a>>) -> Vec<TermRun<'a>> {
 }
 
 /// Targets per task below which `append_disjoint` stops splitting.
-const APPEND_LEAF: usize = 256;
+const APPEND_LEAF: usize = 1024;
 
 /// Appends `runs[index]` to `lists[id - base]` for every `(id, index)` of `targets`, which is
 /// sorted by strictly ascending id with every id inside `lists`' window starting at `base`.
@@ -588,24 +588,28 @@ pub(in super::super) fn index_chunks(
             end += 1;
         }
         let (group, tail) = rest.split_at(end);
-        index_group(postings, group, word_counts);
+        let range = group
+            .len()
+            .div_ceil(rayon::current_num_threads().max(1))
+            .max(MIN_RANGE);
+        index_group(postings, group, word_counts, range);
         rest = tail;
     }
 }
+
+/// Indexes one group, scanned in ranges of `range` chunks.
 pub(super) fn index_group<'a>(
     postings: &mut [PostingLists; 2],
     chunks: &[(usize, &'a StoredChunk)],
     word_counts: &[u32],
+    range: usize,
 ) {
-    let buckets = if chunks.len() < PARALLEL_CHUNKS {
+    // One range has nothing to merge, so buckets would only add tasks.
+    let buckets = if range >= chunks.len() {
         1
     } else {
         MERGE_BUCKETS
     };
-    let range = chunks
-        .len()
-        .div_ceil(rayon::current_num_threads().max(1))
-        .max(MIN_RANGE);
     let partials: Vec<[Vec<RunMap<'a>>; 2]> = chunks
         .par_chunks(range)
         .map(|slice| scan_range(slice, buckets))

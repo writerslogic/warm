@@ -9,6 +9,8 @@
     {"operation": "store_document", "rust": "memorize_document", "node": "memorizeDocument", "python": "memorize_document"},
     {"operation": "store_documents", "rust": "memorize_documents", "node": "memorizeDocuments", "python": "memorize_documents"},
     {"operation": "atomic_document_changes", "rust": "write_batch", "node": "writeBatch", "python": "write_batch"},
+    {"operation": "atomic_document_changes_with_position", "rust": "write_batch_bookmarked", "node": "writeBatch", "python": "write_batch"},
+    {"operation": "committed_position", "rust": "bookmark", "node": "bookmark", "python": "bookmark"},
     {"operation": "delete_document", "rust": "delete_document", "node": "deleteDocument", "python": "delete_document"},
     {"operation": "search_passages", "rust": "search_documents", "node": "searchDocuments", "python": "search_documents"},
     {"operation": "search_lexical_postings", "rust": "search_lexical", "node": "searchLexical", "python": "search_lexical"},

@@ -92,3 +92,25 @@ test('a read-only store rejects writeBatch and a reader sees a committed batch w
     rmSync(directory, { recursive: true, force: true })
   }
 })
+
+test('a bookmark commits with its batch, survives reopening and is bounded', async () => {
+  const directory = store()
+  try {
+    const system = new WarmMemorySystem(1024, directory)
+    assert.equal(await system.bookmark(), null)
+    await system.writeBatch([put('a', 'first save')], Buffer.from([0, 255, 1]))
+    await system.writeBatch([put('b', 'no bookmark')])
+    assert.deepEqual(await system.bookmark(), Buffer.from([0, 255, 1]))
+    await assert.rejects(system.writeBatch([put('c', 'rejected')], Buffer.alloc(1025)), /1024/)
+    assert.equal((await system.searchDocuments('rejected')).some((h) => h.documentId === 'c'), false)
+    assert.deepEqual(await system.writeBatch([], Buffer.alloc(1024, 7)), [])
+    await assert.rejects(system.writeBatch([]), /1\.\.=4096/)
+    system.close()
+
+    const reopened = new WarmMemorySystem(1024, directory)
+    assert.deepEqual(await reopened.bookmark(), Buffer.alloc(1024, 7))
+    reopened.close()
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})

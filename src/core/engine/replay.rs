@@ -4,6 +4,8 @@
 use super::*;
 
 const OPEN_REPLAY_BYTES: usize = 8 << 20;
+/// The largest frame of several mutations that opening decodes in full.
+pub(super) const OPEN_FRAME_BYTES: usize = 1 << 20;
 
 impl WarmCore {
     /// Bundle vectors respecting the PrivacyConfig.
@@ -86,34 +88,44 @@ impl WarmCore {
             let payload = self.maybe_decrypt(data).with_context(|| {
                 format!("cannot decrypt arena frame at {offset}: wrong passphrase, or the store is corrupted")
             })?;
-            let binary = payload.strip_prefix(journal::BINARY_MAGIC);
-            // Compaction writes one document per frame. Opening can bulk-index consecutive
-            // singletons without changing the frame boundaries seen by a refreshing reader.
-            let singleton = binary.filter(|body| {
-                opening && frame_bytes <= OPEN_REPLAY_BYTES && body.first() == Some(&1)
+            let binary = journal::binary_body(&payload);
+            // Compaction writes frames of nothing but documents. Opening can bulk-index
+            // consecutive ones without changing the frame boundaries a refreshing reader sees.
+            let small = binary.filter(|body| {
+                opening
+                    && (frame_bytes <= OPEN_FRAME_BYTES
+                        || body.first() == Some(&1) && frame_bytes <= OPEN_REPLAY_BYTES)
             });
-            if singleton.is_none()
-                || pending.len() == REPLAY_CHUNK
-                || pending_bytes + frame_bytes > OPEN_REPLAY_BYTES
-            {
+            if small.is_none() || pending_bytes + frame_bytes > OPEN_REPLAY_BYTES {
                 flush(&mut pending, &mut pending_bytes, pending_start)?;
             }
             let frame_context = || format!("cannot replay arena frame at {offset}");
-            if let Some(body) = singleton {
-                let mutation = decode_singleton(body).with_context(frame_context)?;
-                if matches!(&mutation, Mutation::Document(_)) {
-                    self.validate_mutation(&mutation)
-                        .with_context(frame_context)?;
-                    if pending.is_empty() {
-                        pending_start = offset;
+            if let Some(body) = small {
+                let mutations = decode_all(body).with_context(frame_context)?;
+                let validate = |mutations: &[Mutation]| {
+                    mutations
+                        .iter()
+                        .try_for_each(|mutation| self.validate_mutation(mutation))
+                };
+                if mutations.iter().all(|m| matches!(m, Mutation::Document(_))) {
+                    validate(&mutations).with_context(frame_context)?;
+                    for mutation in mutations {
+                        if pending.len() == REPLAY_CHUNK {
+                            flush(&mut pending, &mut pending_bytes, pending_start)?;
+                        }
+                        if pending.is_empty() {
+                            pending_start = offset;
+                        }
+                        pending.push(mutation);
                     }
-                    pending.push(mutation);
                     pending_bytes += frame_bytes;
                 } else {
                     flush(&mut pending, &mut pending_bytes, pending_start)?;
-                    self.validate_mutation(&mutation)
-                        .and_then(|()| self.replay_mutations(&[mutation], shards))
-                        .with_context(frame_context)?;
+                    for chunk in mutations.chunks(REPLAY_CHUNK) {
+                        validate(chunk)
+                            .and_then(|()| self.replay_mutations(chunk, shards))
+                            .with_context(frame_context)?;
+                    }
                 }
             } else if let Some(json) = payload.strip_prefix(mutation::TRANSACTION_MAGIC) {
                 self.replay_frame(json, shards)?;
@@ -123,14 +135,19 @@ impl WarmCore {
             } else {
                 anyhow::bail!(match super::super::format::scan::classify_payload(&payload) {
                     super::super::format::scan::PayloadKind::OtherTransactionVersion(version)
-                        if version.parse::<u32>().is_ok_and(|v| v > 3) =>
+                        if version.parse::<u32>().is_ok_and(|v| {
+                            v > super::super::format::TRANSACTION_VERSION_NEWEST
+                        }) =>
                     {
-                        format!("journal frame format HMS-TXN-{version} is newer than the supported HMS-TXN-3; open the store with a release that supports it")
+                        format!("journal frame format HMS-TXN-{version} is newer than the supported HMS-TXN-4; open the store with a release that supports it")
                     }
                     _ => "unsupported transaction format; re-encode original sources into a new store".to_string(),
                 });
             }
             let next = self.arena.next_offset(offset)?;
+            if offset == 0 && binary.is_some_and(journal::is_only_a_bookmark) {
+                self.image.note_carried(next);
+            }
             // Replay owns the decoded data, so later work can reload these pages from disk.
             self.arena
                 .release_pages(offset, next.saturating_sub(offset));
@@ -209,7 +226,7 @@ impl WarmCore {
         Ok(())
     }
 
-    /// [`Self::replay_frame`] for an `HMS-TXN-3` payload body: mutations are decoded and
+    /// [`Self::replay_frame`] for a binary payload body: mutations are decoded and
     /// applied `REPLAY_CHUNK` at a time, the frame's term dictionary held meanwhile.
     pub(super) fn replay_binary_frame(&self, body: &[u8], shards: &ShardSet) -> Result<()> {
         let mut decoder = journal::BinaryDecoder::new(body)?;
@@ -231,8 +248,12 @@ impl WarmCore {
         }
     }
 
-    /// `mutations` as a journal payload in this store's format.
+    /// `mutations` as a journal payload in this store's format, or the one format that carries a
+    /// bookmark.
     pub(super) fn transaction_payload(&self, mutations: &[Mutation]) -> Result<Vec<u8>> {
+        if journal::carries_bookmark(mutations) {
+            return journal::binary_payload(mutations);
+        }
         match self.journal {
             journal::JournalFormat::Json => mutation::transaction_payload(mutations),
             journal::JournalFormat::Binary => journal::binary_payload(mutations),
@@ -240,13 +261,13 @@ impl WarmCore {
     }
 }
 
-fn decode_singleton(body: &[u8]) -> Result<Mutation> {
+fn decode_all(body: &[u8]) -> Result<Vec<Mutation>> {
     let mut decoder = journal::BinaryDecoder::new(body)?;
-    let mutation = decoder
-        .next_mutation()?
-        .context("missing singleton mutation")?;
-    let _ = decoder.next_mutation()?;
-    Ok(mutation)
+    let mut mutations = Vec::new();
+    while let Some(mutation) = decoder.next_mutation()? {
+        mutations.push(mutation);
+    }
+    Ok(mutations)
 }
 
 #[cfg(test)]

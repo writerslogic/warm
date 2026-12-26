@@ -741,12 +741,12 @@ impl PersistentArena {
         let crc = hasher.finalize();
 
         let compressed = lz4_flex::compress(data);
-        let (write_data, comp_len) = if compressed.len() < raw_len {
-            let clen = compressed.len();
-            (compressed, clen)
+        let write_data = if compressed.len() < raw_len {
+            &compressed
         } else {
-            (data.to_vec(), raw_len)
+            data
         };
+        let comp_len = write_data.len();
 
         let total_frame_len = HEADER_SIZE + comp_len;
 
@@ -784,7 +784,7 @@ impl PersistentArena {
         frame[4..8].copy_from_slice(&(raw_len as u32).to_le_bytes());
         frame[8..12].copy_from_slice(&(comp_len as u32).to_le_bytes());
         frame[12..HEADER_SIZE].copy_from_slice(&version.to_le_bytes());
-        frame[HEADER_SIZE..].copy_from_slice(&write_data);
+        frame[HEADER_SIZE..].copy_from_slice(write_data);
         let frame_end = offset + total_frame_len;
         // The end marker rides in the frame's flush range: it records the committed end.
         let sentinel_len = if frame_end + HEADER_SIZE <= active.map.len() {

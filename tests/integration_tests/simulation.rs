@@ -1299,6 +1299,7 @@ impl Sim {
                 .collect();
             assert_eq!(found, expected, "search {query:?}; {}", self.ctx());
         }
+        self.check_ranked_prefixes(&core);
 
         let mut times = vec![(None, None)];
         for _ in 0..2 {
@@ -1366,6 +1367,29 @@ impl Sim {
             );
         }
         self.check_time_resolution();
+    }
+
+    /// A small limit may prune; it must still return the head of the full ranking, with the
+    /// same order and scores.
+    fn check_ranked_prefixes(&mut self, core: &WarmCore) {
+        let pair = format!(
+            "{} {}",
+            word(self.rng.below(WORDS)),
+            word(self.rng.below(WORDS))
+        );
+        for query in ["plaindoc", "memfact", "plaindoc memfact", &pair] {
+            let full = core.search_documents(query, &search(K)).unwrap();
+            for k in [1, 3, 10] {
+                let ranked = core.search_documents(query, &search(k)).unwrap();
+                let head = &full[..full.len().min(k as usize)];
+                assert_eq!(
+                    serde_json::to_value(&ranked).unwrap(),
+                    serde_json::to_value(head).unwrap(),
+                    "ranked k={k} {query:?}; {}",
+                    self.ctx()
+                );
+            }
+        }
     }
 
     fn check_time_resolution(&mut self) {

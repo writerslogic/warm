@@ -58,8 +58,10 @@ impl WarmCore {
     /// A large batch validates in parallel and still reports the first failure in batch
     /// order.
     pub(super) fn validate_transaction(&self, mutations: &[Mutation]) -> Result<()> {
+        let operations =
+            mutations.len() - usize::from(super::super::journal::carries_bookmark(mutations));
         ensure!(
-            !mutations.is_empty() && mutations.len() <= 4096,
+            !mutations.is_empty() && operations <= 4096,
             "transaction requires 1..=4096 operations"
         );
         if mutations.len() < PARALLEL_VALIDATION {
@@ -69,6 +71,7 @@ impl WarmCore {
         }
         let failures: Vec<Option<anyhow::Error>> = mutations
             .par_iter()
+            .with_min_len(PARALLEL_VALIDATION / 4)
             .map(|mutation| self.validate_mutation(mutation).err())
             .collect();
         failures.into_iter().flatten().next().map_or(Ok(()), Err)

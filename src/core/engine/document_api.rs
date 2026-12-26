@@ -315,10 +315,15 @@ impl WarmCore {
             )?;
             inputs
         };
+        let per_task = super::document_batch::items_per_task(
+            &inputs,
+            super::document_batch::PREPARE_TASK_BYTES,
+        );
         let mutations = inputs
             .into_par_iter()
             .zip(spans)
             .enumerate()
+            .with_min_len(per_task)
             .map_init(
                 || self.stem_memos.take(),
                 |memo, (_index, (input, spans))| {

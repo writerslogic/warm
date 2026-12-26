@@ -15,7 +15,7 @@
 
 use std::io::Read;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use crate::core::sync::RwLock;
@@ -55,8 +55,16 @@ pub(super) struct ImageState {
     opened: AtomicBool,
     /// Set when a fold failed: the engine stops folding and keeps the index in memory.
     fold_failed: AtomicBool,
+    /// End of a leading frame that holds only a bookmark, else 0; no checkpoint can fold it in.
+    carried: AtomicUsize,
     /// What the last explicit compaction did about the slot order.
     pub(super) reorder: crate::core::sync::Mutex<super::compaction::ReorderReport>,
+}
+
+impl ImageState {
+    pub(super) fn note_carried(&self, end: usize) {
+        self.carried.store(end, Ordering::Release);
+    }
 }
 
 fn word(header: &[u8], index: usize) -> u64 {
@@ -132,6 +140,7 @@ impl WarmCore {
                         | super::Mutation::EncodeDocument { .. }
                         | super::Mutation::AuditPending(_)
                         | super::Mutation::AuditAcknowledged { .. }
+                        | super::Mutation::Bookmark(_)
                 )
             })
     }
@@ -523,11 +532,16 @@ impl WarmCore {
         self.compact_without_reorder()
     }
 
+    fn foldable_bytes(&self) -> usize {
+        let carried = self.image.carried.load(Ordering::Acquire);
+        self.arena.stats().used_bytes.saturating_sub(carried)
+    }
+
     /// Whether the engine fully opened, a compaction would write a checkpoint
     /// ([`Self::takes_checkpoint`]), and at least `document_checkpoint.min_journal_bytes` of
     /// frames are in the live generation (the frames a checkpoint would fold in).
     pub(super) fn fold_is_due(&self) -> bool {
-        let used = self.arena.stats().used_bytes;
+        let used = self.foldable_bytes();
         !self.read_only
             && self.is_opened()
             && used > 0
@@ -540,7 +554,7 @@ impl WarmCore {
     pub(super) fn release_text_cache(&self) {
         if !self.config.document_checkpoint.compress_text
             || !self.image.opened.load(Ordering::Acquire)
-            || self.arena.stats().used_bytes != 0
+            || self.foldable_bytes() != 0
             || self.arena.data_dir().join(FILE).symlink_metadata().is_err()
         {
             return;
