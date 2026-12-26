@@ -80,7 +80,13 @@ fn bookmark(core: &WarmCore) -> Option<String> {
 }
 
 fn saved(core: &WarmCore) -> Option<String> {
-    core.get_document("saved").unwrap().and_then(|d| d.text)
+    loop {
+        match core.get_document("saved") {
+            // A read that kept losing to the writer; the caller is expected to retry.
+            Err(error) if error.is::<writerslogic_warm::DocumentReadChanged>() => continue,
+            read => return read.unwrap().and_then(|d| d.text),
+        }
+    }
 }
 
 #[track_caller]
