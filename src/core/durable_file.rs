@@ -528,20 +528,31 @@ pub(crate) fn verify_manifests(store: &Path, arena: &Path) -> Result<Vec<String>
     Ok(verified)
 }
 
+/// The directory holding the live journal of the arena at `base`. A writer may publish a new
+/// generation and remove the old one between a reader's two looks, so a missing directory is an
+/// error only while `CURRENT` still names it.
 pub(crate) fn arena_generation(base: &Path) -> Result<PathBuf> {
     let pointer = base.join("CURRENT");
     if !pointer.exists() {
         return Ok(base.to_path_buf());
     }
-    let name = std::fs::read_to_string(pointer)?;
-    if !name.starts_with("gen-") || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
-        bail!("invalid arena generation pointer");
+    let mut name = std::fs::read_to_string(&pointer)?;
+    loop {
+        if !name.starts_with("gen-")
+            || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            bail!("invalid arena generation pointer");
+        }
+        let path = base.join(&name);
+        if path.symlink_metadata().is_ok_and(|found| found.is_dir()) {
+            return Ok(path);
+        }
+        let live = std::fs::read_to_string(&pointer)?;
+        if live == name {
+            bail!("arena generation is missing or is a symbolic link");
+        }
+        name = live;
     }
-    let path = base.join(name);
-    if !path.is_dir() || path.symlink_metadata()?.file_type().is_symlink() {
-        bail!("arena generation is missing or is a symbolic link");
-    }
-    Ok(path)
 }
 
 /// Bytes per block of a streamed file: every [`BlockWriter`] write and [`Spool`] read moves
@@ -649,6 +660,45 @@ impl Spool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_generation_lookup_follows_a_writer_that_replaces_it() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let base = root.path();
+        let publish = |n: usize| -> Result<()> {
+            std::fs::create_dir(base.join(format!("gen-{n}")))?;
+            // Not synced, so that a removal often lands between a reader's two looks.
+            std::fs::write(base.join("next"), format!("gen-{n}"))?;
+            Ok(std::fs::rename(base.join("next"), base.join("CURRENT"))?)
+        };
+        publish(0)?;
+        let done = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            let readers: Vec<_> = (0..4)
+                .map(|_| {
+                    scope.spawn(|| -> Result<()> {
+                        while !done.load(std::sync::atomic::Ordering::Acquire) {
+                            arena_generation(base)?;
+                        }
+                        Ok(())
+                    })
+                })
+                .collect();
+            let wrote = (1..20_000).try_for_each(|n| -> Result<()> {
+                publish(n)?;
+                Ok(std::fs::remove_dir(base.join(format!("gen-{}", n - 1)))?)
+            });
+            done.store(true, std::sync::atomic::Ordering::Release);
+            for reader in readers {
+                reader.join().unwrap()?;
+            }
+            wrote
+        })?;
+        std::fs::remove_dir(base.join("gen-19999"))?;
+        assert!(arena_generation(base).is_err());
+        Ok(())
+    }
 
     #[cfg(unix)]
     #[test]

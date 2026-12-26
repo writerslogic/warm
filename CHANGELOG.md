@@ -18,7 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   as one atomic write, and read the bookmark back.
 - `warm-python` has `compact`, `flush`, `list_documents`, `delete`, `train_document_index`,
   `maintain_indices`, `index_status`, `storage_health` and `explain_query`.
-- [Operations by language](docs/reference/bindings.md) lists every stable operation in each binding,
+- `docs/reference/bindings.md` lists every stable operation in each binding,
   and CI fails when one disappears.
 - `scrub_every_compaction`, off by default: every file the engine store retires (journal
   generations, checkpoints, abandoned staging files and the text cache) is zeroed and synced before
@@ -68,6 +68,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 - Retained journal history was unavailable for a store that had written a document checkpoint. It
   now starts from the checkpoint's documents, as it does after any other compaction.
+- Refreshing a read-only store while the writer compacted could fail with "arena generation is
+  missing". The reader now follows the writer to the new generation.
 - A crash while a store encrypted under a master key was being created could leave a directory that
   no longer opened, because `store.json` was written before the key. The key is now written first.
   No acknowledged write was affected.
