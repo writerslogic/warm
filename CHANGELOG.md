@@ -68,6 +68,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 - Retained journal history was unavailable for a store that had written a document checkpoint. It
   now starts from the checkpoint's documents, as it does after any other compaction.
+- On Windows, a compaction or flush could fail with "Access is denied" when a reader had a manifest
+  open at that moment. The replacement is now retried for about half a second.
 - Refreshing a read-only store while the writer compacted could fail with "arena generation is
   missing". The reader now follows the writer to the new generation.
 - A crash while a store encrypted under a master key was being created could leave a directory that

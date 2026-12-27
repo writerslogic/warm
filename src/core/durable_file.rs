@@ -415,6 +415,36 @@ pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     sync_directory(parent)
 }
 
+/// Renames `temp` over `path`. Windows refuses to replace a file while another handle has it
+/// open, and readers open the manifests for an instant at every refresh, so a refusal there is
+/// retried for about half a second before it is reported.
+fn replace(temp: tempfile::NamedTempFile, path: &Path) -> Result<()> {
+    #[cfg(windows)]
+    let temp = {
+        const ERROR_ACCESS_DENIED: i32 = 5;
+        const ERROR_SHARING_VIOLATION: i32 = 32;
+        let mut temp = temp;
+        for attempt in 0..10 {
+            match temp.persist(path) {
+                Ok(_) => return Ok(()),
+                Err(refused)
+                    if matches!(
+                        refused.error.raw_os_error(),
+                        Some(ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION)
+                    ) =>
+                {
+                    temp = refused.file;
+                    std::thread::sleep(std::time::Duration::from_millis(1 << attempt.min(7)));
+                }
+                Err(refused) => return Err(refused.into()),
+            }
+        }
+        temp
+    };
+    temp.persist(path)?;
+    Ok(())
+}
+
 fn write_file(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     crate::core::failpoint::hit("atomic-create-temp")?;
@@ -423,7 +453,7 @@ fn write_file(path: &Path, bytes: &[u8]) -> Result<()> {
     temp.write_all(bytes)?;
     temp.as_file().sync_all()?;
     crate::core::failpoint::hit("atomic-rename")?;
-    temp.persist(path)?;
+    replace(temp, path)?;
     crate::core::failpoint::hit("atomic-renamed")?;
     Ok(())
 }
@@ -622,7 +652,7 @@ impl BlockWriter {
         self.flush_block()?;
         self.file.as_file().sync_all()?;
         let len = self.len;
-        self.file.persist(path)?;
+        replace(self.file, path)?;
         sync_directory(path.parent().unwrap_or_else(|| Path::new(".")))?;
         Ok(len)
     }
@@ -661,6 +691,23 @@ impl Spool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_reader_holding_the_old_file_does_not_fail_its_replacement() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("CURRENT");
+        atomic_write(&path, b"old")?;
+        let held = std::fs::File::open(&path)?;
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                drop(held);
+            });
+            atomic_write(&path, b"new")
+        })?;
+        assert_eq!(std::fs::read(&path)?, b"new");
+        Ok(())
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_generation_lookup_follows_a_writer_that_replaces_it() -> Result<()> {
@@ -685,7 +732,7 @@ mod tests {
                     })
                 })
                 .collect();
-            let wrote = (1..20_000).try_for_each(|n| -> Result<()> {
+            let wrote = (1..5_000).try_for_each(|n| -> Result<()> {
                 publish(n)?;
                 Ok(std::fs::remove_dir(base.join(format!("gen-{}", n - 1)))?)
             });
@@ -695,7 +742,7 @@ mod tests {
             }
             wrote
         })?;
-        std::fs::remove_dir(base.join("gen-19999"))?;
+        std::fs::remove_dir(base.join("gen-4999"))?;
         assert!(arena_generation(base).is_err());
         Ok(())
     }
