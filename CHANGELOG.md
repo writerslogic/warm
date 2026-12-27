@@ -33,6 +33,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   `stats` tool. `verify_store_with_key_file` verifies a store whose key is elsewhere.
 - Memory plugins for Hermes Agent (`integrations/hermes`) and OpenClaw. The
   OpenClaw one ships inside `warm-memory`: `openclaw plugins install npm:warm-memory`.
+- Every `warm-integrations` adapter can open a store in its own process: `url="file:./warm-data"`,
+  with `warm-python` installed and no server. CI runs all the adapter suites that way.
 - `docs/benchmarks/migrating.md`: when to move from Chroma or LanceDB, when not to, and how.
 
 ### Changed

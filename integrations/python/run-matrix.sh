@@ -4,9 +4,19 @@
 #
 # Runs each adapter's tests in its own isolated environment (framework dependency trees conflict).
 # Usage: WARM_SERVER_BIN=/path/to/warm-server ./run-matrix.sh [extra ...]
+#        WARM_ENGINE_WHEEL=/path/to/warm_python.whl ./run-matrix.sh [extra ...]
+# The first runs against the server, the second in process; set both to run both.
 set -u
 cd "$(dirname "$0")"
-: "${WARM_SERVER_BIN:?set WARM_SERVER_BIN to an warm-server binary}"
+backends=()
+[ -n "${WARM_SERVER_BIN:-}" ] && backends+=(server)
+[ -n "${WARM_ENGINE_WHEEL:-}" ] && backends+=(local)
+if [ ${#backends[@]} -eq 0 ]; then
+  echo "set WARM_SERVER_BIN to a warm-server binary, WARM_ENGINE_WHEEL to a warm-python wheel, or both" >&2
+  exit 2
+fi
+WARM_TEST_BACKENDS=$(IFS=,; echo "${backends[*]}")
+export WARM_TEST_BACKENDS
 
 # extra | extra to install | dependency groups | test paths
 matrix=(
@@ -27,7 +37,7 @@ matrix=(
   "letta|letta||tests/letta"
   "google-adk|google-adk||tests/google_adk"
   "agno|agno||tests/agno"
-  "core|||tests/test_core.py tests/test_paged.py"
+  "core|||tests/test_core.py tests/test_core_capabilities.py tests/test_core_local.py tests/test_paged.py"
 )
 
 failed=()
@@ -36,6 +46,7 @@ for row in "${matrix[@]}"; do
   if [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -qx "$name"; then continue; fi
   args=(--isolated --python 3.12)
   [ -n "$extra" ] && args+=(--extra "$extra")
+  [ -n "${WARM_ENGINE_WHEEL:-}" ] && args+=(--with "$WARM_ENGINE_WHEEL")
   for g in $groups; do args+=(--group "$g"); done
   echo "== $name"
   # shellcheck disable=SC2086

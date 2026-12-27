@@ -1,9 +1,11 @@
 # Copyright 2024-2026 WritersLogic Contributors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Real warm-server fixture.
+"""Runs every adapter test against a real warm-server and against an in-process store.
 
-Set WARM_SERVER_BIN to a binary built with `cargo build --release --features server --bin warm-server`.
+`WARM_TEST_BACKENDS` (default "server,local") selects them. A backend that is not installed is
+skipped, except that a local one named in `WARM_TEST_BACKENDS` must work. The local backend needs
+a `warm-python` with `list_documents`. For the server, set WARM_SERVER_BIN to a binary built with `cargo build --release --features server --bin warm-server`.
 Each test gets its own tenant, so tests share one server process per configuration but no data.
 """
 
@@ -15,7 +17,16 @@ from pathlib import Path
 import pytest
 
 BIN = os.environ.get("WARM_SERVER_BIN")
+BACKENDS = os.environ.get("WARM_TEST_BACKENDS", "server,local").split(",")
 _counter = itertools.count()
+
+
+def local_engine() -> bool:
+    try:
+        from writerslogic_warm import Warm
+    except ImportError:
+        return False
+    return hasattr(Warm, "list_documents")
 
 
 class Server:
@@ -26,8 +37,14 @@ class Server:
         return f"t{os.getpid()}x{next(_counter)}"
 
 
-@pytest.fixture(scope="session")
-def server_factory(tmp_path_factory):
+@pytest.fixture(scope="session", params=BACKENDS)
+def server_factory(request, tmp_path_factory):
+    if request.param == "local":
+        if "WARM_TEST_BACKENDS" not in os.environ and not local_engine():
+            pytest.skip("no warm-python with list_documents")
+        root = tmp_path_factory.mktemp("warm-local")
+        yield lambda dim, **flags: Server(f"file://{root}/{dim}", dim)
+        return
     procs, servers = [], {}
 
     def start(dim: int, **flags) -> Server:

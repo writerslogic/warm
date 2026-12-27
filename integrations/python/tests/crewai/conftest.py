@@ -1,11 +1,17 @@
 # Copyright 2024-2026 WritersLogic Contributors
 # SPDX-License-Identifier: Apache-2.0
 
+import importlib.util
+
 import pytest
 
 
 @pytest.fixture(autouse=True)
 def no_chroma_storage(monkeypatch):
+    # Newer CrewAI makes chromadb optional; without it nothing can construct a system.
+    if importlib.util.find_spec("chromadb") is None:
+        yield
+        return
     from chromadb.api.shared_system_client import SharedSystemClient
     from chromadb.config import System
 

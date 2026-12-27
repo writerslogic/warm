@@ -6,7 +6,7 @@ bindings, and the importers. Source and per-package READMEs are under
 [`bindings/`](https://github.com/writerslogic/warm/tree/main/bindings). "Tested" means the adapter's
 test suite passes against the listed host version; it is not a claim about other versions.
 
-Python frameworks reach `warm-server` through `warm-sdk`; JavaScript frameworks run the native
+Python frameworks reach `warm-server` through `warm-sdk`, or open a store [in process](#in-process-without-a-server); JavaScript frameworks run the native
 engine in process; editors and the Claude memory tool speak MCP to `warm-mcp`. Install one Python
 framework extra per environment, because their dependency trees conflict:
 `pip install "warm-integrations[<extra>]"`.
@@ -15,10 +15,34 @@ framework extra per environment, because their dependency trees conflict:
 
 Python 3.11+ (tested on 3.12), `warm-sdk` >= 0.1.3.
 
+### In process, without a server
+
+Give any Python adapter a `file:` URL and it opens a store in your process:
+
+```sh
+pip install "warm-integrations[langchain]" warm-python   # warm-python newer than 0.8.3
+```
+
+```python
+store = WarmVectorStore(embeddings, url="file:./warm-data", collection="docs")
+```
+
+`file:./relative`, `file:~/home` and `file:///absolute` all work, and each `tenant_id` gets its own
+store in that directory. The differences from `warm-server`:
+
+- One process at a time. Backends in the same process share the store; a second process gets
+  `WarmError` with code `store_locked`. Use `warm-server` when several processes need it.
+- `api_key` is unused, and `text_queries` is rejected: your `embedder` encodes the text.
+- The first use fixes the vector length; opening the store with another one is refused.
+- A delete is permanent for readers at once, but the deleted text stays in the store's files until
+  the engine next compacts them. `warm-server` also schedules an erasing pass.
+
+### Adapters
+
 | Adapter | Host and tested version | Install extra | Status |
 |---|---|---|---|
 | LangChain | langchain-core 1.6.12 | `langchain` | tested |
-| LangGraph | langgraph 1.2.16 | `langgraph` | tested |
+| LangGraph | langgraph 1.2.16 | `langgraph` | tested; LangGraph's beta transcripts are not supported |
 | LlamaIndex | llama-index-core 0.14.25 | `llamaindex` | tested |
 | Haystack | haystack-ai 3.4.0 | `haystack` | tested |
 | DSPy | dspy 3.4.1 and 3.5.0 | `dspy` | tested |

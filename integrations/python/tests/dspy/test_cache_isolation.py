@@ -45,6 +45,8 @@ assert not Path(os.environ['DSPY_CACHEDIR']).exists()
 
 
 def test_real_dspy_embedder_never_reads_cache_or_changes_global_policy(server, tmp_path):
+    if server.url.startswith("file:"):
+        pytest.skip("covers warm-sdk's WarmRM, which only talks to warm-server")
     code = """
 import asyncio
 import importlib.abc

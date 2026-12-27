@@ -5,7 +5,8 @@
 
 Every adapter goes through `WarmBackend` (sync) or `AsyncWarmBackend` (async). The operation
 set is the memory API: `remember`, `recall`, `get`, `list`, `forget`. It is implemented here
-on top of `warm-server`'s documents endpoints; when the SDK grows native remember/recall/
+on top of `warm-server`'s documents endpoints, which `local.py` also answers in process for a
+`file:` URL; when the SDK grows native remember/recall/
 forget/explain, only this module changes.
 
 Enumeration uses the service's metadata cursor. Residual filters select document ids before
@@ -16,7 +17,7 @@ Limits inherited from `warm-server` (docs/server/index.md):
 
 - `get` fetches text through an exact id-filtered vector query.
 - One `list` returns at most `max_fetch` records and reports whether more matched.
-- Ids are 1..256 bytes, may not start with `warm:`; text is at most 64 KiB per record.
+- Ids are 1..256 bytes, may not start with `hms:`; text is at most 64 KiB per record.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from writerslogic_warm_sdk import AsyncWarmClient, WarmClient
 
 from .embedders import Embedder, HashingEmbedder, aembed_documents, aembed_query
 from .filters import Filter, FilterLike, parse, split
+from .local import BASE_URL, AsyncLocalTransport, LocalTransport, is_local
 from .models import COLLECTION_KEY, ID_KEY, RESERVED_PREFIX, Hit, WarmError, Page, Record
 
 _RETRY_STATUSES = (503,)
@@ -43,6 +45,9 @@ _MAX_ID_BYTES = 256
 @dataclass
 class WarmConfig:
     """Connection and behavior knobs shared by every adapter.
+
+    `url` is a `warm-server` address, or `file:./warm-data` to open a store in this process
+    (needs `warm-python`; `api_key` is unused and `text_queries` unsupported).
 
     `collection` scopes records inside a tenant: ids are namespaced by it and every query is
     restricted to it. Without one, a backend sees only records written without one (documents
@@ -87,6 +92,8 @@ class WarmConfig:
         if self.input_dim is not None and self.embedder is not None and self.embedder.dim != self.input_dim:
             raise ValueError(f"embedder.dim {self.embedder.dim} != input_dim {self.input_dim}")
         self.input_dim = dim
+        if is_local(self.url) and self.text_queries:
+            raise ValueError("text_queries needs warm-server; a file: store embeds with `embedder`")
 
 
 def _check_metadata(metadata: Dict[str, Any]) -> None:
@@ -107,7 +114,7 @@ def _error(res: httpx.Response) -> WarmError:
     except (ValueError, AttributeError):
         # Not a JSON problem document: keep the raw status text as the message.
         pass
-    return WarmError(f"warm-server returned {res.status_code}: {message}", res.status_code, code)
+    return WarmError(f"WARM returned {res.status_code}: {message}", res.status_code, code)
 
 
 class _Shared:
@@ -115,7 +122,8 @@ class _Shared:
 
     def __init__(self, config: WarmConfig):
         self.config = config
-        self.base = config.url.rstrip("/")
+        self._local = is_local(config.url) and config.transport is None
+        self.base = BASE_URL if self._local else config.url.rstrip("/")
         if config.input_dim is None:
             raise ValueError("input_dim or an embedder is required")
         self._probe = [1.0] + [0.0] * (config.input_dim - 1)
@@ -126,7 +134,7 @@ class _Shared:
             raise ValueError("record id must be a non-empty string")
         sid = record_id if self.config.collection is None else f"{self.config.collection}/{record_id}"
         if sid.startswith("hms:"):
-            raise ValueError("ids may not start with 'warm:'")
+            raise ValueError("ids may not start with 'hms:'")
         if len(sid.encode("utf-8")) > _MAX_ID_BYTES:
             raise ValueError(f"id exceeds {_MAX_ID_BYTES} bytes")
         return sid
@@ -267,9 +275,10 @@ class WarmBackend(_Shared):
     def __init__(self, config: Optional[WarmConfig] = None, **kwargs: Any):
         super().__init__(config or WarmConfig(**kwargs))
         c = self.config
+        transport = LocalTransport(c.url, c.tenant_id, c.input_dim) if self._local else c.transport
         self._sdk = WarmClient(
-            url=c.url, zero_trust_key=c.zero_trust_key, api_key=c.api_key, tenant_id=c.tenant_id,
-            timeout=c.timeout, mask_salt=c.mask_salt, transport=c.transport,
+            url=self.base, zero_trust_key=c.zero_trust_key, api_key=c.api_key, tenant_id=c.tenant_id,
+            timeout=c.timeout, mask_salt=c.mask_salt, transport=transport,
         )
         self._http = self._sdk.client
         self._client_mask = self._sdk.encrypt_vector
@@ -421,9 +430,10 @@ class AsyncWarmBackend(_Shared):
     def __init__(self, config: Optional[WarmConfig] = None, **kwargs: Any):
         super().__init__(config or WarmConfig(**kwargs))
         c = self.config
+        transport = AsyncLocalTransport(c.url, c.tenant_id, c.input_dim) if self._local else c.transport
         self._sdk = AsyncWarmClient(
-            url=c.url, zero_trust_key=c.zero_trust_key, api_key=c.api_key, tenant_id=c.tenant_id,
-            timeout=c.timeout, mask_salt=c.mask_salt, transport=c.transport,
+            url=self.base, zero_trust_key=c.zero_trust_key, api_key=c.api_key, tenant_id=c.tenant_id,
+            timeout=c.timeout, mask_salt=c.mask_salt, transport=transport,
         )
         self._http = self._sdk.client
         self._client_mask = self._sdk.encrypt_vector

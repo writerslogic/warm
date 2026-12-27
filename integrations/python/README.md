@@ -1,6 +1,6 @@
 # warm-integrations
 
-Adapters that put WARM behind the memory, vector-store and retriever interfaces of Python agent and RAG frameworks, over the `warm-server` HTTP service.
+Adapters that put WARM behind the memory, vector-store and retriever interfaces of Python agent and RAG frameworks, over the `warm-server` HTTP service or a store opened in your process.
 
 <!-- warm-packages:start -->
 ## WARM packages
@@ -48,13 +48,21 @@ print(store.similarity_search("borrowing", k=4, filter={"topic": "code"}))
 
 Run `warm-server --no-auth --input-dim 384` (or set `WARM_API_KEY=dev` and pass `api_key="dev"`) first. `HashingEmbedder` is lexical and offline; pass a real embedding model for semantic search. One runnable offline example per adapter is in `examples/`.
 
+### Without a server
+
+Install `warm-python` (newer than 0.8.3) and pass a directory as the URL. One process can use the store at a time; see [in process](../../docs/integrations.md#in-process-without-a-server).
+
+```python
+store = WarmVectorStore(EmbedderAsLangChain(HashingEmbedder(384)), url="file:./warm-data", collection="docs")
+```
+
 ## Options
 
 Every adapter accepts the same WARM settings as keyword arguments or `config=WarmConfig(...)`:
 
 | Name | Type | Default | Meaning |
 |---|---|---|---|
-| `url`, `api_key`, `timeout`, `transport` | str, str, float, httpx transport | local server | Connection to `warm-server` |
+| `url`, `api_key`, `timeout`, `transport` | str, str, float, httpx transport | local server | Connection to `warm-server`, or `url="file:./dir"` for a store in this process |
 | `tenant_id` | str | default tenant | Separate store per tenant |
 | `collection` | str | none | Namespace inside a tenant |
 | `embedder` / the framework's embeddings | `Embedder` | `HashingEmbedder(input_dim or 384)` | Encoder; `text_queries=True` lets a model-enabled server embed text |
@@ -85,7 +93,7 @@ Every adapter accepts the same WARM settings as keyword arguments or `config=War
 
 ## Compatibility
 
-Python 3.11+ (tested 3.12), `warm-sdk` >= 0.1.3, `warm-server` of the same WARM release. Tests: `WARM_SERVER_BIN=/path/to/warm-server ./run-matrix.sh [extra ...]` (one isolated environment per extra).
+Python 3.11+ (tested 3.12), `warm-sdk` >= 0.1.3, `warm-server` of the same WARM release. Tests: `./run-matrix.sh [extra ...]` with `WARM_ENGINE_WHEEL` set to a `warm-python` wheel (`uvx maturin build --out dist` at the repository root), `WARM_SERVER_BIN` set to a `warm-server` binary, or both. Each extra gets its own environment.
 
 ## Reference
 

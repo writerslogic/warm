@@ -233,8 +233,8 @@ def test_similarity_threshold(server):
         make(server, similarity_threshold=1.5)
 
 
-def test_similarity_threshold_needs_vector_queries(server):
-    warm = WarmConfig(url=server.url, tenant_id=server.tenant(), input_dim=DIM, text_queries=True)
+def test_similarity_threshold_needs_vector_queries():
+    warm = WarmConfig(url="http://warm.invalid", input_dim=DIM, text_queries=True)
     with pytest.raises(ValueError, match="vector queries"):
         WarmVectorDb(warm, similarity_threshold=0.2)
     WarmVectorDb(warm, similarity_threshold=0.2, embedder=Unit({}))
