@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
+## [0.8.3] - 2026-12-27
+
+`warm-python` only.
+
+### Fixed
+
+- The package crashed the process when any thread used it after the thread that first imported it had
+  ended, which happens in servers and agents that load it from a worker thread. The allocator,
+  mimalloc 3, freed state that other threads still used; it is updated to 3.7.3.
+
 ## [0.8.2] - 2026-12-21
 
 ### Fixed

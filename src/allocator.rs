@@ -21,7 +21,7 @@ use std::alloc::{GlobalAlloc, Layout};
 use std::os::raw::{c_int, c_long};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-// The option numbers are those of the mimalloc 2 header that `libmimalloc-sys` 0.1 vendors on every
+// The option numbers are those of the mimalloc 3 header that `libmimalloc-sys` vendors on every
 // platform; the defaults are checked first, so a different numbering leaves the allocator alone.
 const ARENA_EAGER_COMMIT: c_int = 4;
 const PURGE_DELAY: c_int = 15;
