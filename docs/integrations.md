@@ -57,7 +57,7 @@ agent's home directory and has a tool that erases a memory from disk.
 | Plugin | Host and tested version | Source | Status |
 |---|---|---|---|
 | Hermes Agent | hermes-agent at `e23e0ff`, needs 1.1.0 | `integrations/hermes` | tested; install from the repository |
-| OpenClaw | openclaw 2026.12.21 | `integrations/openclaw` | tested; not yet on npm or ClawHub |
+| OpenClaw | openclaw 2026.12.21 | `integrations/js/packages/openclaw` | tested; ships inside `warm-memory` from the release after 0.8.2 |
 
 ## MCP, editors and Claude
 

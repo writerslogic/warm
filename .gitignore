@@ -85,6 +85,7 @@ benchmarks/results/**/*.latency.npz
 
 # JavaScript framework adapters staged by integrations/js for the warm-memory package
 /adapters/
+/openclaw.plugin.json
 
 # Working notes, run logs and local tooling state; published results keep their own evidence
 .claude/

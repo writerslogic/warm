@@ -31,7 +31,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   the key is inside its directory: `keyBesideData` in `security_status`, Node `securityStatus`, the
   new native Python `security_status()` and `GET /api/v1/stats`, and `key_beside_data` in the MCP
   `stats` tool. `verify_store_with_key_file` verifies a store whose key is elsewhere.
-- Memory plugins for Hermes Agent (`integrations/hermes`) and OpenClaw (`integrations/openclaw`).
+- Memory plugins for Hermes Agent (`integrations/hermes`) and OpenClaw. The
+  OpenClaw one ships inside `warm-memory`: `openclaw plugins install npm:warm-memory`.
 - `docs/benchmarks/migrating.md`: when to move from Chroma or LanceDB, when not to, and how.
 
 ### Changed

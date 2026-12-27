@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fork } from "node:child_process";
-import plugin from "../dist/index.js";
-import { matchesPrompt } from "../dist/relevance.js";
-import { Store } from "../dist/store.js";
+import plugin from "../dist/index.mjs";
+import { matchesPrompt } from "../dist/relevance.mjs";
+import { Store } from "../dist/store.mjs";
 
 const manifest = JSON.parse(readFileSync(new URL("../openclaw.plugin.json", import.meta.url), "utf8"));
 const roots = [];

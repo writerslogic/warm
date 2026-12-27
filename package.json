@@ -133,6 +133,7 @@
     "@mastra/core": ">=1.78.0 <2",
     "@openai/agents": ">=0.20.0 <1",
     "ai": ">=7.0.0 <8",
+    "openclaw": ">=2026.12.21",
     "zod": "^3.25.76 || ^4.0.0"
   },
   "peerDependenciesMeta": {
@@ -149,6 +150,9 @@
       "optional": true
     },
     "ai": {
+      "optional": true
+    },
+    "openclaw": {
       "optional": true
     },
     "zod": {
@@ -168,9 +172,24 @@
     "vectra-selector.js",
     "*.node",
     "adapters/",
+    "openclaw.plugin.json",
     "README.md",
     "LICENSE",
     "docs/concepts.md",
     "docs/quickstart.md"
-  ]
+  ],
+  "openclaw": {
+    "extensions": [
+      "./adapters/openclaw/index.mjs"
+    ],
+    "install": {
+      "npmSpec": "warm-memory",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.12.21"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.21",
+      "minGatewayVersion": "2026.12.21"
+    }
+  }
 }

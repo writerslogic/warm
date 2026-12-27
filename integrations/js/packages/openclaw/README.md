@@ -11,8 +11,10 @@ A memory plugin for [OpenClaw](https://github.com/openclaw/openclaw), built and 
 Needs OpenClaw 2026.12.21 or later.
 
 ```bash
-openclaw plugins install npm:@writerslogic/openclaw-warm
+openclaw plugins install npm:warm-memory
 ```
+
+The plugin is part of the `warm-memory` package. In OpenClaw its id is `memory-warm`.
 
 OpenClaw asks you to approve the plugin's tools and its read access to conversations. Automatic recall needs that access to see the prompt. Installing selects the plugin for the memory slot, so it replaces the memory plugin you use now. It does not import or delete that plugin's data.
 
@@ -56,7 +58,4 @@ A store keeps the embedding settings it was created with. To change them, set a 
 
 ## Develop
 
-```bash
-npm install
-npm test
-```
+`npm run build` in `integrations/js` builds the plugin into `warm-memory`. The tests need OpenClaw and TypeScript installed next to a built copy of this folder; `.github/workflows/agent-plugins.yml` shows the steps.

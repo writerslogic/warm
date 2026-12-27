@@ -9,13 +9,13 @@ on:
     branches: [ main ]
     paths:
       - 'integrations/hermes/**'
-      - 'integrations/openclaw/**'
+      - 'integrations/js/packages/openclaw/**'
       - '.github/workflows/agent-plugins.yml'
   pull_request:
     branches: [ main ]
     paths:
       - 'integrations/hermes/**'
-      - 'integrations/openclaw/**'
+      - 'integrations/js/packages/openclaw/**'
       - '.github/workflows/agent-plugins.yml'
 
 permissions:
@@ -59,9 +59,6 @@ jobs:
     name: OpenClaw
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: integrations/openclaw
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -72,12 +69,16 @@ jobs:
           node-version: "24"
           package-manager-cache: false
 
-      # No lockfile: it would pin the host's whole dependency tree, which the plugin does not ship.
-      - name: Install
-        run: npm install --ignore-scripts --no-audit --no-fund --no-package-lock
+      # Outside the workspace, whose lockfile would otherwise pin the host's whole dependency tree.
+      - name: Install the host next to a copy of the plugin
+        run: |
+          cp -r integrations/js/packages/openclaw "$RUNNER_TEMP/plugin"
+          cd "$RUNNER_TEMP/plugin"
+          npm install --ignore-scripts --no-audit --no-fund --no-package-lock --no-save \
+            openclaw@2026.12.21 warm-memory@0.8.2 tsup@9 typescript@5.9 @types/node@24
 
       - name: Build and test
-        run: npm test
-
-      - name: Pack
-        run: npm pack --dry-run
+        run: |
+          cd "$RUNNER_TEMP/plugin"
+          npx --no-install tsup
+          npm run test:host

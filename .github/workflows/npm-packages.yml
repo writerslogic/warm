@@ -157,6 +157,9 @@ jobs:
               grep -qx "package/adapters/$adapter/$file" <<<"$listing" || { echo "::error::$tarball lacks adapters/$adapter/$file"; exit 1; }
             done
           done
+          for file in openclaw.plugin.json adapters/openclaw/index.mjs; do
+            grep -qx "package/$file" <<<"$listing" || { echo "::error::$tarball lacks $file"; exit 1; }
+          done
           tar -xOf "$tarball" package/README.md | cmp - npm/README.md
           test "$(grep -c '^package/writerslogic-warm\.[a-z0-9-]*\.node$' <<<"$listing")" = 8
           if grep -q '^package/writerslogic-warm\.node$' <<<"$listing"; then echo "::error::development binding in the package"; exit 1; fi
@@ -199,6 +202,36 @@ jobs:
             @langchain/core@1.2.19 @mastra/core@1.78.0 @openai/agents@0.20.0 ai@7.0.146 zod@4.3.5
           for adapter in core langchain mastra openai-agents vercel-ai; do
             node smoke-adapter.mjs "warm-memory/$adapter"
+          done
+
+  openclaw:
+    name: load the package as an OpenClaw plugin
+    needs: package
+    runs-on: ubuntu-latest
+    env:
+      OPENCLAW_VERSION: "2026.12.21"
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-tarballs
+          path: tarballs
+      - name: Install the package in OpenClaw and list what it registers
+        run: |
+          set -euo pipefail
+          umask 022
+          export OPENCLAW_STATE_DIR="$RUNNER_TEMP/openclaw-state"
+          mkdir -m 700 "$OPENCLAW_STATE_DIR" "$RUNNER_TEMP/host"
+          npm install --prefix "$RUNNER_TEMP/host" --ignore-scripts --no-audit --no-fund "openclaw@$OPENCLAW_VERSION"
+          openclaw="$RUNNER_TEMP/host/node_modules/.bin/openclaw"
+          tarball=$(ls "$PWD"/tarballs/warm-memory-[0-9]*.tgz)
+          "$openclaw" plugins install "npm-pack:$tarball" --force --accept-capabilities
+          "$openclaw" plugins inspect memory-warm --runtime | tee inspect.txt
+          for line in "CLI status: loaded" memory_store memory_recall memory_forget before_prompt_build; do
+            grep -qx "$line" inspect.txt || { echo "::error::OpenClaw did not report: $line"; exit 1; }
           done
 
   smoke:

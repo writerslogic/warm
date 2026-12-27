@@ -1,0 +1,21 @@
+{
+  "name": "@writerslogic/warm-openclaw",
+  "private": true,
+  "version": "0.1.0",
+  "description": "OpenClaw memory plugin backed by an encrypted local WARM store",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsup",
+    "postbuild": "node ../../stage-adapter.mjs",
+    "test:host": "tsc --noEmit && node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.12.21"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  }
+}

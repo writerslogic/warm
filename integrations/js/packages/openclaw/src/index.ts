@@ -6,7 +6,6 @@ import {
 } from "openclaw/plugin-sdk/plugin-entry";
 import { isIncognitoSessionKey, normalizeAgentId } from "openclaw/plugin-sdk/routing";
 import { textResult } from "openclaw/plugin-sdk/tool-results";
-import { Type } from "typebox";
 import { Embeddings, type EmbeddingConfig } from "./embeddings.js";
 import { formatContext, isRelevant } from "./relevance.js";
 import { Store } from "./store.js";
@@ -20,6 +19,12 @@ type Config = {
   maxRecallResults: number;
   embedding?: EmbeddingConfig;
 };
+
+const object = (properties: Record<string, object>, required = Object.keys(properties)) => ({
+  type: "object",
+  properties,
+  required,
+});
 
 // OpenClaw checks the values against the manifest's schema before it loads the plugin.
 function readConfig(raw: unknown): Config {
@@ -76,8 +81,8 @@ export default definePluginEntry({
           label: "Memory Store",
           description:
             "Save a durable fact, preference or decision to long-term memory. Write one self-contained statement.",
-          parameters: Type.Object({
-            text: Type.String({ minLength: 1, maxLength: MAX_TEXT_CHARS }),
+          parameters: object({
+            text: { type: "string", minLength: 1, maxLength: MAX_TEXT_CHARS },
           }),
           async execute(_callId: string, params: { text: string }) {
             if (isIncognitoSessionKey(ctx.sessionKey)) {
@@ -106,10 +111,10 @@ export default definePluginEntry({
           name: "memory_recall",
           label: "Memory Recall",
           description: "Search long-term memory. Returns the ids that memory_forget needs.",
-          parameters: Type.Object({
-            query: Type.String({ minLength: 1 }),
-            limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 50, description: "Default 5." })),
-          }),
+          parameters: object({
+            query: { type: "string", minLength: 1 },
+            limit: { type: "integer", minimum: 1, maximum: 50, description: "Default 5." },
+          }, ["query"]),
           async execute(_callId: string, params: { query: string; limit?: number }) {
             const memories = await recall(agentId, params.query, params.limit ?? 5);
             const lines = memories.map(({ id, text }) => `- [${id}] ${text}`);
@@ -131,7 +136,7 @@ export default definePluginEntry({
           label: "Memory Forget",
           description:
             "Permanently erase one memory by id. Use it when the user asks to forget something; recall first to get the id.",
-          parameters: Type.Object({ id: Type.String({ minLength: 1 }) }),
+          parameters: object({ id: { type: "string", minLength: 1 } }),
           async execute(_callId: string, params: { id: string }) {
             const forgotten = await storeFor(agentId).forget(params.id);
             return textResult(forgotten ? `Erased ${params.id}.` : `No memory has the id ${params.id}.`, {
