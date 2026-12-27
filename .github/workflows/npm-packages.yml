@@ -152,7 +152,7 @@ jobs:
           tarball="tarballs/warm-memory-${version}.tgz"
           # List once: grep -q closing a pipe from tar early makes pipefail report tar's SIGPIPE.
           listing=$(tar -tzf "$tarball")
-          for adapter in core langchain mastra openai-agents vercel-ai; do
+          for adapter in core langchain langgraph mastra openai-agents vercel-ai; do
             for file in index.mjs index.cjs index.d.mts index.d.cts; do
               grep -qx "package/adapters/$adapter/$file" <<<"$listing" || { echo "::error::$tarball lacks adapters/$adapter/$file"; exit 1; }
             done
@@ -199,8 +199,8 @@ jobs:
           npm init -y > /dev/null
           # The tested framework versions; an unsatisfied optional peer fails the install.
           npm install --no-audit --no-fund "$GITHUB_WORKSPACE/tarballs/warm-memory-${version}.tgz" \
-            @langchain/core@1.2.19 @mastra/core@1.78.0 @openai/agents@0.20.0 ai@7.0.146 zod@4.3.5
-          for adapter in core langchain mastra openai-agents vercel-ai; do
+            @langchain/core@1.2.19 @langchain/langgraph-checkpoint@1.2.3 @mastra/core@1.78.0 @openai/agents@0.20.0 ai@7.0.146 zod@4.3.5
+          for adapter in core langchain langgraph mastra openai-agents vercel-ai; do
             node smoke-adapter.mjs "warm-memory/$adapter"
           done
 

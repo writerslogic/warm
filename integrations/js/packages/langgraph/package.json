@@ -1,0 +1,64 @@
+{
+  "name": "@writerslogic/warm-langgraph",
+  "private": true,
+  "version": "0.1.0",
+  "description": "LangGraph.js checkpointer backed by WARM",
+  "keywords": [
+    "warm",
+    "writerslogic",
+    "langgraph",
+    "checkpointer",
+    "agent-memory"
+  ],
+  "license": "Apache-2.0",
+  "author": "WritersLogic, Inc. <david@writerslogic.com>",
+  "homepage": "https://github.com/writerslogic/warm/blob/main/docs/integrations.md",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/writerslogic/warm.git",
+    "directory": "integrations/js/packages/langgraph"
+  },
+  "bugs": {
+    "url": "https://github.com/writerslogic/warm/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsup",
+    "postbuild": "node ../../stage-adapter.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsup && vitest run"
+  },
+  "peerDependencies": {
+    "@langchain/core": ">=1.2.19 <2",
+    "@langchain/langgraph-checkpoint": ">=1.2.3 <2"
+  },
+  "devDependencies": {
+    "@langchain/core": "^1.3.4",
+    "@langchain/langgraph": "1.8.2",
+    "@langchain/langgraph-checkpoint": "1.2.3",
+    "@langchain/langgraph-checkpoint-validation": "1.2.1",
+    "vitest": "^4.1.12"
+  }
+}

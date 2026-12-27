@@ -70,6 +70,7 @@ analogies, external embeddings) are listed in [examples/README.md](https://githu
 |---|---|---|---|
 | Core | none | `warm-memory/core` | tested |
 | LangChain.js | @langchain/core 1.2.19 | `warm-memory/langchain` | tested |
+| LangGraph.js | @langchain/langgraph 1.8.2 | `warm-memory/langgraph` | tested (checkpointer) |
 | Mastra | @mastra/core 1.78.0 | `warm-memory/mastra` | tested |
 | OpenAI Agents JS | @openai/agents 0.20.0 | `warm-memory/openai-agents` | tested |
 | Vercel AI SDK | ai 7.0.146 | `warm-memory/vercel-ai` | tested |
