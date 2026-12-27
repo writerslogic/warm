@@ -12,15 +12,8 @@ unused-ignored-advisory = "deny"
 
 # Ignore advisories for unmaintained crates that have no safe upgrade path.
 # TODO: paste comes from nalgebra/simba; upgrade path blocked on upstream (RUSTSEC-2024-0436)
-# zbus, zvariant and their derive crates are unmaintained as standalone crates (RUSTSEC-2026-0370,
-# -0371, -0372) with no vulnerability reported. They enter the tree only through secret-service,
-# which the `keychain` feature enables for the Linux Secret Service key provider. Drop these when
-# secret-service moves to a maintained zbus.
 ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste is a transitive dep via nalgebra/simba; no upstream fix available" },
-    { id = "RUSTSEC-2026-0370", reason = "zvariant is unmaintained; required by secret-service via zbus (keychain feature); no fixed release" },
-    { id = "RUSTSEC-2026-0371", reason = "zbus_names is unmaintained; required by secret-service via zbus (keychain feature); no fixed release" },
-    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive is unmaintained; required by secret-service via zbus (keychain feature); no fixed release" },
 ]
 
 [licenses]

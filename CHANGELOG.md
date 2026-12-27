@@ -68,6 +68,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Fixed
 
+- With the `keychain` feature on Linux, a program on the same D-Bus could cut WARM off from the key
+  service (RUSTSEC-2026-0724). `secret-service` is updated to 6.0, which uses the corrected `zbus`.
 - Retained journal history was unavailable for a store that had written a document checkpoint. It
   now starts from the checkpoint's documents, as it does after any other compaction.
 - On Windows, a compaction or flush could fail with "Access is denied" when a reader had a manifest

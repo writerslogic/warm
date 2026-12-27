@@ -108,7 +108,7 @@ candle-nn = { version = "0.11.1", features = ["metal"], optional = true }
 candle-transformers = { version = "0.11.1", features = ["metal"], optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-secret-service = { version = "5.2", default-features = false, features = ["rt-async-io-crypto-rust"], optional = true }
+secret-service = { version = "6.0", default-features = false, features = ["rt-default", "crypto-rust"], optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_System_Memory"] }
