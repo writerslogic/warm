@@ -435,7 +435,7 @@ jobs:
           HAYSTACK_TELEMETRY_ENABLED: 'false'
           LANGSMITH_TRACING: 'false'
           OTEL_SDK_DISABLED: 'true'
-        run: integrations/python/run-matrix.sh core langchain langgraph llamaindex haystack openai-agents pydantic-ai smolagents autogen ag2 mem0 letta
+        run: integrations/python/run-matrix.sh core langchain langgraph llamaindex haystack openai-agents pydantic-ai smolagents autogen ag2 mem0 letta strands
 
       - name: DSPy contracts with memory-only cache profile
         env:

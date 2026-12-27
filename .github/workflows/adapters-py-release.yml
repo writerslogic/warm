@@ -90,6 +90,7 @@ jobs:
           - { extra: letta, module: writerslogic_warm_integrations.letta }
           - { extra: google-adk, module: writerslogic_warm_integrations.google_adk }
           - { extra: agno, module: writerslogic_warm_integrations.agno }
+          - { extra: strands, module: writerslogic_warm_integrations.strands }
     steps:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:

@@ -35,6 +35,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   OpenClaw one ships inside `warm-memory`: `openclaw plugins install npm:warm-memory`.
 - Every `warm-integrations` adapter can open a store in its own process: `url="file:./warm-data"`,
   with `warm-python` installed and no server. CI runs all the adapter suites that way.
+- `warm-integrations[strands]`: `WarmMemoryStore`, long-term memory for Strands Agents.
 - `docs/benchmarks/migrating.md`: when to move from Chroma or LanceDB, when not to, and how.
 
 ### Changed

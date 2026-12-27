@@ -37,6 +37,7 @@ matrix=(
   "letta|letta||tests/letta"
   "google-adk|google-adk||tests/google_adk"
   "agno|agno||tests/agno"
+  "strands|strands||tests/strands_adapter"
   "core|||tests/test_core.py tests/test_core_capabilities.py tests/test_core_local.py tests/test_paged.py"
 )
 
