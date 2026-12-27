@@ -58,7 +58,7 @@ store in that directory. The differences from `warm-server`:
 | Letta | letta-client 1.12.1 | `letta` | tested (no live Letta server) |
 | Google ADK | google-adk 2.17.1 | `google-adk` | tested (memory service) |
 | Agno | agno 3.3.5 | `agno` | tested (vector database) |
-| Strands Agents | strands-agents 1.71.0 | `strands` | tested (memory store) |
+| Strands Agents | strands-agents 1.70.0, 1.71.0 | `strands` | tested (memory store) |
 
 ## JavaScript and TypeScript
 

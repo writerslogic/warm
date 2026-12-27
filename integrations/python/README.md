@@ -90,7 +90,7 @@ Every adapter accepts the same WARM settings as keyword arguments or `config=War
 | `letta` | letta-client 1.12.1 | [Letta](../../docs/integrations.md) |
 | `google-adk` | google-adk 2.17.1 | [Google ADK](../../docs/integrations.md) |
 | `agno` | agno 3.3.5 | [Agno](../../docs/integrations.md) |
-| `strands` | strands-agents 1.71.0 | [Strands Agents](../../docs/integrations.md) |
+| `strands` | strands-agents 1.70.0, 1.71.0 | [Strands Agents](../../docs/integrations.md) |
 
 ## Compatibility
 
