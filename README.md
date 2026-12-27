@@ -9,7 +9,7 @@ Local-first memory for agents and apps.
 [![crates.io](https://img.shields.io/crates/v/warm-rust)](https://crates.io/crates/warm-rust)
 [![npm](https://img.shields.io/npm/v/warm-memory?label=npm)](https://www.npmjs.com/package/warm-memory)
 [![PyPI](https://img.shields.io/pypi/v/warm-python)](https://pypi.org/project/warm-python/)
-[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/warm)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/warm)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/writerslogic/warm/badge)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/warm)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/13977/badge)](https://www.bestpractices.dev/projects/13977)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](#license)
 

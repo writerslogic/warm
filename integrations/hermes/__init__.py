@@ -75,7 +75,7 @@ TOOLS = [
 
 
 def _config_path(hermes_home: str) -> Path:
-    return Path(hermes_home) / "warm" / "config.json"
+    return Path(hermes_home) / "warm-memory" / "config.json"
 
 
 def _parse_bool(value: Any) -> bool:
@@ -149,7 +149,7 @@ def _similarity(result: dict[str, Any]) -> float:
 class WarmMemoryProvider(MemoryProvider):
     """Recalls relevant memories before a turn and stores the exchange after it."""
 
-    name = "warm"
+    name = "warm-memory"
 
     def __init__(self) -> None:
         self._config = dict(DEFAULTS)
@@ -173,7 +173,7 @@ class WarmMemoryProvider(MemoryProvider):
         self._session_id = session_id
         self._writes = kwargs.get("agent_context", "primary") == "primary"
         scope = _scope(self._config, kwargs)
-        root = Path(home) / "warm"
+        root = Path(home) / "warm-memory"
         self._store = Store(root / "stores" / scope, root / "keys" / f"{scope}.key")
 
     def system_prompt_block(self) -> str:

@@ -68,10 +68,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Fixed
 
-- The Python package crashed the process when any thread used it after the thread that first imported
-  it had ended, which happens in servers and agents that load it from a worker thread. The allocator,
-  mimalloc 3, freed state that other threads still used; it is updated to 3.7.3. Release
-  0.8.2 is affected: import the package from the main thread, or from one that keeps running.
 - Retained journal history was unavailable for a store that had written a document checkpoint. It
   now starts from the checkpoint's documents, as it does after any other compaction.
 - On Windows, a compaction or flush could fail with "Access is denied" when a reader had a manifest
@@ -122,6 +118,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Forgetting a fact now also removes its id from the `supersededBy` list of an older fact that
   arrived after it.
 - The MCP `remember` with an `id` keeps a turn's session, position and role.
+
+## [0.8.3] - 2026-12-27
+
+`warm-python` only, from a branch of 0.8.2.
+
+### Fixed
+
+- The package crashed the process when any thread used it after the thread that first imported it had
+  ended, which happens in servers and agents that load it from a worker thread. The allocator,
+  mimalloc 3, freed state that other threads still used; it is updated to 3.7.3.
 
 ## [0.8.2] - 2026-12-21
 

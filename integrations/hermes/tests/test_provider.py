@@ -17,7 +17,7 @@ def recalled(manager, query):
 
 def files_containing(home, text):
     needle = text.encode()
-    return [p for p in (home / "warm").rglob("*") if p.is_file() and needle in p.read_bytes()]
+    return [p for p in (home / "warm-memory").rglob("*") if p.is_file() and needle in p.read_bytes()]
 
 
 def sync(manager, user, assistant, session="s1"):
@@ -71,8 +71,8 @@ def test_the_store_is_encrypted_and_its_key_is_kept_apart(agent, home):
     call(manager, "warm_remember", text="The launch codeword is marzipan")
     assert recalled(manager, "launch codeword") == ["The launch codeword is marzipan"]
     assert files_containing(home, "marzipan") == []
-    assert [p.name for p in (home / "warm" / "keys").iterdir()] == ["main.key"]
-    assert not list((home / "warm" / "stores").rglob("master.key"))
+    assert [p.name for p in (home / "warm-memory" / "keys").iterdir()] == ["main.key"]
+    assert not list((home / "warm-memory" / "stores").rglob("master.key"))
 
 
 def test_people_and_rooms_do_not_share_memory(agent):
@@ -100,7 +100,7 @@ def test_agents_and_processes_write_to_one_profile_together(agent, home):
         "for n in range(4): s.remember([{'text': f'note {n} from another process'}])\n"
     )
     call(managers[0], "warm_remember", text="first")
-    other = subprocess.Popen([sys.executable, "-c", script, str(home / "plugins" / "warm"), str(home / "warm")])
+    other = subprocess.Popen([sys.executable, "-c", script, str(home / "plugins" / "warm-memory"), str(home / "warm-memory")])
     threads = [threading.Thread(target=write, args=item) for item in enumerate(managers)]
     for thread in threads:
         thread.start()
@@ -122,9 +122,9 @@ def test_subagents_read_but_do_not_write(agent):
 
 
 def test_settings_are_validated_and_kept(agent, home):
-    provider = agent().get_provider("warm")
+    provider = agent().get_provider("warm-memory")
     provider.save_config({"auto_capture": "false", "max_recall_results": "99"}, str(home))
     manager = agent("s2")
     sync(manager, STAGING, HOPPER, session="s2")
     assert recalled(manager, "staging server") == []
-    assert json.loads((home / "warm" / "config.json").read_text())["max_recall_results"] == 20
+    assert json.loads((home / "warm-memory" / "config.json").read_text())["max_recall_results"] == 20

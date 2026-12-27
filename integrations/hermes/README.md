@@ -13,8 +13,8 @@ Needs Hermes Agent 1.1.0 or later, on Linux, macOS or Windows (x86-64). The down
 
 ```bash
 hermes plugins install writerslogic/warm/integrations/hermes
-hermes plugins enable warm
-hermes config set memory.provider warm
+hermes plugins enable warm-memory
+hermes config set memory.provider warm-memory
 ```
 
 `hermes memory setup` changes the settings below.
@@ -29,7 +29,7 @@ hermes config set memory.provider warm
 
 ## Settings
 
-Stored in `$HERMES_HOME/warm/config.json`.
+Stored in `$HERMES_HOME/warm-memory/config.json`.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -41,7 +41,7 @@ Stored in `$HERMES_HOME/warm/config.json`.
 
 ## What is stored, and where
 
-Everything is under `$HERMES_HOME/warm`: encrypted stores in `stores/`, their keys in `keys/`. Back up both; a store cannot be opened without its key. Encryption protects a copy of `stores/` on its own. It does not protect against someone who can read your whole Hermes home.
+Everything is under `$HERMES_HOME/warm-memory`: encrypted stores in `stores/`, their keys in `keys/`. Back up both; a store cannot be opened without its key. Encryption protects a copy of `stores/` on its own. It does not protect against someone who can read your whole Hermes home.
 
 Exchanges are stored after Hermes has redacted the secrets it recognizes. Up to 40,000 characters of each side are kept. Greetings and one-word replies are skipped, and subagents and scheduled runs can recall but do not write. Entries in Hermes's own `MEMORY.md` and `USER.md` are not copied, because Hermes already puts them in every prompt.
 

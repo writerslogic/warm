@@ -11,9 +11,9 @@ SOURCE = Path(__file__).resolve().parents[1]
 @pytest.fixture(params=["host", "in_process"])
 def home(tmp_path, monkeypatch, request):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
-    shutil.copytree(SOURCE, tmp_path / "plugins" / "warm", ignore=shutil.ignore_patterns("tests", "__pycache__", ".*"))
+    shutil.copytree(SOURCE, tmp_path / "plugins" / "warm-memory", ignore=shutil.ignore_patterns("tests", "__pycache__", ".*"))
     (tmp_path / "config.yaml").write_text(
-        f"memory:\n  provider: warm\nplugins:\n  enabled: [warm]\n  isolation: {request.param}\n", encoding="utf-8"
+        f"memory:\n  provider: warm-memory\nplugins:\n  enabled: [warm-memory]\n  isolation: {request.param}\n", encoding="utf-8"
     )
     return tmp_path
 
@@ -26,7 +26,7 @@ def agent(home):
     managers = []
 
     def start(session="s1", **context):
-        provider = load_memory_provider("warm")
+        provider = load_memory_provider("warm-memory")
         assert provider is not None and provider.is_available()
         manager = MemoryManager()
         manager.add_provider(provider)
