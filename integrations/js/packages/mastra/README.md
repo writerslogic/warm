@@ -1,6 +1,6 @@
 # warm-memory/mastra
 
-`WarmVector`, a Mastra `MastraVector` on the WARM native engine, in process. Plugs into Mastra Memory semantic recall and RAG tools.
+Mastra Memory on the WARM native engine, in process: `WarmStorage` keeps threads, messages and working memory; `WarmVector` is the `MastraVector` for semantic recall and RAG tools.
 
 ## Install
 
@@ -8,9 +8,19 @@
 npm install warm-memory @mastra/core
 ```
 
-This adapter ships inside `warm-memory` (0.8.0 and later) as the subpath `warm-memory/mastra`; the framework is an optional peer you install yourself. From source: [JS core](../core/README.md#install).
+This adapter ships inside `warm-memory` (0.8.0 and later) as the subpath `warm-memory/mastra` (`WarmStorage` after 0.8.2); the framework is an optional peer you install yourself. From source: [JS core](../core/README.md#install).
 
 ## Quickstart
+
+```js
+import { Memory } from '@mastra/memory'
+import { WarmStorage } from 'warm-memory/mastra'
+
+const storage = new WarmStorage({ id: 'warm-storage', path: './memory/storage' })
+const memory = new Memory({ storage, options: { lastMessages: 20 } })
+```
+
+Pass `memory` to an `Agent`; its conversations continue after a restart. Offline example: `examples/storage.mjs`.
 
 ```js
 import { WarmVector } from 'warm-memory/mastra'
@@ -21,9 +31,22 @@ await vector.upsert({ indexName: 'notes', vectors: [[1, 0, 0, 0], [0, 1, 0, 0]],
 console.log(await vector.query({ indexName: 'notes', queryVector: [1, 0, 0, 0], topK: 1, filter: { topic: 'pets' } }))
 ```
 
-Use as `new Memory({ vector, embedder, options: { semanticRecall: true } })`. Offline example: `examples/vector.mjs`.
+Use as `new Memory({ storage, vector, embedder, options: { semanticRecall: true } })`. Offline example: `examples/vector.mjs`.
 
-## Options
+## Conversation storage
+
+- `new WarmStorage({ id, path, warmConfig })`. Give it a directory of its own, not the one of a `WarmVector`. A store takes one process at a time; `close()` releases it.
+- Reading the newest messages costs the same however long the thread is. Counting a thread's messages (`total`, which Mastra Studio shows) reads the thread.
+- Messages and working memory of any size are kept.
+- It covers Mastra's `memory` domain only. Where workflow runs (including agents that wait for tool approval), scores or traces must be kept as well, combine it with another store:
+
+  ```js
+  new MastraCompositeStore({ id: 'app', default: otherStore, domains: { memory: await storage.getStore('memory') } })
+  ```
+
+- Not supported: observational memory and run fencing.
+
+## Vector options
 
 `new WarmVector(options)`:
 
@@ -40,7 +63,7 @@ Cosine metric only; sparse vectors are rejected.
 
 ## Compatibility
 
-`@mastra/core` >=1.78.0 <2 (tested 1.78.0, `@mastra/memory` 1.38.0), `warm-memory` >=0.8.0, Node 20+ (tested 26.8). 15 tests.
+`@mastra/core` >=1.78.0 <2 (tested 1.78.0, `@mastra/memory` 1.38.0), `warm-memory` >=0.8.0, Node 20+ (tested 26.8). `WarmStorage` passes the memory storage tests of Mastra's repository at 1.78.0, without those for observational memory.
 
 ## Reference
 

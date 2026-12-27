@@ -21,9 +21,8 @@ import {
 } from '@langchain/langgraph-checkpoint'
 import type { BatchOpJs, ListedDocument } from 'warm-memory'
 import type { WarmStore } from 'warm-memory/core'
+import { fits, split } from '../../../shared/parts'
 
-/** The engine caps a document's metadata, where the data lives, at 64 KiB. */
-const PART_CHARS = 48 * 1024
 /** A channel value up to this size is kept in each checkpoint; a longer one is stored once and referenced. */
 const INLINE_CHANNEL_CHARS = 1024
 const PARTS_PER_BATCH = 64
@@ -241,15 +240,15 @@ export class WarmSaver extends BaseCheckpointSaver {
   }
 
   /** Inline when it fits. Otherwise the last parts join `ops`, after any earlier ones are stored. */
-  private async blob(thread: string, data: string, ops: BatchOpJs[], inline = PART_CHARS): Promise<Blob> {
-    if (data.length <= inline) return { data }
+  private async blob(thread: string, data: string, ops: BatchOpJs[], inline?: number): Promise<Blob> {
+    if (fits(data, inline)) return { data }
     const digest = hash(data)
-    const parts = Math.ceil(data.length / PART_CHARS)
-    for (let i = 0; i < parts; i++) {
+    const parts = split(data)
+    for (const [i, part] of parts.entries()) {
       if (ops.length === PARTS_PER_BATCH) await this.store.memory.writeBatch(ops.splice(0))
-      ops.push(this.row(this.part(thread, digest, i), { part: data.slice(i * PART_CHARS, (i + 1) * PART_CHARS) }))
+      ops.push(this.row(this.part(thread, digest, i), { part }))
     }
-    return { parts, hash: digest }
+    return { parts: parts.length, hash: digest }
   }
 
   private part(thread: string, digest: string, i: number): string {

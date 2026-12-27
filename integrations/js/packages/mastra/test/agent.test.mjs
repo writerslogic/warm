@@ -9,7 +9,7 @@ import { test } from 'node:test'
 import { Agent } from '@mastra/core/agent'
 import { LibSQLStore } from '@mastra/libsql'
 import { Memory } from '@mastra/memory'
-import { WarmVector } from '../dist/index.mjs'
+import { WarmStorage, WarmVector } from '../dist/index.mjs'
 
 const DIM = 64
 const words = ['neovim', 'editor', 'favorite', 'deploy', 'friday', 'rotation', 'weather', 'sunny', 'coffee', 'tea', 'lunch', 'meeting']
@@ -84,4 +84,27 @@ test('semantic recall retrieves an old message through WarmVector', async () => 
   assert.ok(indexes.length >= 1, 'Memory created its message index in the WarmVector store')
   const { count } = await vector.describeIndex({ indexName: indexes[0] })
   assert.ok(count >= 3)
+})
+
+test('a conversation kept in WarmStorage continues after a restart', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'warm-mastra-storage-'))
+  const vector = new WarmVector({ id: 'warm-vector', dimension: DIM, path: join(dir, 'vectors'), hypervectorDimensions: 1024 })
+  const thread = { thread: 'thread-1', resource: 'user-1' }
+  const say = async (text) => {
+    const storage = new WarmStorage({ id: 'warm-storage', path: join(dir, 'storage') })
+    const memory = new Memory({ storage, vector, embedder, options: { lastMessages: 2, semanticRecall: { topK: 1, messageRange: 0 } } })
+    const agent = new Agent({ id: 'a', name: 'a', instructions: 'be brief', model, memory })
+    seen.length = 0
+    await agent.generate(text, { memory: thread })
+    const { messages } = await memory.recall({ threadId: 'thread-1', resourceId: 'user-1', perPage: false })
+    await storage.close()
+    return { prompt: JSON.stringify(seen[0]), messages }
+  }
+  await say('My favorite editor is neovim')
+  await say('The weather is sunny and I drink coffee')
+  const next = await say('Lunch meeting is on Friday')
+  assert.match(next.prompt, /coffee/, 'the last messages come from storage')
+  const { prompt, messages } = await say('which editor is my favorite')
+  assert.match(prompt, /neovim/, 'semantic recall reads the older message from storage')
+  assert.deepEqual(messages.map((m) => m.role), Array(4).fill(['user', 'assistant']).flat())
 })

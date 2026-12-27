@@ -105,6 +105,13 @@ describe('WarmSaver', () => {
     expect(Object.entries(kept.checkpoint.channel_values)).toEqual([['__proto__', 1], ['constructor', 2]])
   })
 
+  it('stores state whose JSON grows when it is escaped', async () => {
+    const saver = new WarmSaver({ store: open(temporary()) })
+    const many = Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`канал-${i}`, 'x']))
+    const config = await saver.put(at('t'), checkpoint('c', many), meta, Object.fromEntries(Object.keys(many).map((k) => [k, 1])))
+    expect((await saver.getTuple(config)).checkpoint.channel_values).toEqual(many)
+  })
+
   it('keeps the first writes of a repeated task but replaces its error', async () => {
     const saver = new WarmSaver({ store: open(temporary()) })
     const config = await saver.put(at('t'), checkpoint('c'), meta, {})

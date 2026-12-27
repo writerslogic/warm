@@ -300,4 +300,5 @@ export class WarmVector extends MastraVector<VectorFilter> {
   }
 }
 
+export { WarmMemoryStorage, WarmStorage, type WarmStorageOptions } from './storage'
 export { WarmError }

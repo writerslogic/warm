@@ -2,7 +2,7 @@
   "name": "@writerslogic/warm-mastra",
   "private": true,
   "version": "0.1.0",
-  "description": "Mastra vector store backed by WARM",
+  "description": "Mastra vector store and conversation storage backed by WARM",
   "keywords": [
     "warm",
     "writerslogic",
