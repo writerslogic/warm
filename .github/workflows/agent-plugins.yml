@@ -1,0 +1,83 @@
+# Copyright 2024-2026 WritersLogic Contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# Runs the Hermes Agent and OpenClaw memory plugins inside their real hosts, with the released engine.
+name: Agent plugins
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'integrations/hermes/**'
+      - 'integrations/openclaw/**'
+      - '.github/workflows/agent-plugins.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'integrations/hermes/**'
+      - 'integrations/openclaw/**'
+      - '.github/workflows/agent-plugins.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  hermes:
+    name: Hermes Agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HERMES_COMMIT: e23e0ffe03e968a68600b19f42a57f2217a4f048
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # Hermes supports only an editable install, and Python 3.14 from this commit on.
+      - name: Install the host and the plugin's dependencies
+        run: |
+          git init -q "$RUNNER_TEMP/hermes"
+          git -C "$RUNNER_TEMP/hermes" fetch -q --depth 1 https://github.com/NousResearch/hermes-agent "$HERMES_COMMIT"
+          git -C "$RUNNER_TEMP/hermes" checkout -q FETCH_HEAD
+          uv venv --python 3.14 "$RUNNER_TEMP/host"
+          uv pip install --python "$RUNNER_TEMP/host/bin/python" pytest==9.0.2 \
+            -e "$RUNNER_TEMP/hermes" -r integrations/hermes/pyproject.toml
+
+      - name: Validate the manifest with the host
+        run: |
+          mkdir "$RUNNER_TEMP/home"
+          HERMES_HOME="$RUNNER_TEMP/home" "$RUNNER_TEMP/host/bin/hermes" \
+            plugins validate "$PWD/integrations/hermes" --require-sdk
+
+      - name: Test
+        run: '"$RUNNER_TEMP/host/bin/python" -m pytest -q -p no:cacheprovider integrations/hermes/tests'
+
+  openclaw:
+    name: OpenClaw
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: integrations/openclaw
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      # No lockfile: it would pin the host's whole dependency tree, which the plugin does not ship.
+      - name: Install
+        run: npm install --ignore-scripts --no-audit --no-fund --no-package-lock
+
+      - name: Build and test
+        run: npm test
+
+      - name: Pack
+        run: npm pack --dry-run

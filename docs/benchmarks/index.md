@@ -23,6 +23,8 @@ when a 95% (Bonferroni-adjusted) percentile bootstrap interval of the ratio excl
 
 Retain the raw result with its hardware class, then regenerate the table and submit both.
 
+[Moving from Chroma or LanceDB](migrating.md) covers when not to switch, and how to copy your data.
+
 ### JavaScript: WARM and Vectra
 
 `warm-bench js` compares `warm-memory` with Vectra (`vectra`, npm), both called in-process from Node, on the text datasets of the

@@ -49,6 +49,16 @@ analogies, external embeddings) are listed in [examples/README.md](https://githu
 | OpenAI Agents JS | @openai/agents 0.20.0 | `warm-memory/openai-agents` | tested |
 | Vercel AI SDK | ai 7.0.146 | `warm-memory/vercel-ai` | tested |
 
+## Agent memory plugins
+
+Native engine inside the agent's own process, with no server. Each keeps encrypted stores under the
+agent's home directory and has a tool that erases a memory from disk.
+
+| Plugin | Host and tested version | Source | Status |
+|---|---|---|---|
+| Hermes Agent | hermes-agent at `e23e0ff`, needs 1.1.0 | `integrations/hermes` | tested; install from the repository |
+| OpenClaw | openclaw 2026.12.21 | `integrations/openclaw` | tested; not yet on npm or ClawHub |
+
 ## MCP, editors and Claude
 
 All of these speak to `warm-mcp`.

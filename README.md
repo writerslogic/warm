@@ -45,7 +45,7 @@ Persistent local memory for an MCP client, with no server to run and no account:
 npx -y warm-mcp
 ```
 
-Configuration for Claude Code, Codex CLI, Gemini CLI, VS Code, Cursor and others is in [`integrations/editors`](integrations/editors).
+Configuration for Claude Code, Codex CLI, Gemini CLI, VS Code, Cursor and others is in [`integrations/editors`](integrations/editors). You can browse the tools and try the server on its [Glama page](https://glama.ai/mcp/servers/writerslogic/warm).
 
 ### Rust
 
@@ -132,6 +132,8 @@ The PyPI project `warm-memory` is an unrelated third-party package. WARM's Node.
 
 Removed from npm: `writerslogic-warm` (now `warm-memory`); the unscoped `warm-core`, `warm-langchain`, `warm-mastra`, `warm-openai-agents`, `warm-vercel-ai` and `warm-claude-tool` (now `@writerslogic/<name>`); and the LlamaIndex.TS adapter, `warm-llamaindex` and `@writerslogic/warm-llamaindex`, whose host project is archived. From 0.8.0 the JavaScript framework adapters are subpaths of `warm-memory` (`warm-memory/core`, `/langchain`, `/mastra`, `/openai-agents`, `/vercel-ai`); `@writerslogic/warm-core` and the scoped adapter packages are no longer released.
 <!-- warm-packages:end -->
+
+WARM can also be the memory of [Hermes Agent](integrations/hermes) and [OpenClaw](integrations/openclaw), as a plugin. Coming from Chroma or LanceDB, see [when to move and how](docs/benchmarks/migrating.md).
 
 Python and JavaScript framework adapters, the C, Go, Java, .NET, Swift, Kotlin and WebAssembly bindings, and importers from other stores are listed with their tested versions in [integrations](docs/integrations.md).
 

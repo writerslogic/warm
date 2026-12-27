@@ -34,3 +34,4 @@ nav:
   - Benchmarks:
       - benchmarks/index.md
       - benchmarks/COMPARISON.md
+      - benchmarks/migrating.md

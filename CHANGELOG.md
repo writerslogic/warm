@@ -31,6 +31,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   the key is inside its directory: `keyBesideData` in `security_status`, Node `securityStatus`, the
   new native Python `security_status()` and `GET /api/v1/stats`, and `key_beside_data` in the MCP
   `stats` tool. `verify_store_with_key_file` verifies a store whose key is elsewhere.
+- Memory plugins for Hermes Agent (`integrations/hermes`) and OpenClaw (`integrations/openclaw`).
+- `docs/benchmarks/migrating.md`: when to move from Chroma or LanceDB, when not to, and how.
 
 ### Changed
 
@@ -66,6 +68,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 ### Fixed
 
+- The Python package crashed the process when any thread used it after the thread that first imported
+  it had ended, which happens in servers and agents that load it from a worker thread. The allocator,
+  mimalloc 3, freed state that other threads still used; it is updated to 3.7.3. Release
+  0.8.2 is affected: import the package from the main thread, or from one that keeps running.
 - Retained journal history was unavailable for a store that had written a document checkpoint. It
   now starts from the checkpoint's documents, as it does after any other compaction.
 - On Windows, a compaction or flush could fail with "Access is denied" when a reader had a manifest

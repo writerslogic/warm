@@ -1,0 +1,42 @@
+{
+  "id": "memory-warm",
+  "name": "Memory (WARM)",
+  "description": "Long-term memory in an encrypted local WARM store, with no server or account.",
+  "kind": "memory",
+  "categories": ["memory"],
+  "activation": { "onStartup": false },
+  "contracts": {
+    "tools": ["memory_forget", "memory_recall", "memory_store"],
+    "conversationAccess": ["read"]
+  },
+  "toolMetadata": {
+    "memory_forget": { "sideEffecting": true },
+    "memory_store": { "sideEffecting": true }
+  },
+  "uiHints": {
+    "path": { "label": "Store directory", "help": "Defaults to memory/warm in the OpenClaw state directory" },
+    "autoRecall": { "label": "Auto-recall", "help": "Add relevant memories to each turn" },
+    "maxRecallResults": { "label": "Memories per turn" },
+    "embedding": { "label": "Embeddings", "help": "Optional. Without it, search is by keyword and nothing leaves the machine" }
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "path": { "type": "string", "minLength": 1 },
+      "autoRecall": { "type": "boolean", "default": true },
+      "maxRecallResults": { "type": "integer", "minimum": 1, "maximum": 20, "default": 5 },
+      "embedding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["provider", "model", "dimensions"],
+        "properties": {
+          "provider": { "type": "string", "minLength": 1 },
+          "model": { "type": "string", "minLength": 1 },
+          "dimensions": { "type": "integer", "minimum": 1, "maximum": 65536 },
+          "minSimilarity": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.4 }
+        }
+      }
+    }
+  }
+}
