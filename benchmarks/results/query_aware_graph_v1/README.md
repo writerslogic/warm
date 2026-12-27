@@ -7,7 +7,7 @@ The single Rust gate passed on frozen source `2d4967e`. Subsequent diagnostic/te
 
 Baseline SHA: `08d37778a66b58709461456e5b9a7ab6a05b399f`. Source decisions, configurations, seeds and commands are retained in [ledger.md](ledger.md); dataset/runtime fingerprints are in [provenance.json](provenance.json).
 
-Published evidence contains reports and fingerprints. Raw HDF5 and copied VIBE source snapshots remain in the local worktree and on writerslogic-02 at the paths in their receipts; they are intentionally excluded from Git. Regenerating raw-latency exports requires retrieving those matching artifacts.
+Published evidence contains reports and fingerprints. Raw HDF5 and copied VIBE source snapshots are intentionally excluded from Git. Regenerating raw-latency exports requires retrieving those matching artifacts.
 
 B is ordinary entry with coded routing; O starts at the true nearest base vector; V is true-top100 coverage among all unique distance-evaluated vertices during B; E uses exact routing; OE combines oracle entry and exact routing. All diagnostic rows use 256 held-out learn queries, degree=64, build_ef=500, seed=24301, ef=2000, rerank=1000 and exact original-IP ground truth.
 
@@ -28,7 +28,7 @@ Observed prefix oracle-entry gain is 0.0002734375; exact-routing gain is 0.02597
 
 At ef=100, evaluated top-100 coverage exceeds retained coverage and exact routing raises recall. This supports testing whether distance refinement before admission helps at small beams. No E/OE QPS or refinement speedup was measured.
 
-**Official full-dataset Pareto points.** Every measured QPS entry is the saved fifth pass from each of three alternating blocks: median [min–max], one thread, writerslogic-02, common VIBE harness/affinity/cache policy. Selection uses actual minimum strict ID recall across repetitions ≥target, with no interpolation. Config p is the stale-expansion patience; RoarGraph L is its query width.
+**Official full-dataset Pareto points.** Every measured QPS entry is the saved fifth pass from each of three alternating blocks: median [min–max], one thread, bench-host-2, common VIBE harness/affinity/cache policy. Selection uses actual minimum strict ID recall across repetitions ≥target, with no interpolation. Config p is the stale-expansion patience; RoarGraph L is its query width.
 
 | Dataset | Recall target | Before: strict recall; QPS [min–max]; config | After: strict recall; QPS [min–max]; config | RoarGraph: strict recall; QPS [min–max]; config | MLANN: strict recall; QPS [min–max]; config | After vs best measured CPU |
 |---|---:|---|---|---|---|---|
@@ -68,7 +68,7 @@ Comparator deltas cover only the frozen measured RoarGraph M48/M96 and MLANN RF1
 | glove-100-angular | inconclusive (cancelled) | unmeasured | unmeasured | unmeasured | unmeasured | unmeasured |
 | yahoo-minilm-384-normalized | inconclusive (not run) | unmeasured | unmeasured | unmeasured | unmeasured | unmeasured |
 
-The remaining regression builds were cancelled to prioritize the comparator and profiling queue. [Cancellation receipt](regression/default4-v1/cancellation.json) and the original failure/logs are preserved. SIFT is inconclusive; Glove/Yahoo do not certify in-distribution preservation.
+The remaining regression builds were cancelled to prioritize the comparator and profiling queue. [Cancellation receipt](regression/default4-v1/cancellation.json) is preserved. SIFT is inconclusive; Glove/Yahoo do not certify in-distribution preservation.
 
 **Resource observations.**
 
@@ -104,7 +104,7 @@ No tested layout point shows a repeatable speedup with separated observed ranges
 
 The separately declared exact byte-VNNI intervention was rejected by its six-point validation timing criterion.
 
-[Layout profiles, paired QPS and resource costs](../query_aware_graph_v2/README.md); [exact-kernel comparison and selection](../query_aware_graph_v3/README.md); [three ranked next experiments](../query_aware_graph_v2/ledger.md). Full in-distribution throughput preservation remains unverified after the regression cancellation.
+Layout profiles, paired QPS and resource costs; exact-kernel comparison and selection; three ranked next experiments. Full in-distribution throughput preservation remains unverified after the regression cancellation.
 
 **Persisted formats and compatibility.**
 
@@ -120,10 +120,10 @@ The separately declared exact byte-VNNI intervention was rejected by its six-poi
 | Check | Exact command / evidence | Status |
 |---|---|---|
 | Formatting | `cargo fmt --check` — [log](final-gate/followup-fmt/fmt.txt); source `e3c5c06916c3c78fa89e03463cadab51d891250e` | pass |
-| Required Rust gate | `cargo +1.89.0 test --all-features` — [log](final-gate/cargo.txt); source `2d4967e711c00c51b6ab4b588b0869c06a772003` | pass |
-| Native Python contracts | `uv run --no-project --python $HMS_BENCH_DIR/vibe-hms/mamba/envs/vibe/bin/python python - $HMS_BENCH_DIR/qag/v2/candidate-holographic_memory.so $HMS_BENCH_DIR/qag/repo-v2/tests/python/test_vector_index.py` — [log](logs/v2-native-python.txt) | pass |
-| Benchmark Python contracts | `uv run --no-project --with pytest python -m pytest -q benchmarks/vibe/test_qag_cost_report.py` — [log](logs/v2-cost-report-tests.txt) | pass |
-| Native benchmark wrapper | `uv run --no-project --python $HMS_BENCH_DIR/vibe-hms/mamba/envs/vibe/bin/python python $HMS_BENCH_DIR/qag/v2/sources/qag_hms_smoke.py --vibe $HMS_BENCH_DIR/vibe-hms/vibe --extension $HMS_BENCH_DIR/qag/v2/candidate-holographic_memory.so --wrapper $HMS_BENCH_DIR/qag/v2/sources/hms_wrapper.py --baseline $HMS_BENCH_DIR/qag/artifacts/baseline-holographic_memory.so` — [log](logs/v2-wrapper-native.json) | pass |
+| Required Rust gate | `cargo +1.89.0 test --all-features`; source `2d4967e711c00c51b6ab4b588b0869c06a772003` | pass |
+| Native Python contracts | `uv run --no-project --python $HMS_BENCH_DIR/vibe-hms/mamba/envs/vibe/bin/python python - $HMS_BENCH_DIR/qag/v2/candidate-holographic_memory.so $HMS_BENCH_DIR/qag/repo-v2/tests/python/test_vector_index.py` | pass |
+| Benchmark Python contracts | `uv run --no-project --with pytest python -m pytest -q benchmarks/vibe/test_qag_cost_report.py` | pass |
+| Native benchmark wrapper | `uv run --no-project --python $HMS_BENCH_DIR/vibe-hms/mamba/envs/vibe/bin/python python $HMS_BENCH_DIR/qag/v2/sources/qag_hms_smoke.py --vibe $HMS_BENCH_DIR/vibe-hms/vibe --extension $HMS_BENCH_DIR/qag/v2/candidate-holographic_memory.so --wrapper $HMS_BENCH_DIR/qag/v2/sources/hms_wrapper.py --baseline $HMS_BENCH_DIR/qag/artifacts/baseline-holographic_memory.so` | pass |
 | Additional Cargo suites | Clippy, default-feature suite, feature-matrix sweeps | unrun under the requested validation budget |
 
 **Historical target, separate protocol.** The supplied llama standing file reports VIBE epsilon-based recall and best-of-five QPS under concurrent pinned workers. These sourced values are not new paired medians and are excluded from the comparisons above.
@@ -136,6 +136,4 @@ The separately declared exact byte-VNNI intervention was rejected by its six-poi
 
 Source: [supplied standing JSON](../vibe_v1/llama-128-ip-standing-wl02.json); current audit and strict-ID reconstructions are in [provenance.json](provenance.json).
 
-Regenerate this file with `uv run --no-project python benchmarks/results/query_aware_graph_v1/generate_report.py` after pulling completed run reports; add `--checks benchmarks/results/query_aware_graph_v1/checks.json` when the sole final-gate receipt exists.
-
-Absolute local paths in these scripts were replaced with placeholders.
+Raw logs, machine receipts, frozen input lists and the report generator were removed on 2026-12-26, and local paths and host names in the remaining files were replaced with placeholders. Measured values are unchanged. SHA-256 values recorded inside these files describe the originals.

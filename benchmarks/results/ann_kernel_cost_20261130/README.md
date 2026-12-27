@@ -6,7 +6,7 @@ Code: `benchmarks/competitive/kernel_cost/` (`warm/` Rust, `cpp/kcost.cpp` hnswl
 
 ## What was measured
 
-Host `writerslogic-02`: Intel Core Ultra 9 185H (Meteor Lake), AVX2 + AVX-VNNI, no AVX-512, Hyper-V guest. SIFT-1M rows, d = 128. One pinned vCPU (`taskset -c 4`); the guest does not expose the P/E core type.
+Host `bench-host-2`: Intel Core Ultra 9 185H (Meteor Lake), AVX2 + AVX-VNNI, no AVX-512, Hyper-V guest. SIFT-1M rows, d = 128. One pinned vCPU (`taskset -c 4`); the guest does not expose the P/E core type.
 
 - WARM: the unmodified `dot_i8_query` / `dot_i8_query_x4` and tier dispatch from `src/core/qgraph/{vnni.rs,kernels/*}`, compiled out of tree with `#[path]` because they are `pub(crate)`. Tier on this host is AVX-VNNI (256-bit `vpdpbusd`). The `est` epilogue (`half_norms[v] * w - scales[v] * dot`, two extra loads from separate arrays) is replicated in the harness, because `VGraph::est` is not reachable. Codes: 128 B rows, 64 B aligned. `est` is the default serving path (`QUERY_X4` and `batch_est` are off by default); `est4` and `dot` (no epilogue) are extra rows.
 - hnswlib 0.8.0 (the sdist `hnswlib_cpp/build.sh` uses), `-O3 -march=native`: `L2Space::get_dist_func()` on a level-0 element laid out as for M = 32 (260 B links, 512 B vector, 8 B label). On this host hnswlib selects `L2SqrSIMD16ExtAVX` (checked: the returned pointer equals it).

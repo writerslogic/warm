@@ -2,7 +2,7 @@
 
 All systems ran on one VM, one session, through VIBE's own `run.py --local` (adapter, dataset loader, per-query timing, result files).
 
-Host: GCP `warm-vibesh-1` in `us-central1-a`, a clone of the `warm-bench-icelake` boot disk (n2-custom-8-16384, Intel Xeon 2.60 GHz Ice Lake with AVX-512 and VNNI, 8 vCPU, 16 GB). Nothing else ran on it during the timed blocks. Hardware class: the committed `query_aware_graph_v1` rows came from writerslogic-02, an Intel Core Ultra 9 185H laptop under WSL2 (AVX2, no AVX-512). No GCP class matches that, so n2 Ice Lake (the class of `vibe_lists_20261126`) was used. Absolute QPS here is therefore not comparable with the writerslogic-02 rows; only the ratios within this directory are claims.
+Host: GCP `warm-vibesh-1` in `us-central1-a`, a clone of the `warm-bench-icelake` boot disk (n2-custom-8-16384, Intel Xeon 2.60 GHz Ice Lake with AVX-512 and VNNI, 8 vCPU, 16 GB). Nothing else ran on it during the timed blocks. Hardware class: the committed `query_aware_graph_v1` rows came from bench-host-2, an Intel Core Ultra 9 185H laptop under WSL2 (AVX2, no AVX-512). No GCP class matches that, so n2 Ice Lake (the class of `vibe_lists_20261126`) was used. Absolute QPS here is therefore not comparable with the bench-host-2 rows; only the ratios within this directory are claims.
 
 ## Protocol
 
@@ -41,9 +41,9 @@ Configs behind each cell are in `targets.csv`. `warm-541` is the fastest system 
 - The WARM grid was trimmed to fit the time budget, identically for both commits: ip `base` group degree 32 only, `ef` in {150, 200, 250, 300, 400, 650, 1000}, `rerank` in {150, 200, 400}; `learn_mid`/`learn_tail` dropped; `lists_small` and `lists_large` unchanged (`evidence/config-*-run.yml`, full grid kept as `evidence/config-new-full.yml`). The first block of `warm-541` on yi ran the full committed grid; only configs present in all 3 blocks are reported.
 - `warm-pre541` rows at 0.90 and 0.95 are limited by that grid: the `ef` floor of 150 excludes the `ef` 100 to 125 rows that `vibe_lists_20261126` used (6,958 and 5,871 QPS on llama). The llama 0.90 and 0.95 cells show the same ef=150 row (4,832, recall 0.9648). Use the `vibe_lists_20261126` baseline for the pre-#541 0.90 and 0.95 figures; the 0.99 baselines here (2,337 llama, 1,266 yi) match it (2,360 and 1,225).
 - `warm-541` yi at 0.99 is 2,901 here against 3,218 in `vibe_lists_20261126`: the adapter grid lists `ef` 300 only for the list groups, and the earlier row used `ef` 150, which is not in the committed adapter config. The wheel here also lacks `mimalloc`. Against `vibe_lists_20261126` the other `warm-541` cells are llama 0.90 -4.0 percent (16,691 vs 17,393), llama 0.95 -3.2 percent, llama 0.99 +1.2 percent, yi 0.90 -1.9 percent, yi 0.95 -5.4 percent (best rows differ because the adapter grid is narrower).
-- Cross-host: the committed RoarGraph (6,363 at 0.957) and MLANN (3,221 at 0.990) rows from writerslogic-02 differ from the numbers here (roargraph96 llama 0.95: 4,360; mlann_rf80 llama 0.99: 2,421), as expected from different hardware. Do not mix them.
+- Cross-host: the committed RoarGraph (6,363 at 0.957) and MLANN (3,221 at 0.990) rows from bench-host-2 differ from the numbers here (roargraph96 llama 0.95: 4,360; mlann_rf80 llama 0.99: 2,421), as expected from different hardware. Do not mix them.
 - One VM, one session, 3 blocks; the claim covers these two datasets, k=100, one thread, 1000 test queries.
-- No figure: `query_aware_graph_v1/generate_report.py` is bound to that run's schema.
+- No figure.
 
 ## Files
 

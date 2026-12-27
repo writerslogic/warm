@@ -17,7 +17,7 @@
   ]
  },
  "host": {
-  "name": "writerslogic-02",
+  "name": "bench-host-2",
   "cpu": "Intel(R) Core(TM) Ultra 9 185H",
   "isa": "AVX2, AVX-VNNI; no AVX-512",
   "logical_cpus": 22,

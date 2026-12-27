@@ -2,7 +2,7 @@
   "schema_version": 1,
   "scope": "Frozen v1 results only; validation and official kept separate",
   "competitor_scope": "Measured RoarGraph M48/M96 and MLANN RF10/depth14, plus RF80/depth13 when complete; not the entire VIBE roster",
-  "hardware": "writerslogic-02; Intel Core Ultra 9 185H; Linux/WSL2; AVX2; no AVX-512",
+  "hardware": "bench-host-2; Intel Core Ultra 9 185H; Linux/WSL2; AVX2; no AVX-512",
   "hms_build": {
     "rustc": "1.96.0",
     "profile": "release",

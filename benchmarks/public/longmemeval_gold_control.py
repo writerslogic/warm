@@ -41,10 +41,10 @@ DOWNLOADS = Path.home() / ".cache/warm-bench/downloads"
 SOURCE_SHA256 = "d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442"
 RANKINGS_SHA256 = "edba139e7086ec44ebaa393bd948cf6f1c84de10c1b64a9e87964d2e576fbe66"
 EVALUATE_QA_SHA256 = "ecce9c4c79dc89d99534ac17b383a5cbb5b9f0c69ee98adaf0684742e3d95251"
-STATE = Path(os.environ.get("LME_STATE", "/Volumes/A/.hms-lb/lme2/gold-control-20261129"))
+STATE = Path(os.environ.get("LME_STATE", "target/lme/gold-control"))
 # The 0.7.7 run's call cache, read only.
 FROZEN_CACHE = Path(os.environ.get(
-    "LME_FROZEN_CACHE", "/Volumes/A/.hms-lb/submissions-20261128/lme-077-evidence/lme-calls"))
+    "LME_FROZEN_CACHE", "target/lme/frozen-calls"))
 CACHE = STATE / "calls"
 LEDGER = STATE / "spend_ledger.json"
 READER = "gpt-4o-2024-08-06"

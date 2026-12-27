@@ -12,32 +12,34 @@ temporal +1.6 [-0.9, +4.4], open-domain -1.0 [-8.3, +5.2], single-hop +2.0 [+0.2
 
 | File | Content |
 |---|---|
-| `per_question.jsonl` | one row per question: WARM answer, judge verdict, score and reason; Mem0's score; sha256 of the 200 retrieved fact ids; whether the gold evidence turns are among the 200 |
+| `per_question.jsonl` | one row per question: WARM answer, judge verdict and score; Mem0's score; sha256 of the 200 retrieved fact ids; whether the gold evidence turns are among the 200 |
 | `full1540-analysis.txt`, `misses_full.json` | the comparison and the 58 + 65 disagreements with a gold-evidence class each |
 | `ingest-gate.txt`, `scripts/gate.py` | per-conversation ingest check: dataset turns = chunks processed = server remember calls (200) = 0 failures, plus a spot recall |
 | `run.py.diff` | the only change to Mem0's `benchmarks/locomo/run.py` (questions of a conversation run concurrently; prompts, retrieval and judging untouched) |
 | `scripts/run_pilot.py`, `scripts/run_full.py` | the driver (spend guard, prompt-hash call cache, usage log) and the orchestration that started the server, ingested, gated and answered |
-| `all-usage.jsonl`, `all-child-env-names.txt` | one line per paid call (tokens, USD, prompt hash; no response bodies or ids) and the environment variable names the harness process saw |
 | `empty_answers.txt`, `scripts/empty_answers.py` | the 22 questions whose answer came back empty |
-| `mem0_published/` | Mem0's per-question file, unmodified, with its licence (below) |
+| `mem0_published/NOTICE.md` | where Mem0's per-question file is and its sha256 |
 | `retrieval_multihop/` | free offline retrieval study of the multi-hop misses: pre-registration, scripts, results |
 
 The paid-call response cache (`call-cache.jsonl`) is not committed: it holds raw API envelopes with response ids.
+
+## Dataset text
+
+LoCoMo is licensed CC BY-NC 4.0, so these files hold no question, gold answer or conversation text. Join them with
+`locomo10.json` on the question id (`conv<N>_q<M>`, or `sample_id` and `qa_index`) to read a question.
 
 ## Provenance
 
 - Mem0 harness: `mem0ai/memory-benchmarks` at `4b61c5d31b9c668a12b4f5e78064248a02c82d2b`, `benchmarks/locomo/run.py` plus `run.py.diff`.
 - Mem0's published numbers: `results/platform/locomo_results.json` in that repository, sha256
-  `36338fa6c1ca38bcf9e3fc33a5cbc3b6e53bdc4bafaeeaee0947cf13b5527911`. A verbatim copy is in `mem0_published/`. The repository
-  is Apache-2.0 (`mem0_published/LICENSE-memory-benchmarks-Apache-2.0`); the file is copyright its authors, redistributed
-  unchanged under that licence. Its metadata: provider azure, answerer and judge `gpt-5`, project `locomo-v3-run`, timestamp
+  `36338fa6c1ca38bcf9e3fc33a5cbc3b6e53bdc4bafaeeaee0947cf13b5527911`. The repository is Apache-2.0; no copy is kept here. Its metadata: provider azure, answerer and judge `gpt-5`, project `locomo-v3-run`, timestamp
   20260406_170942, cutoff top_200 only.
 - Dataset: `locomo10.json` from snap-research/locomo at 3eb6f2c, 10 conversations; category 5 (adversarial) is excluded, as in Mem0.
 - Models: answerer and judge requested as `gpt-5`, returned `gpt-5-2025-08-07` on every call, through the OpenAI API.
   Embeddings `text-embedding-3-small`, 1,536 dimensions, for turns and queries.
 - WARM: `warm-server` 0.6.8, defaults, no tuning; the `src/` tree is identical to this repository at 29fd6dc (checked with
   `diff -r`); binary built as `pilot-memsrv` from that tree.
-- Spend: 41.5538 USD over 2,962 paid calls (`all-usage.jsonl`; 2,962 includes retries and truncated answers).
+- Spend: 41.5538 USD over 2,962 paid calls (2,962 includes retries and truncated answers).
 
 ## Commands
 

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "category": "platform_kernels",
   "bench": "screen_popcount_microbench (src/core/qgraph/kernels.rs)",
-  "machine": "writerslogic-02: Intel Core Ultra 9 185H, WSL2 x86_64 Linux, flags avx2+popcnt, no AVX-512; rustc 1.99.1 release, no target-cpu flags",
+  "machine": "bench-host-2: Intel Core Ultra 9 185H, WSL2 x86_64 Linux, flags avx2+popcnt, no AVX-512; rustc 1.99.1 release, no target-cpu flags",
   "pinning": "taskset -c 2, nice -n 19 (WSL2 hides which logical CPUs are P or E cores; both variants of each pair ran on the same CPU)",
   "statistic": "per round, ns per row; ratio = candidate/incumbent in the same round; median and [min,max] over 11 rounds, variant order rotated per round",
   "incumbent": "popcnt (hardware POPCNT, what auto dispatch ran before); scalar = count_ones without popcnt, run only under WARM_QGRAPH_KERNEL=scalar",

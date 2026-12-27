@@ -94,3 +94,8 @@ benchmarks/results/**/*.latency.npz
 /benchmarks/results/competitive/local-repin-20261103/NOTES.md
 /benchmarks/results/competitive/local-repin-20261103/REPORT.md
 /benchmarks/results/vibe_v1/**/logs/
+
+# Benchmark evidence that stays local: raw logs, per-call cost logs, machine receipts
+/benchmarks/results/**/logs/
+/benchmarks/results/**/*usage.jsonl
+/benchmarks/results/**/*child-env-names.txt

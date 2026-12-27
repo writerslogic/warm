@@ -1,1 +1,0 @@
-{"attempts":1,"command":"cargo +1.89.0 test --all-features"}

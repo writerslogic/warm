@@ -14,22 +14,22 @@
   "storage": "external native raw files at immutable absolute paths",
   "inputs": {
     "meta.json": {
-      "path": "/home/davidcondrey/.cache/hms-bench/glove-100-angular/meta.json",
+      "path": "$HOME/.cache/hms-bench/glove-100-angular/meta.json",
       "sha256": "99fe2e96254d36d96fe8c82b31edd611715f26cf44faeb096cec99662b58d10a",
       "bytes": 295
     },
     "train.f32": {
-      "path": "/home/davidcondrey/.cache/hms-bench/glove-100-angular/train.f32",
+      "path": "$HOME/.cache/hms-bench/glove-100-angular/train.f32",
       "sha256": "3cccad7d66dd35ffd7215e37503f2e1fa31b3aab917a45aa0a6eb4ef590ebcef",
       "bytes": 473405600
     },
     "test.f32": {
-      "path": "/home/davidcondrey/.cache/hms-bench/glove-100-angular/test.f32",
+      "path": "$HOME/.cache/hms-bench/glove-100-angular/test.f32",
       "sha256": "38f1a79170d097f088eee8ba78761975205ff713faab0a4e283d6b7231f18ea0",
       "bytes": 4000000
     },
     "neighbors.i32": {
-      "path": "/home/davidcondrey/.cache/hms-bench/glove-100-angular/neighbors.i32",
+      "path": "$HOME/.cache/hms-bench/glove-100-angular/neighbors.i32",
       "sha256": "6dcf636e7f072aaf5ada2101f32bd5817bac2b1a5edff5de246c47eebc40282f",
       "bytes": 4000000
     }

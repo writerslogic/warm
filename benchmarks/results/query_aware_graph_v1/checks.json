@@ -20,7 +20,7 @@
     "limitation": "Only frozen signed 2d4967e; later diagnostic/test maintenance and the newer main base are not covered by that test receipt. The sole test has been consumed; no second Rust test was run on the follow-up."
   },
   "native_python": {
-    "command": "uv run --no-project --python /home/davidcondrey/vibe-hms/mamba/envs/vibe/bin/python python - /home/davidcondrey/sol-qag/v2/candidate-holographic_memory.so /home/davidcondrey/sol-qag/repo-v2/tests/python/test_vector_index.py",
+    "command": "uv run --no-project --python $HOME/vibe-hms/mamba/envs/vibe/bin/python python - $HOME/sol-qag/v2/candidate-holographic_memory.so $HOME/sol-qag/repo-v2/tests/python/test_vector_index.py",
     "status": "pass",
     "exit_code": 0,
     "log": "logs/v2-native-python.txt",
@@ -30,7 +30,7 @@
     "original_log": "../query_aware_graph_v2/logs/native-python-resumed.txt"
   },
   "wrapper_native": {
-    "command": "uv run --no-project --python /home/davidcondrey/vibe-hms/mamba/envs/vibe/bin/python python /home/davidcondrey/sol-qag/v2/sources/qag_hms_smoke.py --vibe /home/davidcondrey/vibe-hms/vibe --extension /home/davidcondrey/sol-qag/v2/candidate-holographic_memory.so --wrapper /home/davidcondrey/sol-qag/v2/sources/hms_wrapper.py --baseline /home/davidcondrey/sol-qag/artifacts/baseline-holographic_memory.so",
+    "command": "uv run --no-project --python $HOME/vibe-hms/mamba/envs/vibe/bin/python python $HOME/sol-qag/v2/sources/qag_hms_smoke.py --vibe $HOME/vibe-hms/vibe --extension $HOME/sol-qag/v2/candidate-holographic_memory.so --wrapper $HOME/sol-qag/v2/sources/hms_wrapper.py --baseline $HOME/sol-qag/artifacts/baseline-holographic_memory.so",
     "status": "pass",
     "exit_code": 0,
     "log": "logs/v2-wrapper-native.json",
@@ -63,7 +63,7 @@
     "dev_test_opt_level": "1 (repository CI)",
     "dev_test_debug": "0 (repository CI)",
     "RUSTFLAGS": "unset",
-    "target": "/home/davidcondrey/sol-qag/target-final-189"
+    "target": "$HOME/sol-qag/target-final-189"
   },
   "followup_integration": {
     "receipt": "final-gate/followup-integration.json",

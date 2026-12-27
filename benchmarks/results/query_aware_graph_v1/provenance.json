@@ -6,19 +6,19 @@
   "scope": "Frozen official/validation results plus completed RF80, inconclusive/cancelled ID regression, and separately bounded validation-only layout/kernel experiments. Overall superiority is not established.",
   "supplied_baseline": {
     "artifact": "benchmarks/results/vibe_v1/llama-128-ip-standing-wl02.json",
-    "verified_from": "writerslogic-02:/home/davidcondrey/vibe-hms/export-final/summary.parquet",
-    "raw_results": "writerslogic-02:/home/davidcondrey/vibe-hms/vibe/results/llama-128-ip/100",
+    "verified_from": "bench-host-2:$HOME/vibe-hms/export-final/summary.parquet",
+    "raw_results": "bench-host-2:$HOME/vibe-hms/vibe/results/llama-128-ip/100",
     "recorded_hms_sha": "5c66a4815ef612f6afa36144d0ee2a98762ec2a2",
-    "build_checkout": "writerslogic-02:/home/davidcondrey/vibe-hms/build/hms",
-    "source_install_log": "writerslogic-02:/home/davidcondrey/vibe-hms/install-hms.log",
+    "build_checkout": "bench-host-2:$HOME/vibe-hms/build/hms",
+    "source_install_log": "bench-host-2:$HOME/vibe-hms/install-hms.log",
     "source_build": {
       "toolchain": "1.96.0",
       "rustflags": "-C target-cpu=native",
-      "command": "maturin build --release --locked --out /home/davidcondrey/vibe-hms/build/hms-dist"
+      "command": "maturin build --release --locked --out $HOME/vibe-hms/build/hms-dist"
     },
     "includes_mips_pr186": true,
     "mips_pr186_sha": "919cc91",
-    "extension_path": "/home/davidcondrey/vibe-hms/mamba/envs/vibe/lib/python3.11/site-packages/holographic_memory/holographic_memory.abi3.so",
+    "extension_path": "$HOME/vibe-hms/mamba/envs/vibe/lib/python3.11/site-packages/holographic_memory/holographic_memory.abi3.so",
     "extension_sha256": "6a8347d3e5f52afb8495e5b260e635c08a20ab92c8aeb89e952c49e18d9ff249",
     "result_verified": true,
     "hms_config_count": 224,
@@ -139,14 +139,14 @@
     "mlann": {
       "attempted": true,
       "result_files": 0,
-      "source_log": "/home/davidcondrey/vibe-hms/logs/llama-128-ip-ip.log",
+      "source_log": "$HOME/vibe-hms/logs/llama-128-ip-ip.log",
       "error": "RuntimeError: The depth must belong to the set {1, ... , min(log2(n_train), 29)}.",
       "note": "Supplied JSON calls MLANN not_run; raw logs show invalid-depth failures and valid builds followed by SIGSEGV during queries; no completed rows."
     }
   },
   "upstream": {
     "vibe_sha": "7ac76c1f8320a411ce7c9cb3791bdd7f2349b30c",
-    "vibe_dir": "writerslogic-02:/home/davidcondrey/vibe-hms/vibe",
+    "vibe_dir": "bench-host-2:$HOME/vibe-hms/vibe",
     "roargraph_sha": "f2b49b6f47f16bccde9bc13d8fceffd5ff2dd4aa",
     "mlann_sha": "de8f9d6ea977312f5a8943a9ccdbd11870ac590c",
     "roargraph_wrapper": "vibe/algorithms/roargraph/module.py",
@@ -293,7 +293,7 @@
       "n_test": 10000,
       "dim": 128,
       "n_neighbors": 100,
-      "directory": "/home/davidcondrey/hms-bench-decisions/data/sift-128-euclidean",
+      "directory": "$HOME/hms-bench-decisions/data/sift-128-euclidean",
       "actual_sizes_bytes": {
         "train.f32": 512000000,
         "test.f32": 5120000,
@@ -310,7 +310,7 @@
       "n_test": 10000,
       "dim": 100,
       "n_neighbors": 100,
-      "directory": "/home/davidcondrey/.cache/hms-bench/glove-100-angular",
+      "directory": "$HOME/.cache/hms-bench/glove-100-angular",
       "actual_sizes_bytes": {
         "train.f32": 473405600,
         "test.f32": 4000000,
@@ -342,23 +342,23 @@
     }
   },
   "local_dataset_resolution": {
-    "llama-128-ip": "writerslogic-02:/home/davidcondrey/vibe-hms/vibe/data/llama-128-ip.hdf5",
-    "yi-128-ip": "writerslogic-02:/home/davidcondrey/vibe-hms/vibe/data/yi-128-ip.hdf5",
-    "yahoo-minilm-384": "actual ID yahoo-minilm-384-normalized; writerslogic-02:/home/davidcondrey/vibe-hms/vibe/data/yahoo-minilm-384-normalized.hdf5",
-    "sift-128-euclidean": "writerslogic-02:/home/davidcondrey/hms-bench-decisions/data/sift-128-euclidean",
-    "glove-100-angular": "writerslogic-02:/home/davidcondrey/.cache/hms-bench/glove-100-angular",
+    "llama-128-ip": "bench-host-2:$HOME/vibe-hms/vibe/data/llama-128-ip.hdf5",
+    "yi-128-ip": "bench-host-2:$HOME/vibe-hms/vibe/data/yi-128-ip.hdf5",
+    "yahoo-minilm-384": "actual ID yahoo-minilm-384-normalized; bench-host-2:$HOME/vibe-hms/vibe/data/yahoo-minilm-384-normalized.hdf5",
+    "sift-128-euclidean": "bench-host-2:$HOME/hms-bench-decisions/data/sift-128-euclidean",
+    "glove-100-angular": "bench-host-2:$HOME/.cache/hms-bench/glove-100-angular",
     "no_substitution": "VIBE DATASETS has no sift-128-euclidean or glove-100-angular; do not substitute glove-200-cosine. Exact requested datasets exist outside VIBE."
   },
   "download_provenance": {
-    "script": "/home/davidcondrey/vibe-hms/fetch.sh",
+    "script": "$HOME/vibe-hms/fetch.sh",
     "source_url": "https://huggingface.co/datasets/vector-index-bench/vibe/resolve/main/<id>.hdf5",
     "revision_pinned_at_download": false,
     "limitation": "Historical resolve/main revision absent; existing files are pinned by full SHA256 in this audit."
   },
   "policy": {
-    "timing_host": "writerslogic-02",
-    "lock": "/home/davidcondrey/hms-timing.lock",
-    "bench": "/home/davidcondrey/vibe-hms/bench.sh",
+    "timing_host": "bench-host-2",
+    "lock": "$HOME/hms-timing.lock",
+    "bench": "$HOME/vibe-hms/bench.sh",
     "bench_lock_deadline": "03:10 local hard-coded daily; lock mode skips once deadline passed.",
     "safe_execution": "Acquire outer flock and invoke bench.sh <dataset> <parallelism> <env> <defs-folder> nolock; run.py controls worker affinity. Coordinate with root before any timing or build.",
     "thread_vars": [
@@ -371,13 +371,13 @@
     "thread_value": 1
   },
   "evidence_sha256": {
-    "/home/davidcondrey/vibe-hms/export-final/summary.parquet": "4b435ce5b1b35b6e0155c1602c26f4d3bb45e68270bc65aec4df60b30b87f29e",
-    "/home/davidcondrey/vibe-hms/export-final/standing.json": "5fc5bc446988bea76c53b0264dba86a7bfe4c08935313823ef8b41c13e10eef4",
-    "/home/davidcondrey/vibe-hms/vibe/vibe/datasets.py": "6bc7e81058245c378a9aba7d76f7c816c3fa15acc2ec0254ee3aa068fa9edd83",
-    "/home/davidcondrey/vibe-hms/vibe/export_results.py": "ee8ca28e1070bd4e48fa2723cf6e508fde1733a604d61717f7b0c0af523e5c17",
-    "/home/davidcondrey/vibe-hms/vibe/vibe/runner.py": "153c8778d80088c460cdc87443eec9e1914e53b32341cc7856c35da03e4cfa7a",
-    "/home/davidcondrey/vibe-hms/bench.sh": "25f1be1b6bae9daec999e7371b5280c27f9307270bf3c6d3fdd21fed350dab79",
-    "/home/davidcondrey/vibe-hms/vibe/vibe/algorithms/roargraph/module.py": "e5aa00f86d34da05c5ada20622177f236ac7d2609cd4c21bbd97e3cbe8bb2d41",
+    "$HOME/vibe-hms/export-final/summary.parquet": "4b435ce5b1b35b6e0155c1602c26f4d3bb45e68270bc65aec4df60b30b87f29e",
+    "$HOME/vibe-hms/export-final/standing.json": "5fc5bc446988bea76c53b0264dba86a7bfe4c08935313823ef8b41c13e10eef4",
+    "$HOME/vibe-hms/vibe/vibe/datasets.py": "6bc7e81058245c378a9aba7d76f7c816c3fa15acc2ec0254ee3aa068fa9edd83",
+    "$HOME/vibe-hms/vibe/export_results.py": "ee8ca28e1070bd4e48fa2723cf6e508fde1733a604d61717f7b0c0af523e5c17",
+    "$HOME/vibe-hms/vibe/vibe/runner.py": "153c8778d80088c460cdc87443eec9e1914e53b32341cc7856c35da03e4cfa7a",
+    "$HOME/vibe-hms/bench.sh": "25f1be1b6bae9daec999e7371b5280c27f9307270bf3c6d3fdd21fed350dab79",
+    "$HOME/vibe-hms/vibe/vibe/algorithms/roargraph/module.py": "e5aa00f86d34da05c5ada20622177f236ac7d2609cd4c21bbd97e3cbe8bb2d41",
     "benchmarks/results/query_aware_graph_v1/baseline-python-source.sha256": "33c4d632c0c445cbe0072568b29c911727a988994118142efc871c2a99ee229e",
     "benchmarks/results/query_aware_graph_v1/configs/projection-validation/qag_pair/config.yml": "fd58a97358b40462c251b7952204cab396e191045d2a1bc7ebdcea9813d1d3d9",
     "benchmarks/results/query_aware_graph_v1/initial-diagnosis-source.sha256": "fa2192815a36a4860d4b6d88813095ee4f4e4c831f81482a20dd81a639335ae1",
@@ -479,8 +479,8 @@
   "commands": {
     "schemas": "import h5py,json,glob,os,hashlib\nout={}\nfor p in sorted(glob.glob(os.path.expanduser('~/vibe-hms/vibe/data/*.hdf5'))):\n with h5py.File(p,'r') as f:\n  out[os.path.basename(p)]={'attributes':{k:str(v) for k,v in f.attrs.items()},'datasets':{k:{'shape':list(v.shape),'dtype':str(v.dtype)} for k,v in f.items()}}\nprint(json.dumps(out,indent=2))\n",
     "dataset_audit": "Hash file SHA256, inspect HDF5 attributes/shapes, SHA256 each learn and test row to count overlap; check np.isfinite(learn/test).",
-    "summary": "import polars as p,json\nD=p.read_parquet('/home/davidcondrey/vibe-hms/export-final/summary.parquet')\no={}\nfor a in D['algorithm'].unique():\n d=D.filter(p.col('algorithm')==a)\n o[a]={'count':d.height,'max_recall':d['recall'].max(),'max_row':d.sort('recall',descending=True).head(1).to_dicts(),'best':{}}\n for t in [.9,.95,.99]:\n  x=d.filter(p.col('recall')>=t).sort('qps',descending=True).head(1)\n  o[a]['best'][str(t)]=x.to_dicts()\nprint(json.dumps(o,indent=2))",
-    "raw_points": "import h5py,numpy as np,json,glob\nroot='/home/davidcondrey/vibe-hms/vibe'\nwith h5py.File(root+'/data/llama-128-ip.hdf5','r') as d:\n truth=d['neighbors'][:]\n out={}\n for alg,f,g in [('hms','ip_48_500.hdf5','1000_1000'),('hms','ip_48_500.hdf5','3000_1000'),('hms','ip_96_500.hdf5','8000_1000'),('roargraph','ip_100_48_500.hdf5','100'),('roargraph','ip_100_96_500.hdf5','120'),('roargraph','ip_100_96_500.hdf5','800')]:\n  with h5py.File(root+'/results/llama-128-ip/100/'+alg+'/'+f,'r') as h:\n   x=h[g]; ids=x['neighbors'][:]\n   out[alg+'/'+f+'/'+g]={'stored_recall':float(np.mean(x['recalls'][:]/100)),'id_recall':float(np.mean([len(set(a)&set(b))/100 for a,b in zip(ids,truth)])),'duplicate_queries':int(sum(len(set(a))!=100 for a in ids)),'run_count':int(x.attrs['run_count']),'qps':float(x.attrs['best_qps']),'attrs':{k:str(v) for k,v in x.attrs.items()}}\n print(json.dumps(out,indent=2))"
+    "summary": "import polars as p,json\nD=p.read_parquet('$HOME/vibe-hms/export-final/summary.parquet')\no={}\nfor a in D['algorithm'].unique():\n d=D.filter(p.col('algorithm')==a)\n o[a]={'count':d.height,'max_recall':d['recall'].max(),'max_row':d.sort('recall',descending=True).head(1).to_dicts(),'best':{}}\n for t in [.9,.95,.99]:\n  x=d.filter(p.col('recall')>=t).sort('qps',descending=True).head(1)\n  o[a]['best'][str(t)]=x.to_dicts()\nprint(json.dumps(o,indent=2))",
+    "raw_points": "import h5py,numpy as np,json,glob\nroot='$HOME/vibe-hms/vibe'\nwith h5py.File(root+'/data/llama-128-ip.hdf5','r') as d:\n truth=d['neighbors'][:]\n out={}\n for alg,f,g in [('hms','ip_48_500.hdf5','1000_1000'),('hms','ip_48_500.hdf5','3000_1000'),('hms','ip_96_500.hdf5','8000_1000'),('roargraph','ip_100_48_500.hdf5','100'),('roargraph','ip_100_96_500.hdf5','120'),('roargraph','ip_100_96_500.hdf5','800')]:\n  with h5py.File(root+'/results/llama-128-ip/100/'+alg+'/'+f,'r') as h:\n   x=h[g]; ids=x['neighbors'][:]\n   out[alg+'/'+f+'/'+g]={'stored_recall':float(np.mean(x['recalls'][:]/100)),'id_recall':float(np.mean([len(set(a)&set(b))/100 for a,b in zip(ids,truth)])),'duplicate_queries':int(sum(len(set(a))!=100 for a in ids)),'run_count':int(x.attrs['run_count']),'qps':float(x.attrs['best_qps']),'attrs':{k:str(v) for k,v in x.attrs.items()}}\n print(json.dumps(out,indent=2))"
   },
   "msrv_manifest_audit": {
     "audit_date": "2026-10-22",
@@ -496,112 +496,112 @@
         "version": "0.35.0",
         "rust_version": "1.89.0",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/nalgebra-0.35.0/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/nalgebra-0.35.0/Cargo.toml"
       },
       {
         "name": "uuid",
         "version": "1.28.0",
         "rust_version": "1.89.0",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/uuid-1.28.0/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/uuid-1.28.0/Cargo.toml"
       },
       {
         "name": "aes",
         "version": "0.9.3",
         "rust_version": "1.89",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/aes-0.9.3/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/aes-0.9.3/Cargo.toml"
       },
       {
         "name": "safe_arch",
         "version": "1.2.0",
         "rust_version": "1.89",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/safe_arch-1.2.0/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/safe_arch-1.2.0/Cargo.toml"
       },
       {
         "name": "wide",
         "version": "1.7.1",
         "rust_version": "1.89",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wide-1.7.1/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/wide-1.7.1/Cargo.toml"
       },
       {
         "name": "libloading",
         "version": "0.9.0",
         "rust_version": "1.88.0",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libloading-0.9.0/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libloading-0.9.0/Cargo.toml"
       },
       {
         "name": "time",
         "version": "0.3.55",
         "rust_version": "1.88.0",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/time-0.3.55/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/time-0.3.55/Cargo.toml"
       },
       {
         "name": "time-core",
         "version": "0.1.9",
         "rust_version": "1.88.0",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/time-core-0.1.9/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/time-core-0.1.9/Cargo.toml"
       },
       {
         "name": "time-macros",
         "version": "0.2.32",
         "rust_version": "1.88.0",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/time-macros-0.2.32/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/time-macros-0.2.32/Cargo.toml"
       },
       {
         "name": "napi",
         "version": "3.14.2",
         "rust_version": "1.88",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/napi-3.14.2/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/napi-3.14.2/Cargo.toml"
       },
       {
         "name": "napi-build",
         "version": "2.6.0",
         "rust_version": "1.88",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/napi-build-2.6.0/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/napi-build-2.6.0/Cargo.toml"
       },
       {
         "name": "napi-derive",
         "version": "3.6.12",
         "rust_version": "1.88",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/napi-derive-3.6.12/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/napi-derive-3.6.12/Cargo.toml"
       },
       {
         "name": "napi-derive-backend",
         "version": "6.1.5",
         "rust_version": "1.88",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/napi-derive-backend-6.1.5/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/napi-derive-backend-6.1.5/Cargo.toml"
       },
       {
         "name": "napi-sys",
         "version": "3.4.0",
         "rust_version": "1.88",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/napi-sys-3.4.0/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/napi-sys-3.4.0/Cargo.toml"
       },
       {
         "name": "proptest",
         "version": "1.12.0",
         "rust_version": "1.88",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proptest-1.12.0/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/proptest-1.12.0/Cargo.toml"
       },
       {
         "name": "rcgen",
         "version": "0.14.10",
         "rust_version": "1.88",
         "incompatible": false,
-        "manifest": "/home/davidcondrey/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rcgen-0.14.10/Cargo.toml"
+        "manifest": "$HOME/.local/share/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rcgen-0.14.10/Cargo.toml"
       }
     ],
     "absent_manifest_index_metadata": [
@@ -609,79 +609,79 @@
         "name": "android_system_properties",
         "version": "0.1.6",
         "rust_version": null,
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/an/dr/android_system_properties"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/an/dr/android_system_properties"
       },
       {
         "name": "enum-as-inner",
         "version": "0.6.1",
         "rust_version": null,
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/en/um/enum-as-inner"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/en/um/enum-as-inner"
       },
       {
         "name": "fiat-crypto",
         "version": "0.3.0",
         "rust_version": "1.83.0",
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/fi/at/fiat-crypto"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/fi/at/fiat-crypto"
       },
       {
         "name": "hermit-abi",
         "version": "0.5.3",
         "rust_version": null,
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/he/rm/hermit-abi"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/he/rm/hermit-abi"
       },
       {
         "name": "iana-time-zone-haiku",
         "version": "0.1.2",
         "rust_version": null,
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/ia/na/iana-time-zone-haiku"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/ia/na/iana-time-zone-haiku"
       },
       {
         "name": "sysctl",
         "version": "0.6.0",
         "rust_version": null,
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/sy/sc/sysctl"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/sy/sc/sysctl"
       },
       {
         "name": "tokio",
         "version": "1.54.1",
         "rust_version": "1.85",
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/to/ki/tokio"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/to/ki/tokio"
       },
       {
         "name": "windows",
         "version": "0.62.2",
         "rust_version": "1.82",
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/nd/windows"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/nd/windows"
       },
       {
         "name": "windows-collections",
         "version": "0.3.2",
         "rust_version": "1.82",
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/nd/windows-collections"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/nd/windows-collections"
       },
       {
         "name": "windows-future",
         "version": "0.3.2",
         "rust_version": "1.82",
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/nd/windows-future"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/nd/windows-future"
       },
       {
         "name": "windows-numerics",
         "version": "0.3.1",
         "rust_version": "1.82",
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/nd/windows-numerics"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/nd/windows-numerics"
       },
       {
         "name": "windows-threading",
         "version": "0.2.1",
         "rust_version": "1.82",
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/nd/windows-threading"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/nd/windows-threading"
       },
       {
         "name": "winsafe",
         "version": "0.0.19",
         "rust_version": null,
-        "index_path": "/home/davidcondrey/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/ns/winsafe"
+        "index_path": "$HOME/.local/share/cargo/registry/index/index.crates.io-1949cf8c6b5b557f/.cache/wi/ns/winsafe"
       }
     ],
     "conclusion": "No declared rust-version incompatibility found among the 480 locked registry packages: 467 installed manifests and cached index metadata for the remaining 13. Some packages omit rust-version, so this does not prove source-level compatibility or passing tests.",
@@ -711,7 +711,7 @@
   "mlann_crash_analysis": {
     "audit_date": "2026-10-22",
     "source_sha": "de8f9d6ea977312f5a8943a9ccdbd11870ac590c",
-    "source_directory": "writerslogic-02:/home/davidcondrey/vibe-hms/build/mlann",
+    "source_directory": "bench-host-2:$HOME/vibe-hms/build/mlann",
     "documentation": "https://github.com/ejaasaari/mlann/blob/de8f9d6ea977312f5a8943a9ccdbd11870ac590c/README.md",
     "primary_sha256": {
       "cpp/distance.h": "2d6a61252954cc0b96d4bb5a7c7d4b6faa60f3f7b373178cf56bca4671c80735",
@@ -732,7 +732,7 @@
         "mlann",
         "mlannlib"
       ],
-      "python": "/home/davidcondrey/vibe-hms/mamba/envs/vibe/bin/python",
+      "python": "$HOME/vibe-hms/mamba/envs/vibe/bin/python",
       "constructor": "mlann.MLANNIndex(base_f32_C, 'RF')",
       "build": "index.build(learn_f32_C, learn_neighbors_u32_C, n_trees, depth)",
       "query": "index.ann(query_f32_C, k, voting_threshold, mlann.IP, return_distances=False)",
@@ -2728,7 +2728,7 @@
       "default4-bit regression datasets",
       "prefix corrected v2 report"
     ],
-    "log": "writerslogic-02:/home/davidcondrey/sol-qag/logs/full-evaluation-v1.log"
+    "log": "bench-host-2:$HOME/sol-qag/logs/full-evaluation-v1.log"
   },
   "official_evaluation_recovery": {
     "date": "2026-10-22",
@@ -2851,7 +2851,7 @@
     "integration_rust_retested": false
   },
   "publication_policy": {
-    "policy": "Hashes and reports in Git; raw HDF5 and copied VIBE snapshots retained locally and on writerslogic-02, following concurrent8e3dabb",
+    "policy": "Hashes and reports in Git; raw HDF5 and copied VIBE snapshots retained locally and on bench-host-2, following concurrent8e3dabb",
     "preserved_local_archive": ".qag-preserved/20261022-1948",
     "origin_commits_preserved": [
       "9931ae910d62e4301f61fe1cce2e00837fb9b85e",

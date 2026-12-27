@@ -1,6 +1,6 @@
 import yaml, shutil
 for n in ("new", "base"):
-    p = f"/home/davidcondrey/vs/vibe-{n}/vibe/algorithms/warm/config.yml"
+    p = f"$HOME/vs/vibe-{n}/vibe/algorithms/warm/config.yml"
     shutil.copy(p, p + ".full")
     with open(p) as fh:
         c = yaml.safe_load(fh)

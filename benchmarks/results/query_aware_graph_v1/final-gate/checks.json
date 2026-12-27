@@ -18,6 +18,6 @@
     "dev_test_opt_level": "1 (repository CI)",
     "dev_test_debug": "0 (repository CI)",
     "RUSTFLAGS": "unset",
-    "target": "/home/davidcondrey/sol-qag/target-final-189"
+    "target": "$HOME/sol-qag/target-final-189"
   }
 }

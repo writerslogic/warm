@@ -54,11 +54,11 @@
    "lafs_gain_alone": 0.221,
    "files": {
     "web": {
-     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op1_web/per_question.jsonl",
+     "path": "$WARM_EVIDENCE/lme2/submit/runs/op1_web/per_question.jsonl",
      "sha256": "7ad31703d0153951149622ae60088cbf4ac9891086a914f742dc528ccdcfe327"
     },
     "enterprise": {
-     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op1_enterprise/per_question.jsonl",
+     "path": "$WARM_EVIDENCE/lme2/submit/runs/op1_enterprise/per_question.jsonl",
      "sha256": "7410d8bb667d887c9b2ccf83365d7e9af981df4932ad14ba2693add178d71a73"
     }
    }
@@ -109,11 +109,11 @@
    "lafs_gain_alone": 2.349,
    "files": {
     "web": {
-     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op1b_web/per_question.jsonl",
+     "path": "$WARM_EVIDENCE/lme2/submit/runs/op1b_web/per_question.jsonl",
      "sha256": "8746d3c3e44b43e36e46bb0e27745d964eb304a7954fa7332b54e2368d1cc982"
     },
     "enterprise": {
-     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op1b_enterprise/per_question.jsonl",
+     "path": "$WARM_EVIDENCE/lme2/submit/runs/op1b_enterprise/per_question.jsonl",
      "sha256": "d7cd8db615f6e13f72b664189adc2840185d35e8f6e2816d56f48fb94a121f25"
     }
    }
@@ -164,11 +164,11 @@
    "lafs_gain_alone": 4.889,
    "files": {
     "web": {
-     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op2_web/per_question.jsonl",
+     "path": "$WARM_EVIDENCE/lme2/submit/runs/op2_web/per_question.jsonl",
      "sha256": "d175a1715dc3f80016a5effccc5cd8e60d3d8a3f46ecdab46a8020e67de42046"
     },
     "enterprise": {
-     "path": "/Volumes/A/.hms-lb/lme2/submit/runs/op2_enterprise/per_question.jsonl",
+     "path": "$WARM_EVIDENCE/lme2/submit/runs/op2_enterprise/per_question.jsonl",
      "sha256": "632025baccbcb3b6f3aeca2022d84627a2235b266943cef363c5447e34255224"
     }
    }

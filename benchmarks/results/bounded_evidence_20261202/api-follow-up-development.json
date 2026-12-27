@@ -322,7 +322,7 @@
       "5ae47cab5542996836b02cb9",
       "5add3fe05542992c1e3a2580"
     ],
-    "input_native": "/home/davidcondrey/.cache/warm-bench/bounded-evidence-20261202/fresh-confirm/hotpot",
+    "input_native": "$HOME/.cache/warm-bench/bounded-evidence-20261202/fresh-confirm/hotpot",
     "stage": "previously scored development",
     "paired": {
       "complete": {
@@ -694,7 +694,7 @@
       "00df236c0bde11eba7f7acde48001122",
       "d4f03e3a0bdd11eba7f7acde48001122"
     ],
-    "input_native": "/home/davidcondrey/.cache/warm-bench/bounded-evidence-20261202/fresh-confirm/wiki",
+    "input_native": "$HOME/.cache/warm-bench/bounded-evidence-20261202/fresh-confirm/wiki",
     "stage": "previously scored development",
     "paired": {
       "complete": {

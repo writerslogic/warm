@@ -58,6 +58,12 @@ jobs:
           uv run --no-project --python 3.12 python -m unittest scripts/ci/test_versions.py scripts/ci/test_doc_figures.py
       - name: Benchmark figures in README and docs exist in the committed results
         run: uv run --no-project --python 3.12 python scripts/ci/check-doc-figures.py
+      - name: No personal paths in benchmark evidence or docs
+        run: |
+          if git grep -nIE '/home/davidcondrey|/Users/[a-z]+/|/Volumes/[A-Za-z]|writerslogic-[0-9]' -- benchmarks docs bindings examples scripts; then
+            echo "::error::Replace local paths and host names with placeholders before committing."
+            exit 1
+          fi
       - name: Campaign integrity regressions
         run: uv run --no-project --python 3.12 --with numpy==2.5.4 python -m unittest discover -s benchmarks/ann-benchmarks/campaign -p test_campaign_integrity.py
       - run: cargo fmt -- --check

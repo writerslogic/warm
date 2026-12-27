@@ -88,4 +88,4 @@ bash "$HOME/.cache/warm-bench/production-20261202/run-public-api-v1.sh"
 
 [Pinned corpus and model preparation](REPRODUCE.md) ·
 [Original gates](PROTOCOL.md) ·
-[Raw pair and reader checksums](/home/davidcondrey/.cache/warm-bench/production-20261202/public-api-v1-confirmation/SHA256SUMS)
+Raw pair and reader checksums are kept outside the repository.

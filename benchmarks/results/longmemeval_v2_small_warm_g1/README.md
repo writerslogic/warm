@@ -17,7 +17,7 @@ Against the bar, AgentRunbook-C (74.9 at 108.3 s):
 - op2: 78.0, with 74.9 inside its CI (lower bound 74.1), at 29% of the latency.
 - op1: 77.2, with 74.9 inside its CI.
 - Only op1b clears 74.9 at 95% on accuracy alone.
-- op1 and op1b have identical contexts by construction. The 1.8-point difference between them (paired net +8 of 451, exact McNemar p 0.37, from `/Volumes/A/.hms-lb/lme2/submit/RESULTS.md`) is run-to-run noise from reader and Gemini sampling. A single live point is therefore good to about that margin.
+- op1 and op1b have identical contexts by construction. The 1.8-point difference between them (paired net +8 of 451, exact McNemar p 0.37, from `$WARM_EVIDENCE/lme2/submit/RESULTS.md`) is run-to-run noise from reader and Gemini sampling. A single live point is therefore good to about that margin.
 
 Latency:
 - Under 1 s, LAFS counts a point from T = 1 s. Between 26.9 s and 108.3 s the reference frontier is 58.6 (AgentRunbook-R), so op2's gain comes mostly from latency, not accuracy.
@@ -26,12 +26,12 @@ Latency:
 
 Spend, from the run records: Gemini $83.52 (op1), $81.43 (op1b) and $75.95 (op2). OpenAI judge about $0.6 to $0.75 per point. GPU (A100 80 GB) about 2.2 to 2.5 h per point.
 
-Run directories (outside git, about 0.8 GB per point): `/Volumes/A/.hms-lb/lme2/submit/runs/op{1,1b,2}_{web,enterprise}/`. Archives `op1_done.tgz`, `op1b_done.tgz`, `op2_done.tgz` beside them. `summary.json` records the sha256 of every `per_question.jsonl` read.
+Run directories (outside git, about 0.8 GB per point): `$WARM_EVIDENCE/lme2/submit/runs/op{1,1b,2}_{web,enterprise}/`. Archives `op1_done.tgz`, `op1b_done.tgz`, `op2_done.tgz` beside them. `summary.json` records the sha256 of every `per_question.jsonl` read.
 
 Reproduce:
 
 ```sh
-R=/Volumes/A/.hms-lb/lme2/submit/runs
+R=$WARM_EVIDENCE/lme2/submit/runs
 uv run --no-project --script benchmarks/public/longmemeval_v2_report.py --upstream <longmemeval-v2 clone> \
   --point op1=$R/op1_web,$R/op1_enterprise --point op1b=$R/op1b_web,$R/op1b_enterprise \
   --point op2=$R/op2_web,$R/op2_enterprise --out benchmarks/results/longmemeval_v2_small_warm_g1/summary.json

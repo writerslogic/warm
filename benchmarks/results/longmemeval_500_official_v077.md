@@ -2,7 +2,7 @@
 
 Result file: `longmemeval_500_official_v077.json`. Previous result: `longmemeval_500_official_v1.json` (warm revision 02468f57). Run 2026-11-29. Pin refresh only: the frozen config differs from v1 in `pinned_warm_revision` alone (run commit d23b66ab = tag v0.7.7 plus the Modal pipeline files; engine code identical to the tag); config, split, k=10, prompts, official `evaluate_qa.py` at 9e0b455f (unchanged) and the dev/held-out split are as in v1. The held-out set was not used for selection.
 
-The frozen config used is `longmemeval_500_frozen_config_v077.json` (sha256 e396c5c3be5903bdf854f3883976acfa47612ef4f43920d8568ff5d191d18c89). The pipeline scripts are those of commit e467e861 (`longmemeval_modal.py`, `longmemeval_pipeline.py`, `longmemeval_official_qa_500.py`; not on main), unchanged; the reader stage ran with `LME_STATE` and `LME_FROZEN_CONFIG` pointing at a fresh state directory and that config.
+The frozen config used is `longmemeval_500_frozen_config_v077.json` (sha256 e396c5c3be5903bdf854f3883976acfa47612ef4f43920d8568ff5d191d18c89 before a local path in it was replaced). The pipeline scripts are those of commit e467e861 (`longmemeval_modal.py`, `longmemeval_pipeline.py`, `longmemeval_official_qa_500.py`; not on main), unchanged; the reader stage ran with `LME_STATE` and `LME_FROZEN_CONFIG` pointing at a fresh state directory and that config.
 
 Retrieval: the Modal pipeline re-ran from the v0.7.7 tree (Qwen stages served from the cached Volume `warm-lme`, WARM scores stage rebuilt). The rankings file is byte-identical to v1 (sha256 edba139e7086ec44ebaa393bd948cf6f1c84de10c1b64a9e87964d2e576fbe66), so retrieved contexts are identical and every difference below is reader and judge sampling at temperature 0.
 
@@ -29,6 +29,6 @@ Paired: 14 questions lost (correct in v1, wrong at 0.7.7), 13 gained. Losses: si
 
 ## Spend
 
-OpenAI 8.70 USD (1,500 calls: 500 reader, 500 judge gpt-4o, 500 judge gpt-4o-mini; 15 USD cap enforced through a pre-seeded ledger offset), recorded in `/Volumes/A/.hms-lb/lme2/openai-spend.json` (`phase9_077_rerun`). Modal GPU: pipeline estimate 4.02 USD (cached stages; the run itself used the CPU scores stage).
+OpenAI 8.70 USD (1,500 calls: 500 reader, 500 judge gpt-4o, 500 judge gpt-4o-mini; 15 USD cap enforced through a pre-seeded ledger offset), recorded in `$WARM_EVIDENCE/lme2/openai-spend.json` (`phase9_077_rerun`). Modal GPU: pipeline estimate 4.02 USD (cached stages; the run itself used the CPU scores stage).
 
-Evidence outside git (call cache, hypotheses, rankings, Modal log): `/Volumes/A/.hms-lb/submissions-20261128/lme-077-evidence/`.
+Evidence outside git (call cache, hypotheses, rankings, Modal log): `$WARM_EVIDENCE/submissions-20261128/lme-077-evidence/`.

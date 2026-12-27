@@ -1,8 +1,8 @@
 import collections
 import json
 import statistics
-O='/Volumes/C/warm-cleanup/repo2/benchmarks/results/locomo_mem0_harness_v1/mem0_paper_protocol_075/predictions.jsonl'
-N='/Volumes/C/warm-cleanup/mem077-out/locomo_out/predictions.jsonl'
+O='mem0_paper_protocol_075/predictions.jsonl'
+N='mem0_paper_protocol_077/predictions.jsonl'
 def L(p):
     with open(p) as f:
         return {(r['sample_id'],r['qa_index']):r for r in map(json.loads,f)}
@@ -25,7 +25,7 @@ res['questions_up']=up;res['questions_down']=dn
 same=[k for k in o if k not in set(diff)]
 res['same_prompt_J']=[round(100*sum(sum(d[k]['judge']) for k in same)/5/len(same),2) for d in (o,n)]
 print(json.dumps(res,indent=0)[:1800])
-with open('/Volumes/C/warm-cleanup/mem077-out/locomo_comp.json','w') as f:
+with open('comparison-to-075.json','w') as f:
     json.dump(res,f,indent=1)
 sd=0;od=0;td=0
 for k in diff:

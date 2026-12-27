@@ -24,7 +24,7 @@ Measured:
 
 Not established: these are single samples at temperature 0 on a set chosen for being wrong. The frozen_repeat column is the only noise control. Gold-only uses labels no system has, so it is an upper bound, not a pipeline result.
 
-Spend: OpenAI 1.92 USD (399 calls: 133 reader, 266 judge), cap 3 USD, approved 2026-11-29. The first pass also called the API for the frozen arm instead of reading the committed cache. Those calls are the frozen_repeat sample (about 0.45 USD over the planned 1.47 USD worst case). The final pass read everything from the caches and made no calls. Call cache and ledger: `/Volumes/A/.hms-lb/lme2/gold-control-20261129/`.
+Spend: OpenAI 1.92 USD (399 calls: 133 reader, 266 judge), cap 3 USD, approved 2026-11-29. The first pass also called the API for the frozen arm instead of reading the committed cache. Those calls are the frozen_repeat sample (about 0.45 USD over the planned 1.47 USD worst case). The final pass read everything from the caches and made no calls. Call cache and ledger: `$WARM_EVIDENCE/lme2/gold-control-20261129/`.
 
 Reproduce (the dry run builds and checks every prompt and prices the run without an API call):
 
