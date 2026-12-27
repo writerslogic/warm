@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "warm-claude-tool"
-version = "0.1.0"
+version = "0.2.0"
 description = "Backend for Anthropic's client-side memory tool (memory_20250818) on WARM: a /memories virtual filesystem with semantic recall."
 readme = "README.md"
 requires-python = ">=3.10"
