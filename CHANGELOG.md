@@ -36,6 +36,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Every `warm-integrations` adapter can open a store in its own process: `url="file:./warm-data"`,
   with `warm-python` installed and no server. CI runs all the adapter suites that way.
 - `warm-integrations[strands]`: `WarmMemoryStore`, long-term memory for Strands Agents.
+- A Claude Agent SDK guide in `docs/integrations.md`, with an agent that remembers its user.
 - `docs/benchmarks/migrating.md`: when to move from Chroma or LanceDB, when not to, and how.
 
 ### Changed

@@ -93,10 +93,37 @@ All of these speak to `warm-mcp`.
 | warm-mcp launcher | any MCP client | `npx -y warm-mcp` or `uvx warm-mcp` | tested |
 | Claude memory tool | Anthropic `memory_20250818` (Python, TypeScript) | `pip install warm-claude-tool` or `npm install @writerslogic/warm-claude-tool` | tested |
 | Claude Code | plugin | `claude plugin install` from the repo marketplace | plugin validated, headless session run |
+| Claude Agent SDK | claude-agent-sdk 0.2.205 (Python) | [guide](#claude-agent-sdk) | connection and tools tested, no model session |
 | Codex CLI | 0.163.0 | `codex mcp add` | CLI verified, no model session |
 | Gemini CLI | 0.64.0 | `gemini mcp add` or extension | CLI verified, no model session |
 | VS Code | 1.141.0 | `code --add-mcp` | config verified |
 | Cursor, Windsurf, Zed, Cline, Continue, Claude Desktop | current docs | copy the config from `integrations/editors/<host>/` | config-validated only |
+
+### Claude Agent SDK
+
+The SDK starts `warm-mcp` for you, so an agent needs only options:
+
+```python
+ClaudeAgentOptions(
+    mcp_servers={
+        "warm": {"command": "uvx", "args": ["warm-mcp", "--data-dir", "/var/lib/my-agent", "--namespace", user_id]}
+    },
+    allowed_tools=["mcp__warm__*"],
+)
+```
+
+In TypeScript the options are `mcpServers` and `allowedTools`, with the same values.
+
+- `--namespace` gives each user a separate store: 1 to 64 characters of `[a-z0-9_-]`.
+- `allowed_tools` approves the memory tools in advance. Without it each call waits for permission.
+- `--tools remember,recall,forget` offers only those tools. `--read-only` removes the ones that write.
+- Tell the agent when to use its memory in `system_prompt`: recall before answering, remember lasting
+  facts.
+- The SDK also has Claude Code's own auto memory, on by default. Set
+  `env={"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}` to keep memories in WARM only.
+
+[`integrations/claude-agent-sdk/memory_agent.py`](https://github.com/writerslogic/warm/blob/main/integrations/claude-agent-sdk/memory_agent.py)
+is a complete agent that remembers its user between runs.
 
 ## Language bindings
 
