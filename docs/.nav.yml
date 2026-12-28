@@ -26,6 +26,7 @@ nav:
       - reference/changelog.md
   - Integrations:
       - integrations.md
+      - reference/adding-an-adapter.md
   - Operations:
       - server/index.md
       - server/configuration.md

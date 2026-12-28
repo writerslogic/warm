@@ -8,7 +8,7 @@ LangGraph.js persistence on the WARM native engine, in process. `WarmSaver` is a
 npm install warm-memory @langchain/langgraph @langchain/core
 ```
 
-This adapter ships inside `warm-memory` (after 0.8.2) as the subpath `warm-memory/langgraph`; the framework is an optional peer you install yourself. From source: [JS core](../core/README.md#install).
+This adapter ships inside `warm-memory` (0.9.0 and later) as the subpath `warm-memory/langgraph`; the framework is an optional peer you install yourself. From source: [JS core](../core/README.md#install).
 
 ## Quickstart
 

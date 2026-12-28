@@ -9,6 +9,8 @@ by the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately p
 
 - Pick an issue labelled [good first issue](https://github.com/writerslogic/warm/labels/good%20first%20issue).
   Each one states the files involved and how to check the result.
+- [Add an adapter](docs/reference/adding-an-adapter.md) for an agent framework that WARM does not
+  support yet.
 - Ask or answer questions in [Discussions](https://github.com/writerslogic/warm/discussions).
 - Report a bug with the smallest input that reproduces it. Include the OS, Rust and Node
   versions, and the enabled Cargo features.
@@ -73,8 +75,8 @@ Also:
 - **Security features.** With the `security` feature in scope: zeroize key material after cipher
   initialisation, compare secrets in constant time, never branch on secret values, and validate
   public keys and algorithm parameters before use.
-- **Docs.** Put new pages in the `docs/` folder for their area; they join the navigation without
-  editing `mkdocs.yml`. Preview with
+- **Docs.** Put new pages in the `docs/` folder for their area and list them in `docs/.nav.yml`.
+  Preview with
   `uv run --no-project --python 3.12 --with-requirements docs/requirements.txt mkdocs serve`
   (generated API pages also need `npm ci --prefix scripts/docs-api`). CI builds the versioned site
   and checks internal links and fragments; a weekly job checks external links. Each concept has

@@ -7,12 +7,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-28
+
+Upgrading from 0.8:
+
+- Releases before 0.9.0 refuse to open a store that has a bookmark. Other stores keep their format,
+  but an older release drops `turn` from any fact it rewrites.
+- Vector queries by text no longer find newly written facts unless `textVectors: true` is set; see
+  Changed.
+- Rust code that builds `WarmConfig`, `MemoryConfig`, `RememberInput`, `RecallOptions`, `Recalled`,
+  `FactRecord`, `Explanation` or `FactSummary` with a struct literal needs the new fields.
+- The changes to the HTTP clients (`warm-sdk`) and `warm-mcp` listed here ship in the next release of
+  those packages, which have their own version numbers. `warm-server` 0.9.0 has the server side.
+- The C2PA generator is unchanged and still reports 0.8.2, the version assessed as conformant.
+
 ### Added
 
 - A batch can commit a bookmark, up to 1024 opaque bytes, in the same journal frame as its
   operations: `WarmCore::write_batch_bookmarked`, the second argument of `writeBatch` in Node and
   `bookmark=` of `write_batch` in Python. `bookmark()` returns the last one. An application that
-  indexes another store records its position there and resumes from it. Releases up to 0.8.2 refuse
+  indexes another store records its position there and resumes from it. Releases before 0.9.0 refuse
   to open a store that has a bookmark; stores without one keep their format.
 - The C ABI (1.1), Go, Java, .NET, Swift and Kotlin bindings commit deletes, documents and a bookmark
   as one atomic write, and read the bookmark back.
@@ -44,6 +58,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - `warm-memory/mastra`: `WarmStorage` keeps Mastra threads, messages, working memory and
   observational memory, with run fencing. It covers Mastra's `memory` domain.
 - `docs/benchmarks/migrating.md`: when to move from Chroma or LanceDB, when not to, and how.
+- Conversation turns in the memory API: a fact can carry `turn` (session, position, speaker role),
+  `remember_conversation` stores consecutive turns in one retry-safe transaction, and recall returns
+  each turn with its neighbours. Rust, HTTP, Node, Python and the JavaScript and Python clients.
+- `roles` and `roleWeights` on `recall` and `explain`, to return or favour the turns of given
+  speakers. Both are off by default.
+- The MCP `remember` tool stores turns, and `recall` and `search` take `roles` and `role_weights`.
+- Rust code that builds `RememberInput`, `RecallOptions`, `Recalled`, `FactRecord`, `Explanation` or
+  `FactSummary` with a struct literal needs the new fields.
+- `tokenBudget` on `recall` and `explain`: fills the result up to a number of estimated tokens, with
+  passages of long facts, repeat removal, optional neighbouring turns, chronological order,
+  an account of what was left out and a query term coverage value. Rank order gets half of the
+  budget and relevance per token the other half. Off by default; recall without it is unchanged.
+  `recallPacked` in Node, `recall_packed` in Rust and the Python client, `packing` in the native
+  Python `recall` reply, and `token_budget` on the MCP `recall` tool. By default only texts equal
+  after whitespace, case and a final period are normalized, from facts of the same source and
+  metadata, count as repeats;
+  `dedupe: "similar"` also drops nearly equal ones. `Dedupe`, `PackedResult`, `PackingExplanation` and `PackingSummary` are new, and struct literals of
+  `RecallOptions`, `Recalled` and `Explanation` need the new fields.
 
 ### Changed
 
@@ -57,7 +89,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   just over half its words are counted, instead of being computed in full.
 - Compaction writes up to 256 KiB of documents to a journal frame, where each document had its own
   frame and term dictionary, and opening indexes such frames together. The journal format is the
-  same; releases up to 0.8.2 read it, more slowly than frames of one document.
+  same; earlier releases read it, more slowly than frames of one document.
 - Facts written through the memory API and the MCP `remember` tool no longer store a hypervector of
   their text. Recall, `hybridSearch` and every other document search never read it. Vector queries by text
   (`WarmCore::query`) no longer find these facts unless `textVectors: true` is set in the memory
@@ -104,30 +136,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
   Any compaction now overwrites what it replaces or abandons while a purge waits. If the purge
   began during the compaction and the store still reads from the replaced files, they stay until
   that purge overwrites them.
-
-### Added
-
-- Conversation turns in the memory API: a fact can carry `turn` (session, position, speaker role),
-  `remember_conversation` stores consecutive turns in one retry-safe transaction, and recall returns
-  each turn with its neighbours. Rust, HTTP, Node, Python and the JavaScript and Python clients.
-- `roles` and `roleWeights` on `recall` and `explain`, to return or favour the turns of given
-  speakers. Both are off by default.
-- The MCP `remember` tool stores turns, and `recall` and `search` take `roles` and `role_weights`.
-- Rust code that builds `RememberInput`, `RecallOptions`, `Recalled`, `FactRecord`, `Explanation` or
-  `FactSummary` with a struct literal needs the new fields.
-- `tokenBudget` on `recall` and `explain`: fills the result up to a number of estimated tokens, with
-  passages of long facts, repeat removal, optional neighbouring turns, chronological order,
-  an account of what was left out and a query term coverage value. Rank order gets half of the
-  budget and relevance per token the other half. Off by default; recall without it is unchanged.
-  `recallPacked` in Node, `recall_packed` in Rust and the Python client, `packing` in the native
-  Python `recall` reply, and `token_budget` on the MCP `recall` tool. By default only texts equal
-  after whitespace, case and a final period are normalized, from facts of the same source and
-  metadata, count as repeats;
-  `dedupe: "similar"` also drops nearly equal ones. `Dedupe`, `PackedResult`, `PackingExplanation` and `PackingSummary` are new, and struct literals of
-  `RecallOptions`, `Recalled` and `Explanation` need the new fields.
-
-### Fixed
-
 - Forgetting a fact now also removes its id from the `supersededBy` list of an older fact that
   arrived after it.
 - The MCP `remember` with an `id` keeps a turn's session, position and role.

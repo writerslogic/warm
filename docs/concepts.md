@@ -96,7 +96,7 @@ Replacing a turn through the memory API (`onIdConflict: "replace"`) takes the ne
 send `turn` again or the replacement is a plain fact. The MCP `remember` with an `id`, which takes
 no turn fields, keeps the turn's session, position and role.
 
-A 0.8.2 binary writing to a newer store can drop `turn` from the facts it rewrites; see
+A release before 0.9.0 writing to a newer store can drop `turn` from the facts it rewrites; see
 [the file format](file-format/index.md).
 
 The MCP server takes `session_id`, `start_position` and `turns` (`role`, `text`, `metadata`) on

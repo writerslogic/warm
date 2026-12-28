@@ -8,7 +8,7 @@ Mastra Memory on the WARM native engine, in process: `WarmStorage` keeps threads
 npm install warm-memory @mastra/core
 ```
 
-This adapter ships inside `warm-memory` (0.8.0 and later) as the subpath `warm-memory/mastra` (`WarmStorage` after 0.8.2); the framework is an optional peer you install yourself. From source: [JS core](../core/README.md#install).
+This adapter ships inside `warm-memory` (0.8.0 and later) as the subpath `warm-memory/mastra` (`WarmStorage` from 0.9.0); the framework is an optional peer you install yourself. From source: [JS core](../core/README.md#install).
 
 ## Quickstart
 
@@ -64,7 +64,7 @@ Cosine metric only; sparse vectors are rejected.
 
 ## Compatibility
 
-`@mastra/core` >=1.78.0 <2 (tested 1.78.0, `@mastra/memory` 1.38.0), `warm-memory` >=0.8.0, Node 20+ (tested 26.8). `WarmStorage` passes the memory storage and run fencing tests of Mastra's repository at 1.78.0, except the three for `prune()`.
+`@mastra/core` >=1.78.0 <2 (tested 1.78.0, `@mastra/memory` 1.38.0), `warm-memory` >=0.8.0 (0.9.0 for `WarmStorage`), Node 20+ (tested 26.8). `WarmStorage` passes the memory storage and run fencing tests of Mastra's repository at 1.78.0, except the three for `prune()`.
 
 ## Reference
 

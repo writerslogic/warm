@@ -3,7 +3,8 @@
 Adapters that put WARM behind the interfaces of agent frameworks, editors and Claude, the language
 bindings, and the importers. Source and per-package READMEs are under
 [`integrations/`](https://github.com/writerslogic/warm/tree/main/integrations) and
-[`bindings/`](https://github.com/writerslogic/warm/tree/main/bindings). "Tested" means the adapter's
+[`bindings/`](https://github.com/writerslogic/warm/tree/main/bindings). To write one, see
+[Add an adapter](reference/adding-an-adapter.md). "Tested" means the adapter's
 test suite passes against the listed host version; it is not a claim about other versions.
 
 Python frameworks reach `warm-server` through `warm-sdk`, or open a store [in process](#in-process-without-a-server); JavaScript frameworks run the native
@@ -20,7 +21,7 @@ Python 3.11+ (tested on 3.12), `warm-sdk` >= 0.1.3.
 Give any Python adapter a `file:` URL and it opens a store in your process:
 
 ```sh
-pip install "warm-integrations[langchain]" warm-python   # warm-python newer than 0.8.3
+pip install "warm-integrations[langchain]" warm-python   # warm-python 0.9.0 or later
 ```
 
 ```python
@@ -83,7 +84,7 @@ agent's home directory and has a tool that erases a memory from disk.
 | Plugin | Host and tested version | Source | Status |
 |---|---|---|---|
 | Hermes Agent | hermes-agent at `e23e0ff`, needs 1.1.0 | `integrations/hermes` | tested; install from the repository |
-| OpenClaw | openclaw 2026.12.21 | `integrations/js/packages/openclaw` | tested; ships inside `warm-memory` from the release after 0.8.2 |
+| OpenClaw | openclaw 2026.12.21 | `integrations/js/packages/openclaw` | tested; ships inside `warm-memory` from 0.9.0 |
 
 ## MCP, editors and Claude
 

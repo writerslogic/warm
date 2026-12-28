@@ -119,8 +119,8 @@ Adapters for agent frameworks ship as subpath exports; install the framework bes
 |---|---|---|
 | `warm-memory/core` | none: `WarmStore` record API (`remember`, `recall`, `get`, `list`, `forget`) | |
 | `warm-memory/langchain` | LangChain.js vector store, retriever and chat history | `@langchain/core` |
-| `warm-memory/langgraph` | LangGraph.js checkpointer (`WarmSaver`) and long-term memory (`WarmLangGraphStore`; after 0.8.2) | `@langchain/langgraph` |
-| `warm-memory/mastra` | Mastra vector store (`WarmVector`) and conversation storage (`WarmStorage`; after 0.8.2) | `@mastra/core` |
+| `warm-memory/langgraph` | LangGraph.js checkpointer (`WarmSaver`) and long-term memory (`WarmLangGraphStore`) | `@langchain/langgraph` |
+| `warm-memory/mastra` | Mastra vector store (`WarmVector`) and conversation storage (`WarmStorage`) | `@mastra/core` |
 | `warm-memory/openai-agents` | OpenAI Agents session and memory tools | `@openai/agents zod` |
 | `warm-memory/vercel-ai` | Vercel AI SDK memory tools, middleware and embedder | `ai zod` |
 

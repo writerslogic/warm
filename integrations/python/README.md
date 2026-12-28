@@ -50,7 +50,7 @@ Run `warm-server --no-auth --input-dim 384` (or set `WARM_API_KEY=dev` and pass 
 
 ### Without a server
 
-Install `warm-python` (newer than 0.8.3) and pass a directory as the URL. One process can use the store at a time; see [in process](../../docs/integrations.md#in-process-without-a-server).
+Install `warm-python` (0.9.0 or later) and pass a directory as the URL. One process can use the store at a time; see [in process](../../docs/integrations.md#in-process-without-a-server).
 
 ```python
 store = WarmVectorStore(EmbedderAsLangChain(HashingEmbedder(384)), url="file:./warm-data", collection="docs")
