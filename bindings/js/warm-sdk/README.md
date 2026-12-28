@@ -11,7 +11,7 @@ The portable JavaScript and TypeScript HTTP client for WARM. Connect to a separa
 For a published release, install the portable client in your application:
 
 ```sh
-npm install warm-sdk@0.3.0
+npm install warm-sdk@0.4.0
 ```
 
 Check the [available npm versions](https://www.npmjs.com/package/warm-sdk?activeTab=versions).

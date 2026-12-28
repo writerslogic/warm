@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [v0.6.3 migration and integrity notes](https://writerslogic.com/warm/docs/latest/releasing/v0.6.3/).
 ## [Unreleased]
 
+`warm-sdk` 0.4.0 and `warm-mcp` 0.1.12 carry the client and MCP changes listed under 0.9.0.
+
+### Removed
+
+- The `fast` extra of the Python `warm-sdk`. `pip install "warm-sdk[fast]"` still installs the
+  package, with a warning, and requests are encoded with the standard library.
+
 ## [0.9.0] - 2026-12-28
 
 Upgrading from 0.8:
@@ -17,8 +24,8 @@ Upgrading from 0.8:
   Changed.
 - Rust code that builds `WarmConfig`, `MemoryConfig`, `RememberInput`, `RecallOptions`, `Recalled`,
   `FactRecord`, `Explanation` or `FactSummary` with a struct literal needs the new fields.
-- The changes to the HTTP clients (`warm-sdk`) and `warm-mcp` listed here ship in the next release of
-  those packages, which have their own version numbers. `warm-server` 0.9.0 has the server side.
+- The changes to the HTTP clients and the MCP server listed here ship in `warm-sdk` 0.4.0 and
+  `warm-mcp` 0.1.12, which have their own version numbers. `warm-server` 0.9.0 has the server side.
 - The C2PA generator is unchanged and still reports 0.8.2, the version assessed as conformant.
 
 ### Added
