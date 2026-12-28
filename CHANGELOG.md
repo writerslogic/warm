@@ -39,8 +39,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - A Claude Agent SDK guide in `docs/integrations.md`, with an agent that remembers its user.
 - `warm-memory/langgraph`: `WarmSaver`, a LangGraph.js checkpointer that passes LangGraph's validation
   suite. Channels that did not change since the parent checkpoint are not stored again.
-- `warm-memory/mastra`: `WarmStorage` keeps Mastra threads, messages and working memory. It covers
-  Mastra's `memory` domain, without observational memory.
+  `WarmLangGraphStore` is its long-term memory: values under a namespace, searched by words and
+  embeddings together.
+- `warm-memory/mastra`: `WarmStorage` keeps Mastra threads, messages, working memory and
+  observational memory, with run fencing. It covers Mastra's `memory` domain.
 - `docs/benchmarks/migrating.md`: when to move from Chroma or LanceDB, when not to, and how.
 
 ### Changed

@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { InMemoryStore, MastraCompositeStore } from '@mastra/core/storage'
+import { InMemoryStore, MastraCompositeStore, isRunFenceConflictError } from '@mastra/core/storage'
 import { WarmStore } from 'warm-memory/core'
 import { WarmStorage } from '../dist/index.mjs'
 
@@ -145,4 +145,28 @@ test('a composite store uses the memory domain and closes it', async () => {
   const { memory: again, storage } = await open(path)
   assert.ok(await again.getThreadById({ threadId: 't' }))
   await storage.close()
+})
+
+test('observational memory and run fences survive a restart, and deleting a thread deletes its observations', async () => {
+  const first = await open()
+  await first.memory.saveThread({ thread: thread('t') })
+  const record = await first.memory.initializeObservationalMemory({ threadId: 't', resourceId: 'ann', scope: 'thread', config: {} })
+  const seen = new Date(T0)
+  await first.memory.updateActiveObservations({ id: record.id, observations: '漢'.repeat(80_000), tokenCount: 9, lastObservedAt: seen })
+  const current = await first.memory.getObservationalMemory('t', 'ann')
+  await first.memory.createReflectionGeneration({ currentRecord: current, reflection: 'likes tea', tokenCount: 2 })
+  assert.equal(await first.memory.raiseRunFence({ runId: 'r', generation: 2, ownerId: 'b' }), true)
+  await first.storage.close()
+
+  const { memory, storage, path } = await open(first.path)
+  const head = await memory.getObservationalMemory('t', 'ann')
+  assert.equal(head.activeObservations, 'likes tea')
+  assert.deepEqual([head.generationCount, head.lastObservedAt], [1, seen])
+  const history = await memory.getObservationalMemoryHistory('t', 'ann')
+  assert.deepEqual(history.map((r) => [r.generationCount, r.activeObservations.length]), [[1, 9], [0, 80_000]])
+  const stale = { runId: 'r', generation: 1, ownerId: 'a' }
+  await assert.rejects(memory.saveMessages({ messages: [message('a')], fence: stale }), isRunFenceConflictError)
+  await memory.deleteThread({ threadId: 't' })
+  await storage.close()
+  assert.deepEqual(await keys(path), ['rf'])
 })

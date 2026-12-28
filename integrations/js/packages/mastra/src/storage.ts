@@ -2,13 +2,24 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createHash, randomUUID } from 'node:crypto'
 import {
+  InMemoryDB,
+  InMemoryMemory,
   MastraCompositeStore,
   MemoryStorage,
+  RunFenceConflictError,
   calculatePagination,
   jsonValueEquals,
+  matchesRunFence,
   normalizePerPage,
+  resolveRunFence,
+  runOutsideRunFenceScope,
   storageMessageMatchesMetadataFilter,
   validateStorageMetadataFilter,
+  type CreateObservationalMemoryInput,
+  type CreateReflectionGenerationInput,
+  type ObservationalMemoryHistoryOptions,
+  type ObservationalMemoryRecord,
+  type RunFence,
   type StorageCloneThreadInput,
   type StorageCopyThreadOutput,
   type StorageListMessagesByResourceIdInput,
@@ -17,15 +28,22 @@ import {
   type StorageListThreadsInput,
   type StorageListThreadsOutput,
   type StorageResourceType,
+  type SwapBufferedReflectionToActiveInput,
+  type SwapBufferedToActiveInput,
+  type SwapBufferedToActiveResult,
+  type UpdateActiveObservationsInput,
+  type UpdateActiveObservationsResult,
+  type UpdateBufferedObservationsInput,
+  type UpdateBufferedObservationsResult,
+  type UpdateBufferedReflectionInput,
+  type UpdateObservationalMemoryConfigInput,
 } from '@mastra/core/storage'
 import type { MastraDBMessage, StorageThreadType } from '@mastra/core/memory'
 import type { BatchOpJs, ListedDocument } from 'warm-memory'
 import { WarmStore, type Embedder, type WarmStoreOptions } from 'warm-memory/core'
-import { fits, split } from '../../../shared/parts'
+import { Changes, Rows, type Blob } from '../../../shared/rows'
 
 const PAGE = 100
-const MAX_BATCH_OPS = 1024
-const PARTS_PER_BATCH = 64
 /** The largest time a Date holds. */
 const MAX_TIME = 8_640_000_000_000_000n
 const MAX_COUNT = 0xffff_ffff
@@ -33,9 +51,6 @@ const EMBEDDING = [1, 0]
 
 type Json = Record<string, unknown>
 type Updates = Parameters<MemoryStorage['updateMessages']>[0]['messages']
-
-/** Data kept inline, or the number of part documents under `parts/<version>/` that hold it. */
-type Blob = { data: string } | { parts: number; version: string }
 
 interface MessageRow {
   id: string
@@ -54,6 +69,11 @@ interface ThreadRow {
   blob: Blob
 }
 
+interface ObservationRow {
+  id: string
+  blob: Blob
+}
+
 /** A message found by a scan. Its row is dropped when the caller will not need the content. */
 interface Found {
   key: string
@@ -67,14 +87,6 @@ interface Query {
   /** Bounds on `created`, inclusive. */
   from: number
   to: number
-}
-
-/** Operations to commit together, with the parts they refer to and the owners whose old parts they retire. */
-class Changes {
-  readonly parts: BatchOpJs[] = []
-  readonly groups: BatchOpJs[][] = []
-  /** Owner key to the part version still in use, if any. */
-  readonly owners = new Map<string, string | undefined>()
 }
 
 export interface WarmStorageOptions extends Pick<WarmStoreOptions, 'path' | 'warmConfig'> {
@@ -107,39 +119,56 @@ function thread(row: ThreadRow, { title, metadata }: { title?: string; metadata?
   }
 }
 
+/** The key that Mastra's in-memory implementation files a record under. */
+function observationScope(threadId: string | null, resourceId: string): string {
+  return threadId ? `thread:${threadId}` : `resource:${resourceId}`
+}
+
+function reviveObservations(record: ObservationalMemoryRecord): ObservationalMemoryRecord {
+  const dates = <T extends object>(value: T, ...names: (keyof T)[]) => {
+    for (const name of names) if (value[name]) value[name] = new Date(value[name] as string) as T[keyof T]
+  }
+  dates(record, 'createdAt', 'updatedAt', 'lastObservedAt', 'lastBufferedAtTime')
+  for (const chunk of record.bufferedObservationChunks ?? []) dates(chunk, 'createdAt', 'lastObservedAt')
+  return record
+}
+
 /** Mastra's memory domain: threads, messages and resources with their working memory. */
 export class WarmMemoryStorage extends MemoryStorage {
   override readonly supportsPartialThreadUpdate: boolean = true
+  override readonly supportsObservationalMemory: boolean = true
+  override readonly supportsObservationalMemoryHistorySearch: boolean = true
   // One process holds a store at a time, so the lock below makes each merge atomic.
   override readonly supportsAtomicWorkingMemoryMerge: boolean = true
   private readonly store: WarmStore
-  private lock: Promise<unknown> = Promise.resolve()
+  private readonly rows: Rows
   private session = Date.now()
   private count = 0
 
   constructor(store: WarmStore) {
     super()
     this.store = store
+    this.rows = new Rows(store.memory, EMBEDDING, 'mastra', 'pt')
   }
 
   async getThreadById({ threadId, resourceId }: { threadId: string; resourceId?: string }): Promise<StorageThreadType | null> {
-    return this.exclusive(async () => {
+    return this.rows.exclusive(async () => {
       const found = await this.loadThread(threadId)
       return found && (resourceId === undefined || found.resourceId === resourceId) ? found : null
     })
   }
 
-  async saveThread({ thread }: { thread: StorageThreadType }): Promise<StorageThreadType> {
-    return this.exclusive(async () => {
+  async saveThread({ thread, fence }: { thread: StorageThreadType; fence?: RunFence }): Promise<StorageThreadType> {
+    return this.fenced('saveThread', fence, async () => {
       const changes = new Changes()
       await this.putThread(changes, thread)
-      await this.commit(changes)
+      await this.rows.commit(changes)
       return thread
     })
   }
 
-  async updateThread({ id, title, metadata }: { id: string; title?: string; metadata?: Json }): Promise<StorageThreadType> {
-    return this.exclusive(async () => {
+  async updateThread({ id, title, metadata, fence }: { id: string; title?: string; metadata?: Json; fence?: RunFence }): Promise<StorageThreadType> {
+    return this.fenced('updateThread', fence, async () => {
       const old = await this.loadThread(id)
       if (!old) throw new Error(`Thread with id ${id} not found`)
       const updated: StorageThreadType = {
@@ -150,30 +179,31 @@ export class WarmMemoryStorage extends MemoryStorage {
       }
       const changes = new Changes()
       await this.putThread(changes, updated)
-      await this.commit(changes)
+      await this.rows.commit(changes)
       return updated
     })
   }
 
   async deleteThread({ threadId }: { threadId: string }): Promise<void> {
-    await this.exclusive(async () => {
+    await this.rows.exclusive(async () => {
       // The thread goes last, so an interrupted delete can be repeated.
       const prefix = this.messages(threadId)
       for (;;) {
         const rows: ListedDocument[] = []
-        for await (const row of this.scan(prefix, prefix)) if (rows.push(row) === PAGE) break
+        for await (const row of this.rows.scan(prefix)) if (rows.push(row) === PAGE) break
         if (!rows.length) break
         const changes = new Changes()
         for (const row of rows) this.dropMessage(changes, row.id, row.metadata as MessageRow)
-        await this.commit(changes)
+        await this.rows.commit(changes)
       }
       const key = this.threadKey(threadId)
-      const row = await this.get<ThreadRow>(key)
+      const row = await this.rows.get<ThreadRow>(key)
       if (!row) return
+      await this.clearObservations(threadId, row.resource)
       const changes = new Changes()
       changes.groups.push([{ op: 'delete', id: key }, { op: 'delete', id: this.resourceThreads(row.resource) + hash(threadId) }])
       changes.owners.set(key, undefined)
-      await this.commit(changes)
+      await this.rows.commit(changes)
     })
   }
 
@@ -184,7 +214,7 @@ export class WarmMemoryStorage extends MemoryStorage {
     const limit = normalizePerPage(wanted, 100)
     const { offset, perPage } = calculatePagination(page, wanted, limit)
     const metadata = Object.entries(filter?.metadata ?? {})
-    return this.exclusive(async () => {
+    return this.rows.exclusive(async () => {
       const rows: ThreadRow[] = []
       for await (const row of this.threadRows(filter?.resourceId)) {
         if (metadata.length) {
@@ -204,10 +234,10 @@ export class WarmMemoryStorage extends MemoryStorage {
 
   async copyThread(args: StorageCloneThreadInput): Promise<StorageCopyThreadOutput> {
     const { sourceThreadId, newThreadId = randomUUID(), resourceId, title, metadata, options } = args
-    return this.exclusive(async () => {
+    return this.rows.exclusive(async () => {
       const source = await this.loadThread(sourceThreadId)
       if (!source) throw new Error(`Source thread with id ${sourceThreadId} not found`)
-      if (await this.get(this.threadKey(newThreadId))) throw new Error(`Thread with id ${newThreadId} already exists`)
+      if (await this.rows.get(this.threadKey(newThreadId))) throw new Error(`Thread with id ${newThreadId} already exists`)
       const { startDate, endDate, messageIds } = options?.messageFilter ?? {}
       const only = messageIds?.length ? new Set(messageIds) : undefined
       const limit = options?.messageLimit && options.messageLimit > 0 ? options.messageLimit : Infinity
@@ -242,33 +272,33 @@ export class WarmMemoryStorage extends MemoryStorage {
           messageIdMap[message.id] = id
           await this.putMessage(changes, { ...original, id, threadId: newThreadId, resourceId: resourceId || original.resourceId })
         }
-        await this.commit(changes)
+        await this.rows.commit(changes)
       }
       const changes = new Changes()
       await this.putThread(changes, copy)
-      await this.commit(changes)
+      await this.rows.commit(changes)
       return { thread: copy, messageIdMap }
     })
   }
 
-  async saveMessages({ messages }: { messages: MastraDBMessage[] }): Promise<{ messages: MastraDBMessage[] }> {
+  async saveMessages({ messages, fence }: { messages: MastraDBMessage[]; fence?: RunFence }): Promise<{ messages: MastraDBMessage[] }> {
     for (const { threadId, resourceId, createdAt } of messages) {
       if (!threadId) throw new Error('Expected to find a threadId for message, but none was given')
       if (!resourceId) throw new Error('Expected to find a resourceId for message, but none was given')
       time(createdAt, 'createdAt')
     }
     if (!messages.length) return { messages }
-    return this.exclusive(async () => {
+    return this.fenced('saveMessages', fence, async () => {
       const changes = new Changes()
       for (const message of new Map(messages.map((m) => [m.id, m])).values()) await this.putMessage(changes, message)
       await this.touch(changes, new Set(messages.map((m) => m.threadId as string)))
-      await this.commit(changes)
+      await this.rows.commit(changes)
       return { messages }
     })
   }
 
-  async updateMessages({ messages }: { messages: Updates }): Promise<MastraDBMessage[]> {
-    return this.exclusive(async () => {
+  async updateMessages({ messages, fence }: { messages: Updates; fence?: RunFence }): Promise<MastraDBMessage[]> {
+    return this.fenced('updateMessages', fence, async () => {
       const changes = new Changes()
       const threads = new Set<string>()
       const updated = new Map<string, MastraDBMessage>()
@@ -287,14 +317,14 @@ export class WarmMemoryStorage extends MemoryStorage {
       }
       for (const message of updated.values()) await this.putMessage(changes, message)
       await this.touch(changes, threads)
-      await this.commit(changes)
+      await this.rows.commit(changes)
       return [...updated.values()]
     })
   }
 
-  override async deleteMessages(messageIds: string[]): Promise<void> {
+  override async deleteMessages(messageIds: string[], options?: { fence?: RunFence }): Promise<void> {
     if (!messageIds?.length) return
-    await this.exclusive(async () => {
+    await this.fenced('deleteMessages', options?.fence, async () => {
       const changes = new Changes()
       const threads = new Set<string>()
       for (const id of new Set(messageIds)) {
@@ -304,12 +334,12 @@ export class WarmMemoryStorage extends MemoryStorage {
         this.dropMessage(changes, found.key, found.row)
       }
       await this.touch(changes, threads)
-      await this.commit(changes)
+      await this.rows.commit(changes)
     })
   }
 
   async listMessagesById({ messageIds }: { messageIds: string[] }): Promise<{ messages: MastraDBMessage[] }> {
-    return this.exclusive(async () => {
+    return this.rows.exclusive(async () => {
       const messages: MastraDBMessage[] = []
       for (const id of new Set(messageIds)) {
         const message = await this.loadMessage(id)
@@ -330,23 +360,126 @@ export class WarmMemoryStorage extends MemoryStorage {
   }
 
   override async getResourceById({ resourceId }: { resourceId: string }): Promise<StorageResourceType | null> {
-    return this.exclusive(() => this.loadResource(resourceId))
+    return this.rows.exclusive(() => this.loadResource(resourceId))
   }
 
   override async saveResource({ resource }: { resource: StorageResourceType }): Promise<StorageResourceType> {
-    return this.exclusive(() => this.putResource(resource))
+    return this.rows.exclusive(() => this.putResource(resource))
   }
 
-  override async updateResource({ resourceId, workingMemory, metadata }: { resourceId: string; workingMemory?: string; metadata?: Json }): Promise<StorageResourceType> {
-    return this.exclusive(() => this.changeResource(resourceId, () => workingMemory, metadata))
+  override async updateResource({ resourceId, workingMemory, metadata, fence }: { resourceId: string; workingMemory?: string; metadata?: Json; fence?: RunFence }): Promise<StorageResourceType> {
+    return this.fenced('updateResource', fence, () => this.changeResource(resourceId, () => workingMemory, metadata))
   }
 
   override async mergeResourceWorkingMemory({ resourceId, merge }: { resourceId: string; merge: (existing: string | undefined) => string }): Promise<StorageResourceType> {
-    return this.exclusive(() => this.changeResource(resourceId, merge))
+    return this.fenced('mergeResourceWorkingMemory', undefined, () => this.changeResource(resourceId, merge))
+  }
+
+  override supportsRunFencing(): boolean {
+    return true
+  }
+
+  override async raiseRunFence(fence: RunFence): Promise<boolean> {
+    const key = this.fenceKey(fence.runId)
+    return this.rows.exclusive(async () => {
+      const current = await this.rows.get<RunFence>(key)
+      if (current && current.generation >= fence.generation) return matchesRunFence(current, fence)
+      const { runId, generation, ownerId } = fence
+      const changes = new Changes()
+      changes.groups.push([this.rows.row(key, { runId, generation, ownerId })])
+      await this.rows.commit(changes)
+      return true
+    })
+  }
+
+  /** Fences are kept, so there is nothing to mark: this only reports whether `fence` is current. */
+  override async retireRunFence(fence: RunFence): Promise<boolean> {
+    return this.rows.exclusive(async () => matchesRunFence(await this.rows.get<RunFence>(this.fenceKey(fence.runId)), fence))
+  }
+
+  override async getObservationalMemory(threadId: string | null, resourceId: string): Promise<ObservationalMemoryRecord | null> {
+    return this.observe({ threadId, resourceId }, (memory) => memory.getObservationalMemory(threadId, resourceId))
+  }
+
+  override async getObservationalMemoryHistory(
+    threadId: string | null,
+    resourceId: string,
+    limit?: number,
+    options?: ObservationalMemoryHistoryOptions,
+  ): Promise<ObservationalMemoryRecord[]> {
+    return this.observe({ threadId, resourceId, all: true }, (memory) => memory.getObservationalMemoryHistory(threadId, resourceId, limit, options))
+  }
+
+  override async initializeObservationalMemory(input: CreateObservationalMemoryInput): Promise<ObservationalMemoryRecord> {
+    return this.observe(input, (memory) => memory.initializeObservationalMemory(input))
+  }
+
+  override async insertObservationalMemoryRecord(record: ObservationalMemoryRecord): Promise<void> {
+    await this.observe({ id: record.id }, (memory) => memory.insertObservationalMemoryRecord(record))
+  }
+
+  override async updateActiveObservations(input: UpdateActiveObservationsInput): Promise<void> {
+    await this.observe({ id: input.id, fenced: 'updateActiveObservations' }, (memory) => memory.updateActiveObservations(input))
+  }
+
+  override async commitActiveObservations(input: UpdateActiveObservationsInput): Promise<UpdateActiveObservationsResult> {
+    return this.observe({ id: input.id, fenced: 'commitActiveObservations' }, (memory) => memory.commitActiveObservations(input))
+  }
+
+  override async updateBufferedObservations(input: UpdateBufferedObservationsInput): Promise<void> {
+    await this.appendBufferedObservations(input)
+  }
+
+  override async appendBufferedObservations(input: UpdateBufferedObservationsInput): Promise<UpdateBufferedObservationsResult> {
+    return this.observe({ id: input.id, fenced: 'appendBufferedObservations' }, (memory) => memory.appendBufferedObservations(input))
+  }
+
+  override async swapBufferedToActive(input: SwapBufferedToActiveInput): Promise<SwapBufferedToActiveResult> {
+    return this.observe({ id: input.id, fenced: 'swapBufferedToActive' }, (memory) => memory.swapBufferedToActive(input))
+  }
+
+  override async createReflectionGeneration(input: CreateReflectionGenerationInput): Promise<ObservationalMemoryRecord> {
+    return this.observe({ id: input.currentRecord.id, fenced: 'createReflectionGeneration' }, (memory) => memory.createReflectionGeneration(input))
+  }
+
+  override async updateBufferedReflection(input: UpdateBufferedReflectionInput): Promise<void> {
+    await this.observe({ id: input.id, fenced: 'updateBufferedReflection' }, (memory) => memory.updateBufferedReflection(input))
+  }
+
+  override async swapBufferedReflectionToActive(input: SwapBufferedReflectionToActiveInput): Promise<ObservationalMemoryRecord> {
+    return this.observe({ id: input.currentRecord.id, fenced: 'swapBufferedReflectionToActive' }, (memory) => memory.swapBufferedReflectionToActive(input))
+  }
+
+  override async setReflectingFlag(id: string, isReflecting: boolean): Promise<void> {
+    await this.observe({ id }, (memory) => memory.setReflectingFlag(id, isReflecting))
+  }
+
+  override async setObservingFlag(id: string, isObserving: boolean): Promise<void> {
+    await this.observe({ id }, (memory) => memory.setObservingFlag(id, isObserving))
+  }
+
+  override async setBufferingObservationFlag(id: string, isBuffering: boolean, lastBufferedAtTokens?: number): Promise<void> {
+    await this.observe({ id }, (memory) => memory.setBufferingObservationFlag(id, isBuffering, lastBufferedAtTokens))
+  }
+
+  override async setBufferingReflectionFlag(id: string, isBuffering: boolean): Promise<void> {
+    await this.observe({ id }, (memory) => memory.setBufferingReflectionFlag(id, isBuffering))
+  }
+
+  override async setPendingMessageTokens(id: string, tokenCount: number): Promise<void> {
+    await this.observe({ id }, (memory) => memory.setPendingMessageTokens(id, tokenCount))
+  }
+
+  override async updateObservationalMemoryConfig(input: UpdateObservationalMemoryConfigInput): Promise<void> {
+    await this.observe({ id: input.id }, (memory) => memory.updateObservationalMemoryConfig(input))
+  }
+
+  override async clearObservationalMemory(threadId: string | null, resourceId: string): Promise<void> {
+    await this.rows.exclusive(() => this.clearObservations(threadId, resourceId))
   }
 
   async dangerouslyClearAll(): Promise<void> {
-    await this.exclusive(() => this.remove(''))
+    await this.rows.exclusive(() => this.rows.remove(''))
   }
 
   /**
@@ -354,18 +487,97 @@ export class WarmMemoryStorage extends MemoryStorage {
    * A composite store calls this when it closes.
    */
   async close(): Promise<void> {
-    await this.exclusive(() => this.store.close())
+    await this.rows.exclusive(() => this.store.close())
     this.store.memory.close()
   }
 
-  /** The private methods expect the lock to be held, and never call a public one. */
-  private exclusive<T>(op: () => Promise<T>): Promise<T> {
-    const run = this.lock.then(op)
-    this.lock = run.then(
-      () => undefined,
-      () => undefined,
-    )
-    return run
+  /** Runs a write alone, once its fence is known to be the current one of its run. */
+  private fenced<T>(operation: string, explicit: RunFence | undefined, op: () => Promise<T>): Promise<T> {
+    const fence = resolveRunFence(this, explicit)
+    return this.rows.exclusive(async () => {
+      if (fence && !matchesRunFence(await this.rows.get<RunFence>(this.fenceKey(fence.runId)), fence)) {
+        throw new RunFenceConflictError(fence, operation)
+      }
+      return op()
+    })
+  }
+
+  private fenceKey(runId: string): string {
+    return `rf/${hash(runId)}`
+  }
+
+  private observations(threadId: string | null, resourceId: string): string {
+    return `om/${hash(observationScope(threadId, resourceId))}/`
+  }
+
+  private observationPointer(id: string): string {
+    return `oi/${hash(id)}`
+  }
+
+  /**
+   * Runs an operation of Mastra's in-memory implementation, which defines the lifecycle of
+   * observational memory, on the stored records it concerns: the one with the given id, and the
+   * newest generation (or, with `all`, every generation) of its thread or resource. Stores the
+   * records that it changed.
+   */
+  private observe<T>(
+    { id, threadId, resourceId, all, fenced }: { id?: string; threadId?: string | null; resourceId?: string; all?: boolean; fenced?: string },
+    op: (memory: InMemoryMemory) => Promise<T>,
+  ): Promise<T> {
+    const work = async () => {
+      const rows = new Map<string, ObservationRow>()
+      let prefix = resourceId === undefined ? undefined : this.observations(threadId ?? null, resourceId)
+      if (id !== undefined) {
+        const key = (await this.rows.get<{ key: string }>(this.observationPointer(id)))?.key
+        const row = key && (await this.rows.get<ObservationRow>(key))
+        if (key && row) {
+          rows.set(key, row)
+          prefix = key.slice(0, key.indexOf('/', 3) + 1)
+        }
+      }
+      let newest: string | undefined
+      if (prefix) {
+        for await (const { id: key, metadata } of this.rows.scan(prefix)) {
+          const generation = key.slice(prefix.length, key.lastIndexOf('/'))
+          newest ??= generation
+          if (!all && generation !== newest) break
+          rows.set(key, metadata as ObservationRow)
+        }
+      }
+
+      const db = new InMemoryDB()
+      const before = new Map<ObservationalMemoryRecord, { key: string; json: string }>()
+      for (const [key, row] of rows) {
+        const record = reviveObservations(await this.rows.read(this.observationPointer(row.id), row.blob))
+        const scope = observationScope(record.threadId, record.resourceId)
+        db.observationalMemory.set(scope, [...(db.observationalMemory.get(scope) ?? []), record])
+        before.set(record, { key, json: JSON.stringify(record) })
+      }
+      const result = await runOutsideRunFenceScope(() => op(new InMemoryMemory({ db })))
+      const changes = new Changes()
+      for (const record of [...db.observationalMemory.values()].flat()) {
+        const old = before.get(record)
+        if (old?.json === JSON.stringify(record)) continue
+        const pointer = this.observationPointer(record.id)
+        const generation = (MAX_COUNT - record.generationCount).toString(16).padStart(8, '0')
+        const key = `${this.observations(record.threadId, record.resourceId)}${generation}/${hash(record.id)}`
+        const row: ObservationRow = { id: record.id, blob: this.rows.blob(changes, pointer, record) }
+        changes.groups.push([this.rows.row(key, row), this.rows.row(pointer, { key })])
+      }
+      await this.rows.commit(changes)
+      return result
+    }
+    return fenced ? this.fenced(fenced, undefined, work) : this.rows.exclusive(work)
+  }
+
+  private async clearObservations(threadId: string | null, resourceId: string): Promise<void> {
+    const changes = new Changes()
+    for await (const { id: key, metadata } of this.rows.scan(this.observations(threadId, resourceId))) {
+      const pointer = this.observationPointer((metadata as ObservationRow).id)
+      changes.groups.push([key, pointer].map((id) => ({ op: 'delete', id })))
+      changes.owners.set(pointer, undefined)
+    }
+    await this.rows.commit(changes)
   }
 
   private threadKey(id: string): string {
@@ -401,117 +613,41 @@ export class WarmMemoryStorage extends MemoryStorage {
     return descendingTime(this.session) + (MAX_COUNT - this.count++).toString(16).padStart(8, '0')
   }
 
-  private async get<T>(key: string): Promise<T | undefined> {
-    return (await this.store.memory.getDocumentInfo(key))?.metadata as T | undefined
-  }
-
-  private async *scan(prefix: string, after: string): AsyncGenerator<ListedDocument> {
-    for (let cursor = after; ; ) {
-      const rows = await this.store.memory.listDocuments(cursor, PAGE)
-      for (const row of rows) {
-        if (!row.id.startsWith(prefix)) return
-        yield row
-      }
-      const last = rows.at(-1)
-      if (!last || rows.length < PAGE) return
-      cursor = last.id
-    }
-  }
-
-  private row(id: string, metadata: object): BatchOpJs {
-    return { op: 'memorize', document: { id, text: 'mastra', storeText: false, embeddings: [EMBEDDING], metadata } }
-  }
-
-  /** Stores `value` for `owner`, whose earlier parts are removed once the changes are committed. */
-  private blob(changes: Changes, owner: string, value: unknown): Blob {
-    const data = JSON.stringify(value)
-    if (fits(data)) {
-      changes.owners.set(owner, undefined)
-      return { data }
-    }
-    const version = randomUUID()
-    const parts = split(data)
-    for (const [i, part] of parts.entries()) changes.parts.push(this.row(`pt/${owner}/${version}/${i}`, { part }))
-    changes.owners.set(owner, version)
-    return { parts: parts.length, version }
-  }
-
-  private async read<T>(owner: string, blob: Blob): Promise<T> {
-    if ('data' in blob) return JSON.parse(blob.data) as T
-    const parts: string[] = []
-    for (let i = 0; i < blob.parts; i++) {
-      const row = await this.get<{ part: string }>(`pt/${owner}/${blob.version}/${i}`)
-      if (!row) throw new Error(`stored data of ${owner} is incomplete`)
-      parts.push(row.part)
-    }
-    return JSON.parse(parts.join('')) as T
-  }
-
-  /** New parts first and old parts last, so what a row refers to is always there. */
-  private async commit({ parts, groups, owners }: Changes): Promise<void> {
-    for (let i = 0; i < parts.length; i += PARTS_PER_BATCH) await this.store.memory.writeBatch(parts.slice(i, i + PARTS_PER_BATCH))
-    let ops: BatchOpJs[] = []
-    let bytes = 0
-    const flush = async () => {
-      if (ops.length) await this.store.memory.writeBatch(ops)
-      ops = []
-      bytes = 0
-    }
-    for (const group of groups) {
-      const size = Buffer.byteLength(JSON.stringify(group))
-      if (ops.length + group.length > MAX_BATCH_OPS || bytes + size > 8 * 1024 * 1024) await flush()
-      ops.push(...group)
-      bytes += size
-    }
-    await flush()
-    for (const [owner, version] of owners) await this.remove(`pt/${owner}/`, version && `pt/${owner}/${version}/`)
-  }
-
-  private async remove(prefix: string, except?: string): Promise<void> {
-    let ops: BatchOpJs[] = []
-    for await (const { id } of this.scan(prefix, prefix)) {
-      if (except && id.startsWith(except)) continue
-      ops.push({ op: 'delete', id })
-      if (ops.length === MAX_BATCH_OPS) await this.store.memory.writeBatch(ops.splice(0))
-    }
-    if (ops.length) await this.store.memory.writeBatch(ops)
-  }
-
   private async *threadRows(resource?: string): AsyncGenerator<ThreadRow> {
     if (resource) {
       const prefix = this.resourceThreads(resource)
-      for await (const { metadata } of this.scan(prefix, prefix)) {
-        const row = await this.get<ThreadRow>(metadata.key as string)
+      for await (const { metadata } of this.rows.scan(prefix)) {
+        const row = await this.rows.get<ThreadRow>(metadata.key as string)
         if (row) yield row
       }
     } else {
-      for await (const { metadata } of this.scan('th/', 'th/')) yield metadata as ThreadRow
+      for await (const { metadata } of this.rows.scan('th/')) yield metadata as ThreadRow
     }
   }
 
   private async readThread(row: ThreadRow): Promise<StorageThreadType> {
-    return thread(row, await this.read(this.threadKey(row.id), row.blob))
+    return thread(row, await this.rows.read(this.threadKey(row.id), row.blob))
   }
 
   private async loadThread(id: string): Promise<StorageThreadType | null> {
-    const row = await this.get<ThreadRow>(this.threadKey(id))
+    const row = await this.rows.get<ThreadRow>(this.threadKey(id))
     return row ? this.readThread(row) : null
   }
 
   private async putThread(changes: Changes, { id, resourceId, title, metadata, createdAt, updatedAt }: StorageThreadType): Promise<void> {
     const key = this.threadKey(id)
-    const old = await this.get<ThreadRow>(key)
+    const old = await this.rows.get<ThreadRow>(key)
     const row: ThreadRow = {
       id,
       resource: resourceId,
       created: time(createdAt, 'createdAt'),
       updated: time(updatedAt, 'updatedAt'),
-      blob: this.blob(changes, key, { title, metadata }),
+      blob: this.rows.blob(changes, key, { title, metadata }),
     }
-    const group = [this.row(key, row)]
+    const group = [this.rows.row(key, row)]
     if (old?.resource !== resourceId) {
       if (old) group.push({ op: 'delete', id: this.resourceThreads(old.resource) + hash(id) })
-      group.push(this.row(this.resourceThreads(resourceId) + hash(id), { key }))
+      group.push(this.rows.row(this.resourceThreads(resourceId) + hash(id), { key }))
     }
     changes.groups.push(group)
   }
@@ -520,14 +656,14 @@ export class WarmMemoryStorage extends MemoryStorage {
   private async touch(changes: Changes, threads: Set<string>): Promise<void> {
     for (const id of threads) {
       const key = this.threadKey(id)
-      const row = await this.get<ThreadRow>(key)
-      if (row) changes.groups.push([this.row(key, { ...row, updated: Math.max(Date.now(), row.updated + 1) })])
+      const row = await this.rows.get<ThreadRow>(key)
+      if (row) changes.groups.push([this.rows.row(key, { ...row, updated: Math.max(Date.now(), row.updated + 1) })])
     }
   }
 
   private async locate(id: string): Promise<{ key: string; row: MessageRow } | undefined> {
-    const key = (await this.get<{ key: string }>(this.pointer(id)))?.key
-    const row = key && (await this.get<MessageRow>(key))
+    const key = (await this.rows.get<{ key: string }>(this.pointer(id)))?.key
+    const row = key && (await this.rows.get<MessageRow>(key))
     return key && row ? { key, row } : undefined
   }
 
@@ -537,12 +673,12 @@ export class WarmMemoryStorage extends MemoryStorage {
   }
 
   private async readRow(row: MessageRow): Promise<MastraDBMessage> {
-    const rest = await this.read<Json>(this.pointer(row.id), row.blob)
+    const rest = await this.rows.read<Json>(this.pointer(row.id), row.blob)
     return { ...rest, id: row.id, threadId: row.thread, resourceId: row.resource, createdAt: new Date(row.created) } as MastraDBMessage
   }
 
   private async readMessage({ key, id, row }: Found): Promise<MastraDBMessage> {
-    const saved = row ?? (await this.get<MessageRow>(key))
+    const saved = row ?? (await this.rows.get<MessageRow>(key))
     if (!saved) throw new Error(`message ${id} is missing from the store`)
     return this.readRow(saved)
   }
@@ -554,7 +690,7 @@ export class WarmMemoryStorage extends MemoryStorage {
       thread: threadId as string,
       resource: resourceId as string,
       created: time(createdAt, 'createdAt'),
-      blob: this.blob(changes, this.pointer(id), rest),
+      blob: this.rows.blob(changes, this.pointer(id), rest),
     }
     const stamp = descendingTime(row.created) + (old ? old.key.slice(-22) : this.sequence())
     const key = this.messages(row.thread) + stamp
@@ -565,7 +701,7 @@ export class WarmMemoryStorage extends MemoryStorage {
       const oldIndex = this.resourceMessages(old.row.resource) + this.stamp(old.key)
       if (oldIndex !== index) group.push({ op: 'delete', id: oldIndex })
     }
-    group.push(this.row(key, row), this.row(index, { key }), this.row(this.pointer(id), { key }))
+    group.push(this.rows.row(key, row), this.rows.row(index, { key }), this.rows.row(this.pointer(id), { key }))
     changes.groups.push(group)
   }
 
@@ -582,9 +718,9 @@ export class WarmMemoryStorage extends MemoryStorage {
   /** Matching messages under a thread's or a resource's prefix, newest first. */
   private async *find(prefix: string, { matches, from, to }: Query, after?: string): AsyncGenerator<Found & { row: MessageRow }> {
     const start = after ?? (to === Infinity ? prefix : prefix + descendingTime(to))
-    for await (const { id, metadata } of this.scan(prefix, start)) {
+    for await (const { id, metadata } of this.rows.scan(prefix, start)) {
       const indexed = metadata.key as string | undefined
-      const row = indexed === undefined ? (metadata as MessageRow) : await this.get<MessageRow>(indexed)
+      const row = indexed === undefined ? (metadata as MessageRow) : await this.rows.get<MessageRow>(indexed)
       if (!row) continue
       if (row.created < from) return
       if (await matches(row)) yield { key: indexed ?? id, stamp: this.stamp(id), id: row.id, row }
@@ -613,7 +749,7 @@ export class WarmMemoryStorage extends MemoryStorage {
       },
     }
 
-    return this.exclusive(async () => {
+    return this.rows.exclusive(async () => {
       const end = offset + limit
       // Without a total, the newest messages are found without reading the rest of the thread.
       const enough = newest && !includeTotal ? end + 1 : Infinity
@@ -681,9 +817,9 @@ export class WarmMemoryStorage extends MemoryStorage {
 
   private async loadResource(id: string): Promise<StorageResourceType | null> {
     const key = this.resourceKey(id)
-    const row = await this.get<{ created: number; updated: number; blob: Blob }>(key)
+    const row = await this.rows.get<{ created: number; updated: number; blob: Blob }>(key)
     if (!row) return null
-    const rest = await this.read<Pick<StorageResourceType, 'workingMemory' | 'metadata'>>(key, row.blob)
+    const rest = await this.rows.read<Pick<StorageResourceType, 'workingMemory' | 'metadata'>>(key, row.blob)
     return { id, ...rest, createdAt: new Date(row.created), updatedAt: new Date(row.updated) }
   }
 
@@ -691,9 +827,9 @@ export class WarmMemoryStorage extends MemoryStorage {
     const { id, workingMemory, metadata, createdAt, updatedAt } = resource
     const key = this.resourceKey(id)
     const changes = new Changes()
-    const blob = this.blob(changes, key, { workingMemory, metadata })
-    changes.groups.push([this.row(key, { created: time(createdAt, 'createdAt'), updated: time(updatedAt, 'updatedAt'), blob })])
-    await this.commit(changes)
+    const blob = this.rows.blob(changes, key, { workingMemory, metadata })
+    changes.groups.push([this.rows.row(key, { created: time(createdAt, 'createdAt'), updated: time(updatedAt, 'updatedAt'), blob })])
+    await this.rows.commit(changes)
     return resource
   }
 

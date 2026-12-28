@@ -44,7 +44,8 @@ Use as `new Memory({ storage, vector, embedder, options: { semanticRecall: true 
   new MastraCompositeStore({ id: 'app', default: otherStore, domains: { memory: await storage.getStore('memory') } })
   ```
 
-- Not supported: observational memory and run fencing.
+- Observational memory and run fencing are supported. `prune()` is not: threads stay until you delete them, and a run fence takes one small record.
+- Deleting a thread also deletes the observations made from it.
 
 ## Vector options
 
@@ -63,7 +64,7 @@ Cosine metric only; sparse vectors are rejected.
 
 ## Compatibility
 
-`@mastra/core` >=1.78.0 <2 (tested 1.78.0, `@mastra/memory` 1.38.0), `warm-memory` >=0.8.0, Node 20+ (tested 26.8). `WarmStorage` passes the memory storage tests of Mastra's repository at 1.78.0, without those for observational memory.
+`@mastra/core` >=1.78.0 <2 (tested 1.78.0, `@mastra/memory` 1.38.0), `warm-memory` >=0.8.0, Node 20+ (tested 26.8). `WarmStorage` passes the memory storage and run fencing tests of Mastra's repository at 1.78.0, except the three for `prune()`.
 
 ## Reference
 
