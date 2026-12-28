@@ -59,3 +59,5 @@ A store keeps the embedding settings it was created with. To change them, set a 
 ## Develop
 
 `npm run build` in `integrations/js` builds the plugin into `warm-memory`. The tests need OpenClaw and TypeScript installed next to a built copy of this folder; `.github/workflows/agent-plugins.yml` shows the steps.
+
+ClawHub lists the plugin as `openclaw-warm`, a small package that installs `warm-memory` from npm. After a `warm-memory` release, a maintainer builds `integrations/js`, runs `node scripts/pack-clawhub.mjs <new directory>` and publishes that directory with `clawhub package publish`.
