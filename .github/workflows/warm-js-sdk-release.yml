@@ -85,5 +85,12 @@ jobs:
           WARM_SERVER_BIN: ${{ github.workspace }}/server/warm-server
           WARM_SDK_PACKAGE: warm-sdk@${{ needs.build.outputs.version }}
         run: |
+          set -euo pipefail
           chmod +x "$WARM_SERVER_BIN"
+          # npm processes a new version for some minutes after it accepts the upload.
+          for attempt in {1..20}; do
+            npm_config_cache="$RUNNER_TEMP/sdk-registry-$attempt" npm view "$WARM_SDK_PACKAGE" version > /dev/null 2>&1 && break
+            [ "$attempt" = 20 ] && { echo "::error::$WARM_SDK_PACKAGE did not appear in npm" >&2; exit 1; }
+            sleep 30
+          done
           npm --prefix bindings/js/warm-sdk run test:package
