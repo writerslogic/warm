@@ -27,7 +27,7 @@ pandas==3.0.6
     # via pymilvus
 protobuf==7.36.2
     # via pymilvus
-pyarrow==23.0.1
+pyarrow==26.0.1
     # via milvus-lite
 pymilvus==3.0.2
     # via -r milvus.footprint.in
