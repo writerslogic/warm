@@ -88,7 +88,8 @@ Opening a store beside a running writer (`open_read_only`, `refresh`, `close`) i
 Conversation turns, the batch call for them and the `roles` and `roleWeights` recall options are
 described under [conversation turns](../concepts.md#conversation-turns). Filling a context budget
 with `tokenBudget`, including what `coverage` does and does not tell you, is described under
-[token budget](../concepts.md#token-budget).
+[token budget](../concepts.md#token-budget). `followLinks`, for questions that need several connected
+facts, is described under [following links](../concepts.md#following-links).
 
 The memory API (`remember`, `recall`, `forget`, `explain`) is described in
 [concepts](../concepts.md#memory-api). Stability promises per surface are in

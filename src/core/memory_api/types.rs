@@ -264,6 +264,12 @@ pub struct RecallOptions {
     /// results are returned.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub order: Option<RecallOrder>,
+    /// Also ranks the facts whose subject is an entity of a top result, up to two links away;
+    /// off by default. A result this raised names the fact that led to it in `linkedFrom`. It
+    /// needs facts stored with `subject` and `entities`, and does nothing with
+    /// `minSemanticScore`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub follow_links: Option<bool>,
 }
 
 /// Which candidates of a budgeted recall repeat an included one. Facts of different subject,
@@ -480,6 +486,10 @@ pub struct Recalled {
     /// Present in a budgeted recall.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub packed: Option<PackedResult>,
+    /// With `followLinks`: the fact whose link raised this one. The link is an inference about
+    /// relevance; the fact itself is stored as given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_from: Option<String>,
 }
 
 #[cfg_attr(feature = "server", derive(schemars::JsonSchema))]

@@ -104,6 +104,24 @@ The MCP server takes `session_id`, `start_position` and `turns` (`role`, `text`,
 `search`, where scores are divided by the largest weight and `min_score` applies to the result.
 It keeps its own representation: turns written over MCP are not memory-API facts.
 
+### Following links
+
+`recall` with `followLinks: true` also ranks facts that connect to the top results. When a result
+lists an entity in `entities`, the facts whose `subject` is that entity are considered too, and the
+facts those lead to. This helps with questions that need several facts, such as "who is married to
+the director of Solaris?", where the second fact shares no word with the question.
+
+- It needs facts stored with `subject` and `entities`, spelled the same way. WARM does not extract
+  them from text (in Rust you can supply an entity extractor); without them nothing changes.
+- A result raised by a link names the fact that led to it in `linkedFrom`. The link is a guess about
+  relevance. The fact is one you stored, returned as you stored it.
+- Linked facts pass the same filters, time and history rules as other results, and count toward `k`
+  or `tokenBudget`. Replaced and forgotten facts neither come back nor lead anywhere.
+- An entity with more than 64 facts, such as the user in a personal store, is not followed.
+- Nothing extra is stored. The search considers `candidateLimit` (default 200) candidates, so it
+  costs more than a plain recall.
+- `minSemanticScore` turns it off, because a linked fact has no semantic score.
+
 ### Token budget
 
 `recall` with `tokenBudget` (1 to 200,000) returns as much evidence as fits in that many tokens

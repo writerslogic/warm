@@ -40,7 +40,7 @@ const factFields = {
 const fact = shape({ ...factFields, effectiveFrom: millis })
 const passage = shape({ startByte: count, endByte: count, startUtf16: count, endUtf16: count, startChar: count, endChar: count })
 const packedResult = shape({ tokens: count, passage: optional(passage), neighborOf: optional(text) })
-const recalled = shape({ ...factFields, score: numeric, sourceUri: maybe(text), explanation: maybe(explanation), packed: optional(packedResult) })
+const recalled = shape({ ...factFields, score: numeric, sourceUri: maybe(text), explanation: maybe(explanation), packed: optional(packedResult), linkedFrom: optional(text) })
 const packing = shape({
   tokenBudget: count, tokensUsed: count, estimator: text, candidates: count, coverage: optional(numeric), topSemanticScore: optional(numeric),
   cut: optional(list(shape({ id: text, reason: text, tokens: count, duplicateOf: optional(text) }))),

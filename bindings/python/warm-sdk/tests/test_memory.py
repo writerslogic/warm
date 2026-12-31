@@ -316,11 +316,11 @@ def test_recall_packed_sends_the_budget_and_parses_the_account():
 
     memory = MemoryClient(WarmClient(transport=httpx.MockTransport(handler)))
     reply = memory.recall_packed(
-        "q", token_budget=50, passage_tokens=32, dedupe=False, neighbors=True, order="chronological"
+        "q", token_budget=50, passage_tokens=32, dedupe=False, neighbors=True, follow_links=True, order="chronological"
     )
     assert body(requests[0]) == {
         "query": "q", "tokenBudget": 50, "passageTokens": 32, "dedupe": False,
-        "neighbors": True, "order": "chronological",
+        "neighbors": True, "followLinks": True, "order": "chronological",
     }
     assert reply.packing == packing
     assert reply.results[0].packed == {"tokens": 3, "passage": passage}

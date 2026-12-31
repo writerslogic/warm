@@ -542,6 +542,13 @@
             "default": null,
             "description": "Exact top-level metadata matches, as in document search."
           },
+          "followLinks": {
+            "description": "Also ranks the facts whose subject is an entity of a top result, up to two links away;\noff by default. A result this raised names the fact that led to it in `linkedFrom`. It\nneeds facts stored with `subject` and `entities`, and does nothing with\n`minSemanticScore`.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "fusion": {
             "default": null,
             "description": "`\"blend\"` (default) or `\"rrf\"`, as in document search.",
@@ -2376,6 +2383,13 @@
             "default": null,
             "description": "Exact top-level metadata matches, as in document search."
           },
+          "followLinks": {
+            "description": "Also ranks the facts whose subject is an entity of a top result, up to two links away;\noff by default. A result this raised names the fact that led to it in `linkedFrom`. It\nneeds facts stored with `subject` and `entities`, and does nothing with\n`minSemanticScore`.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "fusion": {
             "default": null,
             "description": "`\"blend\"` (default) or `\"rrf\"`, as in document search.",
@@ -2549,6 +2563,13 @@
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "linkedFrom": {
+            "description": "With `followLinks`: the fact whose link raised this one. The link is an inference about\nrelevance; the fact itself is stored as given.",
+            "type": [
+              "string",
               "null"
             ]
           },

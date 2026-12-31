@@ -16,7 +16,7 @@ const bool: Validator = value => v.boolean(value, 'option')
 const rememberKeys = ['id', 'eventTime', 'validFrom', 'validTo', 'subject', 'supersedes', 'entities', 'metadata', 'embedding', 'sourceUri', 'turn']
 const turnKeys = ['role', 'text', 'eventTime', 'id', 'metadata', 'entities', 'embedding', 'sourceUri']
 const turnRoles = ['user', 'assistant', 'system', 'tool']
-const recallKeys = ['k', 'asOf', 'knownAt', 'history', 'subject', 'entities', 'filter', 'embedding', 'lexicalWeight', 'semanticWeight', 'minSemanticScore', 'fusion', 'candidateLimit', 'explain', 'roles', 'roleWeights', 'tokenBudget', 'passageTokens', 'dedupe', 'neighbors', 'order']
+const recallKeys = ['k', 'asOf', 'knownAt', 'history', 'subject', 'entities', 'filter', 'embedding', 'lexicalWeight', 'semanticWeight', 'minSemanticScore', 'fusion', 'candidateLimit', 'explain', 'roles', 'roleWeights', 'tokenBudget', 'passageTokens', 'dedupe', 'neighbors', 'order', 'followLinks']
 
 function copy(source: Input, target: Input, key: string, validate: Validator, wire = key, nullable = true): void {
   if (source[key] !== undefined) target[wire] = source[key] === null && nullable ? null : validate(source[key])
@@ -97,6 +97,7 @@ function recall(source: Input, query: unknown): Input {
   copy(source, out, 'passageTokens', value => v.integer(value, 'passageTokens', 32, 8192))
   copy(source, out, 'dedupe', value => value === 'similar' ? value : v.boolean(value, 'dedupe'))
   copy(source, out, 'neighbors', bool)
+  copy(source, out, 'followLinks', bool)
   copy(source, out, 'order', value => v.choice(value, 'order', ['relevance', 'chronological']))
   if (out.tokenBudget == null && (out.passageTokens != null || out.dedupe != null || out.neighbors != null)) throw new RangeError('passageTokens, dedupe and neighbors need tokenBudget')
   if (out.tokenBudget == null && typeof out.k === 'number' && typeof out.candidateLimit === 'number' && out.candidateLimit < out.k) throw new RangeError('candidateLimit must be at least k')

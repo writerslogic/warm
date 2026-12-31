@@ -145,6 +145,11 @@ export interface RecallOptions {
   neighbors?: boolean
   /** Default `relevance`. */
   order?: RecallOrder
+  /**
+   * Also rank the facts whose `subject` is one of a top result's `entities`, up to two links
+   * away. Off by default.
+   */
+  followLinks?: boolean
 }
 
 export type RecallOrder = 'relevance' | 'chronological'
@@ -247,6 +252,8 @@ export interface Recalled {
   turn?: TurnView
   /** Present in a budgeted recall. */
   packed?: PackedResult
+  /** With `followLinks`: the fact whose link raised this one. */
+  linkedFrom?: string
 }
 
 export interface FactRecord {

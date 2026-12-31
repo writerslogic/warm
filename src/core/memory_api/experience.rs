@@ -475,5 +475,6 @@ fn unstamped(result: DocumentResult, score: f64, explanation: Option<Explanation
         explanation,
         turn: None,
         packed: None,
+        linked_from: None,
     }
 }

@@ -61,7 +61,7 @@ def check(binary):
                 ("recall", {"query": "memory", "roles": ["user", "tool"], "explain": True,
                             "roleWeights": {"user": 2}}),
                 ("recall", {"query": "memory", "tokenBudget": 500, "passageTokens": 32, "dedupe": True,
-                            "neighbors": True, "order": "chronological", "explain": True}),
+                            "neighbors": True, "followLinks": True, "order": "chronological", "explain": True}),
                 ("explain", {"query": "alpha", "id": "a", "tokenBudget": 1}),
                 ("get", {"id": "t"}),
                 ("explain", {"query": "alpha", "id": "a", "history": "all"}),

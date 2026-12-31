@@ -211,7 +211,7 @@ impl Memory {
                 return Ok(items);
             };
             for next in [&turn.previous_id, &turn.next_id].into_iter().flatten() {
-                if let Some(mut result) = self.neighbor(next, options)? {
+                if let Some(mut result) = self.unsearched(next, options)? {
                     items.push(pack_item(&mut result, None));
                     adjacent.insert(next.clone(), result);
                 }
@@ -252,8 +252,8 @@ impl Memory {
         Ok(RecallPack { results, packing })
     }
 
-    /// The turn `id` as a neighbor result, when the recall's filters admit it.
-    fn neighbor(&self, id: &str, options: &RecallOptions) -> Result<Option<Recalled>> {
+    /// The fact `id`, which the search did not return, when the recall's filters admit it.
+    pub(super) fn unsearched(&self, id: &str, options: &RecallOptions) -> Result<Option<Recalled>> {
         let Some(document) = self.core.get_document(id)? else {
             return Ok(None);
         };
@@ -308,6 +308,7 @@ impl Memory {
                 .turn
                 .map(|turn| index.turn_view(turn, options.known_at)),
             packed: None,
+            linked_from: None,
         }))
     }
 
@@ -417,8 +418,39 @@ impl Memory {
         self.merge_regions(query, options, documents)
     }
 
-    /// `semantic`, when given, receives the semantic score of each result that has one.
+    /// The ranked facts, with the facts they link to when the options ask for them.
     fn recall_documents(
+        &self,
+        query: &str,
+        options: &RecallOptions,
+        semantic: Option<&mut HashMap<String, f64>>,
+    ) -> Result<Vec<Recalled>> {
+        // A linked fact has no semantic score, so it cannot pass a floor on one.
+        if options.follow_links != Some(true) || options.min_semantic_score.is_some() {
+            return self.search_documents(query, options, semantic);
+        }
+        let k = options.k.unwrap_or(self.config.default_k);
+        let wide = RecallOptions {
+            k: Some(
+                k.max(options.candidate_limit.unwrap_or(super::links::POOL))
+                    .min(1000),
+            ),
+            ..options.clone()
+        };
+        // `k` itself is validated by the search; 0 must not be widened into a valid request.
+        let hits = self.search_documents(query, if k == 0 { options } else { &wide }, semantic)?;
+        let mut results = self.follow_links(hits, options, k as usize)?;
+        if options.explain {
+            let terms = query_terms(self.core.analyzer(), query);
+            for result in results.iter_mut().filter(|r| r.explanation.is_none()) {
+                result.explanation = Some(self.unranked(&result.id, &terms, options)?);
+            }
+        }
+        Ok(results)
+    }
+
+    /// `semantic`, when given, receives the semantic score of each result that has one.
+    fn search_documents(
         &self,
         query: &str,
         options: &RecallOptions,
@@ -1021,6 +1053,7 @@ impl Memory {
             explanation,
             turn: known.turn.map(|turn| index.turn_view(turn, known_at)),
             packed: None,
+            linked_from: None,
         }
     }
 
