@@ -34,7 +34,7 @@ const turnRole: Check = value => { v.choice(value, 'turn role', ['user', 'assist
 const turnView = shape({ sessionId: text, position: count, role: turnRole, previousId: optional(text), nextId: optional(text) })
 const factFields = {
   id: text, text: maybe(text), status, ingestTime: maybe(millis), eventTime: maybe(millis),
-  validFrom: maybe(millis), validTo: maybe(millis), subject: maybe(text), entities: strings,
+  validFrom: maybe(millis), validTo: maybe(millis), subject: maybe(text), entities: strings, aliases: optional(strings),
   supersedes: strings, supersededBy: strings, metadata: anything, turn: optional(turnView),
 }
 const fact = shape({ ...factFields, effectiveFrom: millis })

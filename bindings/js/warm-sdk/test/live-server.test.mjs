@@ -76,8 +76,11 @@ test('portable client against the actual warm-server HTTP API', { timeout: 60000
     const memory = client('links').memory
     await memory.rememberMany([
       { id: 'film', text: 'The film Solaris was directed by Ann.', subject: 'Solaris', entities: ['Ann'] },
-      { id: 'wed', text: 'She married Bo in spring.', subject: 'Ann', entities: ['Bo'] },
+      { id: 'wed', text: 'She married Bo in spring.', subject: 'Ann', entities: ['Bo'], aliases: ['A. Berg'] },
+      { id: 'tour', text: 'Harbor walk guided by a berg.', subject: 'Walks' },
     ])
+    assert.deepEqual((await memory.get('wed')).aliases, ['A. Berg'])
+    assert.deepEqual(ids(await memory.recall('harbor walk', { followLinks: true })), ['tour', 'wed'])
     assert.deepEqual(ids(await memory.recall('Solaris film')), ['film'])
     const linked = await memory.recall('Solaris film', { followLinks: true })
     assert.deepEqual(linked.map(item => [item.id, item.linkedFrom]), [['film', undefined], ['wed', 'film']])

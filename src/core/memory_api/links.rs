@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use anyhow::Result;
 
+use super::index::{fold_words, name_key};
 use super::{Index, Memory, RecallOptions, Recalled};
 
 /// Highest-scoring hits whose links are followed.
@@ -39,59 +40,79 @@ struct Node {
     result: Recalled,
 }
 
-/// Spans of `text` that are the subject of a stored fact, matched exactly on whole words. The
-/// longest name wins, so "New York City" does not also mention "New York".
-fn mentions<'a>(index: &Index, text: &'a str) -> Vec<&'a str> {
+/// Subjects that `text` names. The longest name wins, so "New York City" does not also mention
+/// "New York".
+fn mentions<'a>(index: &'a Index, text: &str, found: &mut Vec<&'a str>) {
     let cut = (0..=text.len().min(MENTION_BYTES))
         .rev()
         .find(|end| text.is_char_boundary(*end));
     let text = &text[..cut.unwrap_or_default()];
-    let words: Vec<(usize, usize)> = text
-        .split_whitespace()
-        .map(|word| {
-            let start = word.as_ptr() as usize - text.as_ptr() as usize;
-            (start, start + word.len())
-        })
-        .collect();
-    let mut found = Vec::new();
+    // Each word with its folded span, and where that ends without a possessive.
+    let mut folded = String::with_capacity(text.len());
+    let mut words: Vec<(&str, usize, usize, usize)> = Vec::new();
+    for word in text.split_whitespace() {
+        let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+        let owner = word
+            .strip_suffix("'s")
+            .or_else(|| word.strip_suffix("\u{2019}s"));
+        let before = folded.len();
+        if fold_words(word, &mut folded) == 0 {
+            continue;
+        }
+        let start = before + usize::from(folded[before..].starts_with(' '));
+        let end = folded.len();
+        let bare = if owner.is_some() {
+            end - " s".len()
+        } else {
+            end
+        };
+        words.push((owner.unwrap_or(word), start, end, bare));
+    }
+    let known = |key: &str| index.named(key).next().is_some();
     let mut at = 0;
     while at < words.len() {
+        let (word, start, ..) = words[at];
         let longest = MENTION_WORDS.min(words.len() - at);
         let hit = (1..=longest).rev().find_map(|len| {
-            let span = text[words[at].0..words[at + len - 1].1]
-                .trim_matches(|c: char| !c.is_alphanumeric());
-            let owner = span
-                .strip_suffix("'s")
-                .or_else(|| span.strip_suffix("\u{2019}s"));
-            [Some(span), owner]
+            let (_, _, end, bare) = words[at + len - 1];
+            [Some(end), (bare < end).then_some(bare)]
                 .into_iter()
                 .flatten()
-                .find(|name| {
-                    name.chars().nth(2).is_some()
-                        && name.chars().any(char::is_alphabetic)
-                        && index.subject_id_refs(name).next().is_some()
+                .map(|end| &folded[start..end])
+                .find(|key| key.contains(' ') && known(key))
+                .or_else(|| {
+                    let name = len == 1
+                        && word.chars().nth(2).is_some()
+                        && word.chars().any(char::is_alphabetic);
+                    (name && known(word)).then_some(word)
                 })
-                .map(|name| (name, len))
+                .map(|key| (key, len))
         });
-        at += hit.map_or(1, |(name, len)| {
-            found.push(name);
+        at += hit.map_or(1, |(key, len)| {
+            found.extend(index.named(key));
             len
         });
     }
-    found
 }
 
 fn targets(index: &Index, fact: &Recalled) -> Vec<String> {
-    let mut names: Vec<&str> = fact.entities.iter().map(String::as_str).collect();
-    names.extend(mentions(index, fact.text.as_deref().unwrap_or_default()));
-    names.sort_unstable();
-    names.dedup();
+    let mut subjects: Vec<&str> = Vec::new();
+    for entity in &fact.entities {
+        subjects.extend(index.named(&name_key(entity)));
+    }
+    mentions(
+        index,
+        fact.text.as_deref().unwrap_or_default(),
+        &mut subjects,
+    );
+    subjects.sort_unstable();
+    subjects.dedup();
     let mut ids = Vec::new();
-    for name in names {
-        if fact.subject.as_deref() == Some(name) {
+    for subject in subjects {
+        if fact.subject.as_deref() == Some(subject) {
             continue;
         }
-        let members: Vec<&str> = index.subject_id_refs(name).take(HUB + 1).collect();
+        let members: Vec<&str> = index.subject_id_refs(subject).take(HUB + 1).collect();
         if members.len() <= HUB {
             ids.extend(
                 members
@@ -360,7 +381,17 @@ mod tests {
             ),
             ("The Solaris film, by Ann Lee Smith.", "Ann Lee", true),
             ("The Solaris film, by Joann Leeds.", "Ann Lee", false),
-            ("The Solaris film, by ann lee.", "Ann Lee", false),
+            ("The Solaris film, by ann lee.", "Ann Lee", true),
+            ("The Solaris film, by ANN-LEE!", "Ann Lee", true),
+            (
+                "The Solaris film, by Zoe Munoz.",
+                "Zo\u{eb} Mu\u{f1}oz",
+                true,
+            ),
+            ("The Solaris film, at lee's cafe.", "Lee's Caf\u{e9}", true),
+            ("The Solaris film, by Ann.", "Ann", true),
+            ("The Solaris film will open.", "Will", false),
+            ("Will the Solaris film open?", "Will", true),
             ("The Solaris film of 1972.", "1972", false),
             (
                 "Solaris film \u{65e5}\u{672c}\u{8a9e}.",
@@ -401,6 +432,37 @@ mod tests {
             .collect();
         ids.sort();
         assert_eq!(ids, ["city", "film", "long"]);
+        Ok(())
+    }
+
+    #[test]
+    fn an_alias_stands_for_its_subject_until_the_fact_that_gave_it_is_forgotten() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut naming = fact("name", "Her doctor.", "Ann Lee", &[]);
+        naming.aliases = Some(vec!["Dr. Lee".into(), "Annie".into()]);
+        let facts = vec![
+            fact("text", "Solaris film night with dr lee.", "one", &[]),
+            fact("listed", "Solaris film night.", "two", &["Annie"]),
+            naming,
+            fact("other", "Unrelated words.", "Ann Lee", &[]),
+        ];
+        let memory = memory(dir.path(), facts)?;
+        assert_eq!(memory.get("name")?.unwrap().aliases, ["Dr. Lee", "Annie"]);
+        let ids = |memory: &Memory| -> Result<Vec<String>> {
+            let mut ids: Vec<_> = found(memory, &follow())?.into_iter().map(|r| r.0).collect();
+            ids.sort();
+            Ok(ids)
+        };
+        assert_eq!(ids(&memory)?, ["listed", "name", "other", "text"]);
+        let scope = ForgetScope::Ids {
+            ids: vec!["name".into()],
+        };
+        memory.forget(&scope, &ForgetOptions::default())?;
+        assert_eq!(ids(&memory)?, ["listed", "text"]);
+        let mut nameless = fact("x", "Text.", "s", &[]);
+        nameless.subject = None;
+        nameless.aliases = Some(vec!["y".into()]);
+        assert!(memory.remember(nameless).is_err());
         Ok(())
     }
 }

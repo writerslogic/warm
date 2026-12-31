@@ -150,6 +150,10 @@ pub struct RememberInput {
     pub supersedes: Option<Vec<String>>,
     /// Entities the fact mentions; matched exactly by `RecallOptions::entities`.
     pub entities: Option<Vec<String>>,
+    /// Other names for `subject`, such as a nickname or initials. `followLinks` takes any of
+    /// them, in any fact, for the subject for as long as this fact is stored. Needs `subject`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aliases: Option<Vec<String>>,
     /// Caller metadata (a JSON object); exact top-level matches work as recall filters.
     /// The key `_mem` is reserved.
     pub metadata: Option<Value>,
@@ -474,6 +478,9 @@ pub struct Recalled {
     pub valid_to: Option<Millis>,
     pub subject: Option<String>,
     pub entities: Vec<String>,
+    /// Other names this fact gives its subject.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<String>,
     pub supersedes: Vec<String>,
     pub superseded_by: Vec<String>,
     /// The caller's metadata, without the reserved `_mem` key.
@@ -583,6 +590,9 @@ pub struct FactRecord {
     pub effective_from: Millis,
     pub subject: Option<String>,
     pub entities: Vec<String>,
+    /// Other names this fact gives its subject.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<String>,
     pub supersedes: Vec<String>,
     pub superseded_by: Vec<String>,
     pub metadata: Value,

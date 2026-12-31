@@ -91,6 +91,8 @@ export interface RememberInput {
   /** Ids of facts this one replaces. They are kept as history. */
   supersedes?: string[]
   entities?: string[]
+  /** Other names for `subject`, which `followLinks` takes for it. Needs `subject`. */
+  aliases?: string[]
   /** Caller metadata; the key `_mem` is reserved. */
   metadata?: Record<string, unknown>
   embedding?: number[]
@@ -244,6 +246,8 @@ export interface Recalled {
   validTo: number | null
   subject: string | null
   entities: string[]
+  /** Other names this fact gives its subject. */
+  aliases?: string[]
   supersedes: string[]
   supersededBy: string[]
   metadata: Record<string, unknown>
@@ -267,6 +271,8 @@ export interface FactRecord {
   effectiveFrom: number
   subject: string | null
   entities: string[]
+  /** Other names this fact gives its subject. */
+  aliases?: string[]
   supersedes: string[]
   supersededBy: string[]
   metadata: Record<string, unknown>

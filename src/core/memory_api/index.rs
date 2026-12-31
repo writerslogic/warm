@@ -42,6 +42,49 @@ struct Slot {
     ingest: Millis,
 }
 
+/// Appends the words of `text` to `out`, lowercase and without Latin accents, separated by
+/// single spaces, and returns how many there were.
+pub(crate) fn fold_words(text: &str, out: &mut String) -> usize {
+    use unicode_normalization::UnicodeNormalization;
+    let mark = |c: &char| ('\u{300}'..='\u{36f}').contains(c);
+    let (mut words, mut inside) = (0, false);
+    let mut add = |c: char| {
+        if !c.is_alphanumeric() {
+            inside = false;
+            return;
+        }
+        if !inside {
+            if !out.is_empty() && !out.ends_with(' ') {
+                out.push(' ');
+            }
+            words += 1;
+            inside = true;
+        }
+        if c.is_ascii() {
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.extend(c.to_lowercase().filter(|c| !mark(c)));
+        }
+    };
+    if text.is_ascii() {
+        text.chars().for_each(&mut add);
+    } else {
+        text.nfkd().filter(|c| !mark(c)).for_each(&mut add);
+    }
+    words
+}
+
+/// What two spellings of a name share. A name of one word is itself: ignoring its case would
+/// take the word "will" for a person called Will.
+pub(crate) fn name_key(name: &str) -> String {
+    let mut folded = String::with_capacity(name.len());
+    if fold_words(name, &mut folded) > 1 {
+        folded
+    } else {
+        name.to_owned()
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Index {
     /// The store revision this index reflects; none when it must be rebuilt.
@@ -52,6 +95,9 @@ pub(crate) struct Index {
     predecessors: HashMap<String, Vec<String>>,
     by_subject: HashMap<String, Vec<Member>>,
     by_entity: HashMap<String, Vec<String>>,
+    /// Subjects by [`name_key`]. Each names what gives it: the fact for an alias, nothing for
+    /// the subject itself, which is there while any fact has it.
+    by_name: HashMap<String, BTreeSet<(String, Option<String>)>>,
     sessions: HashMap<String, BTreeMap<u32, Slot>>,
 }
 
@@ -71,6 +117,9 @@ impl Index {
         }
         for (entity, ids) in &self.by_entity {
             out.extend(ids.iter().map(|id| format!("entity {entity} {id}")));
+        }
+        for (name, subjects) in &self.by_name {
+            out.push(format!("name {name} {subjects:?}"));
         }
         for (session, slots) in &self.sessions {
             out.extend(
@@ -185,6 +234,32 @@ impl Index {
             .map(|member| member.id.as_str())
     }
 
+    fn name(&mut self, name: &str, subject: &str, by: Option<&str>) {
+        self.by_name
+            .entry(name_key(name))
+            .or_default()
+            .insert((subject.to_owned(), by.map(str::to_owned)));
+    }
+
+    fn unname(&mut self, name: &str, subject: &str, by: Option<&str>) {
+        let key = name_key(name);
+        if let Some(subjects) = self.by_name.get_mut(&key) {
+            subjects.remove(&(subject.to_owned(), by.map(str::to_owned)));
+            if subjects.is_empty() {
+                self.by_name.remove(&key);
+            }
+        }
+    }
+
+    /// The subjects a [`name_key`] stands for, sorted; one can repeat.
+    pub(crate) fn named(&self, key: &str) -> impl Iterator<Item = &str> {
+        self.by_name
+            .get(key)
+            .into_iter()
+            .flatten()
+            .map(|(subject, _)| subject.as_str())
+    }
+
     /// The id of the turn at `position` of `session`.
     pub(crate) fn occupant(&self, session: &str, position: u32) -> Option<&str> {
         self.sessions
@@ -265,6 +340,10 @@ impl Index {
             }
         }
         if let Some(subject) = &stamp.subject {
+            for alias in &stamp.aliases {
+                self.name(alias, subject, Some(id));
+            }
+            self.name(subject, subject, None);
             let members = self.by_subject.entry(subject.clone()).or_default();
             members.retain(|member| member.id != id);
             members.push(Member {
@@ -318,10 +397,14 @@ impl Index {
             }
         }
         if let Some(subject) = &stamp.subject {
+            for alias in &stamp.aliases {
+                self.unname(alias, subject, Some(id));
+            }
             if let Some(members) = self.by_subject.get_mut(subject) {
                 members.retain(|member| member.id != id);
                 if members.is_empty() {
                     self.by_subject.remove(subject);
+                    self.unname(subject, subject, None);
                 }
             }
         }

@@ -93,6 +93,9 @@ The memory stamp of a conversation turn also holds `"turn": {"s": sessionId, "p"
 links are derived when the store is indexed, so none are on disk. A turn written by `warm-mcp` is a
 document with the reserved metadata keys `hms.session`, `hms.position` and `hms.role`.
 
+A fact stored with `aliases` keeps them in the stamp as `"aliases": [name, …]`. A release without
+them ignores the key and drops it from any fact it rewrites.
+
 Release 0.8.2 opens such a store and recalls its turns as facts. A 0.8.2 binary that rewrites
 a turn's stamp drops `turn` from it: forgetting a fact the turn superseded did so when tested.
 The turn then has no role or position, and its neighbours link past it.

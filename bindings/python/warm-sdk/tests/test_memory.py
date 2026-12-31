@@ -87,6 +87,7 @@ def test_remember_sends_camel_case_and_drops_unset_fields():
             subject="alice/city",
             supersedes=["f0"],
             entities=("Alice",),
+            aliases=("Al",),
             metadata={"src": "chat"},
         )
     assert out.id == "f1" and out.created and out.supersedes == ["f0"] and out.ingest_time == 5
@@ -94,7 +95,7 @@ def test_remember_sends_camel_case_and_drops_unset_fields():
     assert request.url.path == "/api/v1/memory/remember"
     assert body(request) == {
         "id": "f1", "text": "Alice lives in Berlin", "validFrom": 100, "subject": "alice/city",
-        "supersedes": ["f0"], "entities": ["Alice"], "metadata": {"src": "chat"},
+        "supersedes": ["f0"], "entities": ["Alice"], "aliases": ["Al"], "metadata": {"src": "chat"},
     }
 
 

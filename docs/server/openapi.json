@@ -861,6 +861,13 @@
       "FactRecord": {
         "description": "A stored fact with its history links, as `get` and `history` return it.",
         "properties": {
+          "aliases": {
+            "description": "Other names this fact gives its subject.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "effectiveFrom": {
             "description": "When the fact takes effect on the valid-time axis.",
             "format": "int64",
@@ -2533,6 +2540,13 @@
       "Recalled": {
         "description": "One fact returned by recall.",
         "properties": {
+          "aliases": {
+            "description": "Other names this fact gives its subject.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "entities": {
             "items": {
               "type": "string"
@@ -2682,6 +2696,16 @@
         "additionalProperties": false,
         "description": "One fact to remember.",
         "properties": {
+          "aliases": {
+            "description": "Other names for `subject`, such as a nickname or initials. `followLinks` takes any of\nthem, in any fact, for the subject for as long as this fact is stored. Needs `subject`.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "embedding": {
             "default": null,
             "description": "A dense embedding of the text, when the store has an embedding space.",

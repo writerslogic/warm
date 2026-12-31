@@ -8,7 +8,7 @@
 //!
 //! Layout of `_mem` (version 1, all fields but `v` and `ingest` optional):
 //! `{"v":1,"ingest":ms,"event":ms,"from":ms,"to":ms,"subject":s,"supersedes":[id],
-//! "supersededBy":[id],"entities":[s],"hash":hex,"turn":{"s":sessionId,"p":position,"r":role}}`.
+//! "supersededBy":[id],"entities":[s],"aliases":[s],"hash":hex,"turn":{"s":sessionId,"p":position,"r":role}}`.
 //! Readers ignore unknown fields, so later versions may add fields without breaking this one.
 
 use serde::Deserialize;
@@ -43,6 +43,8 @@ pub(crate) struct Stamp {
     /// Facts known at ingest to supersede this one (an older fact arriving late).
     pub superseded_by: Vec<String>,
     pub entities: Vec<String>,
+    /// Other names of the subject.
+    pub aliases: Vec<String>,
     /// Hash of the caller's payload, for recognizing an idempotent retry.
     pub hash: Option<String>,
     /// Where a conversation turn sits; absent on any other fact.
@@ -63,6 +65,8 @@ struct Compact {
     superseded_by: Vec<String>,
     #[serde(default)]
     entities: Vec<String>,
+    #[serde(default)]
+    aliases: Vec<String>,
     hash: Option<String>,
     turn: Option<Map<String, Value>>,
 }
@@ -78,6 +82,7 @@ impl From<Compact> for Stamp {
             supersedes: compact.supersedes,
             superseded_by: compact.superseded_by,
             entities: compact.entities,
+            aliases: compact.aliases,
             hash: compact.hash,
             turn: compact.turn.as_ref().and_then(turn_from),
         }
@@ -122,6 +127,7 @@ impl Stamp {
             ("supersedes", &self.supersedes),
             ("supersededBy", &self.superseded_by),
             ("entities", &self.entities),
+            ("aliases", &self.aliases),
         ] {
             if !list.is_empty() {
                 map.insert(key.into(), json!(list));
@@ -198,6 +204,7 @@ impl Stamp {
             supersedes: strings("supersedes"),
             superseded_by: strings("supersededBy"),
             entities: strings("entities"),
+            aliases: strings("aliases"),
             hash: map.get("hash").and_then(Value::as_str).map(str::to_owned),
             turn: map
                 .get("turn")
@@ -251,6 +258,7 @@ mod tests {
             supersedes: vec!["a".into()],
             superseded_by: vec!["b".into()],
             entities: vec!["e".into()],
+            aliases: vec!["a b".into()],
             hash: Some("h".into()),
             turn: Some(Turn {
                 session_id: "talk".into(),

@@ -167,6 +167,8 @@ export interface RememberOptions extends RequestOptions {
   subject?: string | null
   supersedes?: readonly string[] | null
   entities?: readonly string[] | null
+  /** Other names for `subject`, which `followLinks` takes for it. Needs `subject`. */
+  aliases?: readonly string[] | null
   metadata?: JsonObject | null
   embedding?: readonly number[] | null
   sourceUri?: string | null
@@ -279,6 +281,8 @@ export interface FactRecord {
   effectiveFrom: number
   subject?: string | null
   entities: string[]
+  /** Other names this fact gives its subject. */
+  aliases?: string[]
   supersedes: string[]
   supersededBy: string[]
   metadata: JsonValue

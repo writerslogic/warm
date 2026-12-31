@@ -113,9 +113,15 @@ as "who is married to the director of Solaris?", where the second fact shares no
 question.
 
 - It needs facts stored with a `subject`; without one nothing changes. Names in text match a stored
-  subject exactly, capitals included, as whole words of at least three characters, up to eight words
-  long, in the first 4 KB. List other spellings, and names in text written without spaces, in
-  `entities`.
+  subject as whole words, up to eight words long, in the first 4 KB.
+- A name of two or more words matches whatever its case, accents or punctuation: "ann-lee" is Ann Lee.
+  A name of one word must match exactly and have at least three characters, so that "will" is not
+  taken for Will.
+- For other names, store `aliases` with any fact about the subject: `{ subject: "Ann Lee", aliases:
+  ["Dr. Lee", "Annie"] }`. They apply to every fact, and last as long as the fact that gave them.
+  WARM does not guess them: taking a last name for the only person who has it made results worse in
+  tests.
+- List names in text written without spaces in `entities`.
 - It is a trade. In tests on Wikipedia passages it found every needed passage in the top 10 for 8 to
   43 more multi-step questions in 100. With embeddings it also lost 0.7 single-fact questions in 100
   (interval 0.2 to 1.2); with word search alone there was no measurable loss. Turn it on

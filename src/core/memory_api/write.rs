@@ -402,6 +402,15 @@ impl Memory {
             .as_deref()
             .map(|s| label(s, "subject"))
             .transpose()?;
+        let mut aliases = Vec::new();
+        for alias in input.aliases.iter().flatten() {
+            push_unique(&mut aliases, label(alias, "alias")?);
+        }
+        check!(
+            aliases.is_empty() || input.subject.is_some(),
+            "aliases need a subject"
+        );
+        check!(aliases.len() <= MAX_LABELS, "at most {MAX_LABELS} aliases");
         let mut entities = Vec::new();
         for entity in input.entities.iter().flatten() {
             push_unique(&mut entities, label(entity, "entity")?);
@@ -470,6 +479,10 @@ impl Memory {
                 position.as_bytes(),
                 turn.role.name().as_bytes(),
             ]);
+        }
+        let other_names = aliases.join("\u{1}");
+        if !aliases.is_empty() {
+            parts.extend([b"aliases".as_slice(), other_names.as_bytes()]);
         }
         let hash = stable_hash(&parts);
         let id = match input.id.as_deref() {
@@ -629,6 +642,7 @@ impl Memory {
             supersedes,
             superseded_by,
             entities,
+            aliases,
             hash: Some(hash),
             turn: input.turn.clone(),
         };

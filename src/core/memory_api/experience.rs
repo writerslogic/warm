@@ -476,5 +476,6 @@ fn unstamped(result: DocumentResult, score: f64, explanation: Option<Explanation
         turn: None,
         packed: None,
         linked_from: None,
+        aliases: Vec::new(),
     }
 }

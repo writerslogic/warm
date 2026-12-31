@@ -13,7 +13,7 @@ const text: Validator = value => v.string(value, 'text', 64 * 1024)
 const optionalString: Validator = value => v.string(value, 'string')
 const filter: Validator = value => v.json(v.record(value, 'filter'))
 const bool: Validator = value => v.boolean(value, 'option')
-const rememberKeys = ['id', 'eventTime', 'validFrom', 'validTo', 'subject', 'supersedes', 'entities', 'metadata', 'embedding', 'sourceUri', 'turn']
+const rememberKeys = ['id', 'eventTime', 'validFrom', 'validTo', 'subject', 'supersedes', 'entities', 'aliases', 'metadata', 'embedding', 'sourceUri', 'turn']
 const turnKeys = ['role', 'text', 'eventTime', 'id', 'metadata', 'entities', 'embedding', 'sourceUri']
 const turnRoles = ['user', 'assistant', 'system', 'tool']
 const recallKeys = ['k', 'asOf', 'knownAt', 'history', 'subject', 'entities', 'filter', 'embedding', 'lexicalWeight', 'semanticWeight', 'minSemanticScore', 'fusion', 'candidateLimit', 'explain', 'roles', 'roleWeights', 'tokenBudget', 'passageTokens', 'dedupe', 'neighbors', 'order', 'followLinks']
@@ -29,11 +29,12 @@ function label(value: unknown): string {
   return result
 }
 
-function labels(value: unknown): string[] {
-  const items = v.array(value, 'entities').map(label)
-  if (new Set(items.map(item => item.trim())).size > 256) throw new RangeError('At most 256 distinct entities are supported')
+const labelsOf = (name: 'entities' | 'aliases'): Validator => value => {
+  const items = v.array(value, name).map(label)
+  if (new Set(items.map(item => item.trim())).size > 256) throw new RangeError(`At most 256 distinct ${name} are supported`)
   return items
 }
+const labels = labelsOf('entities')
 
 function links(value: unknown): string[] {
   const items = v.array(value, 'supersedes').map(v.id)
@@ -69,6 +70,7 @@ function fact(source: Input, content: unknown): Input {
   copy(source, out, 'subject', label)
   copy(source, out, 'supersedes', links)
   copy(source, out, 'entities', labels)
+  copy(source, out, 'aliases', labelsOf('aliases'))
   copy(source, out, 'metadata', value => v.metadata(value, true))
   copy(source, out, 'embedding', v.vector)
   copy(source, out, 'sourceUri', optionalString)
