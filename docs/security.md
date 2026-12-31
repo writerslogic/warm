@@ -48,6 +48,14 @@ and vectors in plaintext under `<tenant>/vindex/` even when the tenant's store i
 
 - Audit log entries are signed with Ed25519 (`ed25519-dalek`, constant-time) using a raw 32-byte key
   at `hms_signing.key`. Audit entries store SHA-256 hashes of IDs, never raw IDs.
+  The hash is unkeyed, so whoever holds the log can test a guessed ID against it. Do not put
+  personal data in IDs.
+- With auditing on, `memorize`, `compact` and every delete call are recorded: vectors, documents,
+  batches, vector records, facts and episodes. A delete commits its records in the transaction that
+  removes the data, so a crash cannot leave one without the other (store schema 6 and later). A
+  forgotten episode is the exception: it is recorded after its own store removes it. Document writes
+  are not recorded. An audited batch takes at most 1024 deletes, each counting twice toward the
+  4096-operation limit.
 - There is no automatic audit-key rotation: keep the old public keys that you trust. A compromised
   signing key can forge entries, and per-entry signatures do not detect deletion, truncation or
   reordering of otherwise valid records.

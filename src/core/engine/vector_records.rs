@@ -101,6 +101,12 @@ impl WarmCore {
             }
             actions.push((op, id));
         }
+        let deleted: Vec<String> = actions
+            .iter()
+            .filter(|(op, _)| *op == "delete")
+            .map(|(_, id)| id.clone())
+            .collect();
+        self.audit_deletes(&mut mutations, deleted.iter().map(String::as_str))?;
         let payload = self.transaction_payload(&mutations)?;
         ensure!(
             payload.len() <= MAX_TRANSACTION_BYTES,
@@ -142,6 +148,8 @@ impl WarmCore {
             }
             Ok(outcomes)
         })?;
+        // Delivery moves the revision, so the caller's next `if_revision` must name the later one.
+        let revision = revision + self.finish_deletes(deleted.iter().map(String::as_str))?;
         Ok(VectorRecordMutationResult {
             revision: self.vector_record_revision(revision),
             outcomes,

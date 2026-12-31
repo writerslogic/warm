@@ -225,6 +225,7 @@ impl Memory {
                 .with_experience_mut(|store| store.purge_episode(episode))
                 .map_err(experience_error)?
                 .map_err(experience_error)?;
+            self.core.record_external_delete(&forgotten[0])?;
         }
         Ok(ForgetReport {
             forgotten,

@@ -5,7 +5,16 @@ use anyhow::{ensure, Result};
 
 use super::{Mutation, WarmCore};
 use crate::core::audit::AuditOp;
-use crate::core::audit_effects::{AuditIntent, MAX_PENDING};
+use crate::core::audit_effects::{AuditIntent, DELIVERY_BATCH, MAX_PENDING};
+use crate::core::documents::{self, BatchTooLarge};
+
+/// A committed forget transaction.
+pub(crate) struct Forgotten {
+    /// Revisions the store moved by; a lower bound when delivery failed.
+    pub(crate) advanced: u64,
+    /// Why the records, durable in the journal, did not reach the audit log.
+    pub(crate) undelivered: Option<anyhow::Error>,
+}
 
 impl WarmCore {
     /// The configured audit signing public key, or None when signing is disabled.
@@ -108,12 +117,113 @@ impl WarmCore {
         }
     }
 
+    /// The most documents one [`Self::forget_memory_documents`] call accepts.
+    pub(crate) fn forget_batch(&self) -> usize {
+        if self.audits_durably() {
+            MAX_PENDING
+        } else {
+            super::memory_access::DELETE_BATCH
+        }
+    }
+
+    fn audits_durably(&self) -> bool {
+        self.config.security.audit_enabled && self.audit_effects.is_some()
+    }
+
+    /// Adds one pending delete record per id to a transaction. Pair with
+    /// [`Self::finish_deletes`] once it commits.
+    pub(super) fn audit_deletes<'a>(
+        &self,
+        mutations: &mut Vec<Mutation>,
+        ids: impl ExactSizeIterator<Item = &'a str>,
+    ) -> Result<()> {
+        if !self.audits_durably() || ids.len() == 0 {
+            return Ok(());
+        }
+        if ids.len() > MAX_PENDING || mutations.len() + ids.len() > documents::MAX_BATCH_ITEMS {
+            return Err(BatchTooLarge(
+                "an audited batch takes at most 1024 deletes, each counting twice toward 4096 operations",
+            )
+            .into());
+        }
+        if self.pending_audit_effects() + ids.len() > MAX_PENDING {
+            self.flush_audit()?;
+        }
+        mutations.extend(
+            ids.filter_map(|id| self.audit_intent(AuditOp::Delete, id))
+                .map(Mutation::AuditPending),
+        );
+        Ok(())
+    }
+
+    /// Delivers the records of committed deletes and returns how many revisions that took.
+    pub(super) fn finish_deletes<'a>(&self, ids: impl Iterator<Item = &'a str>) -> Result<u64> {
+        if self.audit_effects.is_some() {
+            return crate::core::error::after_commit("audit delivery", self.drain_audit());
+        }
+        for id in ids {
+            self.finish_audit(AuditOp::Delete, id)?;
+        }
+        Ok(0)
+    }
+
+    /// Records a delete that another store made durable outside the journal.
+    pub(crate) fn record_external_delete(&self, id: &str) -> Result<()> {
+        if let Some(intent) = self.audit_intent(AuditOp::Delete, id) {
+            self.commit(&[Mutation::AuditPending(intent)])?;
+        }
+        self.finish_audit(AuditOp::Delete, id)
+    }
+
+    /// Deletes `ids` in one transaction if the store is still at `revision`, with one audit
+    /// record per document committed in that transaction. `None`, with nothing deleted, when
+    /// the caller must plan again.
+    pub(crate) fn forget_memory_documents(
+        &self,
+        ids: &[String],
+        revision: u64,
+    ) -> Result<Option<Forgotten>> {
+        ensure!(
+            ids.len() <= self.forget_batch(),
+            "too many documents in one forget transaction"
+        );
+        let mut mutations: Vec<Mutation> = ids
+            .iter()
+            .map(|id| Mutation::DeleteDocument { id: id.clone() })
+            .collect();
+        self.audit_deletes(&mut mutations, ids.iter().map(String::as_str))?;
+        let payload = super::document_batch::serialize_transaction(self, &mutations)?;
+        crate::core::audit_effects::crash_point("before_commit");
+        if !self.commit_serialized_if_revision(&mutations, &payload, revision)? {
+            return Ok(None);
+        }
+        crate::core::audit_effects::crash_point("committed");
+        Ok(Some(
+            match self.finish_deletes(ids.iter().map(String::as_str)) {
+                Ok(delivered) => Forgotten {
+                    advanced: 1 + delivered,
+                    undelivered: None,
+                },
+                Err(error) => Forgotten {
+                    advanced: 1,
+                    undelivered: Some(error),
+                },
+            },
+        ))
+    }
+
     /// Deliver committed audit records without repeating their business operations.
     /// Schema 6 persists these records with the mutation and resumes delivery on open.
     /// Earlier schemas have no recoverable delivery queue.
     pub fn flush_audit(&self) -> Result<()> {
+        self.drain_audit().map(|_| ())
+    }
+
+    /// Delivers the pending records and returns how many transactions acknowledged them, each of
+    /// which advances the store revision by one.
+    fn drain_audit(&self) -> Result<u64> {
         let Some(stream) = &self.audit_effects else {
-            return Ok(());
+            return Ok(0);
         };
         let _delivery = self.audit_delivery.maintenance();
         let Some(target) = self
@@ -123,21 +233,33 @@ impl WarmCore {
             .map(AuditIntent::id)
             .transpose()?
         else {
-            return Ok(());
+            return Ok(0);
         };
+        let mut commits = 0;
         loop {
-            let intent = self
-                .audit_pending
-                .read()
-                .front()
-                .cloned()
-                .ok_or_else(|| anyhow::anyhow!("audit delivery queue lost its target"))?;
-            let id = intent.id()?;
-            stream.deliver(&intent)?;
-            self.commit(&[Mutation::AuditAcknowledged { id }])?;
+            let mut batch: Vec<AuditIntent> = Vec::new();
+            for intent in self.audit_pending.read().iter().take(DELIVERY_BATCH) {
+                batch.push(intent.clone());
+                if intent.id()? == target {
+                    break;
+                }
+            }
+            ensure!(!batch.is_empty(), "audit delivery queue lost its target");
+            let ids = batch
+                .iter()
+                .map(AuditIntent::id)
+                .collect::<Result<Vec<_>>>()?;
+            stream.deliver(&batch)?;
+            let done = ids.last() == Some(&target);
+            let acknowledged: Vec<_> = ids
+                .into_iter()
+                .map(|id| Mutation::AuditAcknowledged { id })
+                .collect();
+            self.commit(&acknowledged)?;
             crate::core::audit_effects::crash_point("acknowledged");
-            if id == target {
-                return Ok(());
+            commits += 1;
+            if done {
+                return Ok(commits);
             }
         }
     }
@@ -211,7 +333,10 @@ mod tests {
             },
             Mutation::AuditPending(intent.clone()),
         ])?;
-        core.audit_effects.as_ref().unwrap().deliver(&intent)?;
+        core.audit_effects
+            .as_ref()
+            .unwrap()
+            .deliver(std::slice::from_ref(&intent))?;
         drop(core);
         let core = open(dir.path())?;
         assert_eq!(core.audit_since(0)?, vec![intent.0]);
@@ -537,6 +662,205 @@ mod tests {
         entries[1].verify_signature(&replacement)?;
         assert!(entries[1].verify_signature(&old_key).is_err());
         assert!(!dir.path().join("hms_signing.key").exists());
+        Ok(())
+    }
+
+    fn memory_with(path: &Path, ids: impl Iterator<Item = String>) -> Result<crate::Memory> {
+        let memory = crate::Memory::new(std::sync::Arc::new(open(path)?));
+        let facts = ids
+            .map(|id| crate::core::memory_api::RememberInput {
+                text: format!("note {id}"),
+                id: Some(id),
+                ..Default::default()
+            })
+            .collect::<Vec<_>>();
+        memory.remember_many(facts)?;
+        Ok(memory)
+    }
+
+    fn forget(memory: &crate::Memory, ids: Vec<String>) -> Result<Vec<String>> {
+        let options = crate::core::memory_api::ForgetOptions {
+            purge: false,
+            ..Default::default()
+        };
+        Ok(memory
+            .forget(&crate::core::memory_api::ForgetScope::Ids { ids }, &options)?
+            .forgotten)
+    }
+
+    #[test]
+    fn forgetting_records_each_fact_once_across_transactions() -> Result<()> {
+        for count in [MAX_PENDING - 1, MAX_PENDING, MAX_PENDING + 1] {
+            let dir = tempfile::tempdir()?;
+            let ids: Vec<String> = (0..count).map(|n| format!("f{n:05}")).collect();
+            let kept = std::iter::once("kept".to_string());
+            let memory = memory_with(dir.path(), ids.iter().cloned().chain(kept))?;
+            assert_eq!(forget(&memory, ids.clone())?, ids);
+            assert!(forget(&memory, ids.clone())?.is_empty());
+            let entries = memory.core().audit_since(0)?;
+            let logged: Vec<_> = entries.iter().map(|entry| entry.id_hash).collect();
+            let expected: Vec<_> = ids
+                .iter()
+                .map(|id| crate::core::security::hash_id(id))
+                .collect();
+            assert_eq!(logged, expected);
+            assert!(entries.iter().all(|entry| entry.op == AuditOp::Delete));
+            assert_eq!(memory.core().pending_audit_effects(), 0);
+            assert!(memory.get("kept")?.is_some());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn every_delete_path_is_recorded() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let memory = memory_with(dir.path(), ["a", "b"].map(String::from).into_iter())?;
+        let core = memory.core();
+        assert!(core.delete_document("a")?);
+        core.write_batch(vec![crate::BatchOp::Delete { id: "b".into() }])?;
+        core.record_external_delete("episode:c")?;
+        let logged: Vec<_> = core.audit_since(0)?.iter().map(|e| e.id_hash).collect();
+        assert_eq!(
+            logged,
+            ["a", "b", "episode:c"].map(crate::core::security::hash_id)
+        );
+        for (count, accepted) in [
+            (MAX_PENDING - 1, true),
+            (MAX_PENDING, true),
+            (MAX_PENDING + 1, false),
+        ] {
+            let ops = (0..count)
+                .map(|n| crate::BatchOp::Delete { id: n.to_string() })
+                .collect();
+            match core.write_batch(ops) {
+                Ok(_) => assert!(accepted, "{count}"),
+                Err(error) => assert!(!accepted && error.is::<BatchTooLarge>(), "{error:#}"),
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_delivery_still_erases_the_text() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let secret = "zanzibar9271";
+        {
+            let memory = memory_with(dir.path(), std::iter::once(secret.into()))?;
+            memory.core().flush()?;
+        }
+        let holds_secret = || -> Result<bool> {
+            for entry in walk(dir.path())? {
+                let bytes = std::fs::read(entry)?;
+                if bytes.windows(secret.len()).any(|w| w == secret.as_bytes()) {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        };
+        assert!(holds_secret()?);
+        let mut core = open(dir.path())?;
+        core.audit_effects
+            .as_mut()
+            .unwrap()
+            .make_read_only(dir.path())?;
+        let memory = crate::Memory::new(std::sync::Arc::new(core));
+        let scope = crate::core::memory_api::ForgetScope::Ids {
+            ids: vec![secret.into()],
+        };
+        let options = crate::core::memory_api::ForgetOptions {
+            synchronous: true,
+            ..Default::default()
+        };
+        assert!(memory.forget(&scope, &options).is_err());
+        assert!(!holds_secret()?);
+        drop(memory);
+        let logged = open(dir.path())?.audit_since(0)?;
+        assert!(logged
+            .iter()
+            .any(|e| e.id_hash == crate::core::security::hash_id(secret)));
+        Ok(())
+    }
+
+    fn walk(dir: &Path) -> Result<Vec<std::path::PathBuf>> {
+        let mut files = Vec::new();
+        for entry in std::fs::read_dir(dir)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                files.extend(walk(&path)?);
+            } else {
+                files.push(path);
+            }
+        }
+        Ok(files)
+    }
+
+    #[test]
+    fn a_forget_whose_delivery_failed_is_logged_on_the_next_open() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        drop(memory_with(dir.path(), std::iter::once("lost".into()))?);
+        let mut core = open(dir.path())?;
+        core.audit_effects
+            .as_mut()
+            .unwrap()
+            .make_read_only(dir.path())?;
+        let memory = crate::Memory::new(std::sync::Arc::new(core));
+        let error = forget(&memory, vec!["lost".into()]).unwrap_err();
+        assert!(error.is::<crate::CommittedMutationError>(), "{error:#}");
+        assert!(memory.get("lost")?.is_none());
+        drop(memory);
+        assert_eq!(open(dir.path())?.audit_since(0)?.len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn forget_crash_child() -> Result<()> {
+        let Ok(path) = std::env::var("WARM_FORGET_CRASH_STORE") else {
+            return Ok(());
+        };
+        let memory = crate::Memory::new(std::sync::Arc::new(open(Path::new(&path))?));
+        forget(&memory, vec!["a".into(), "b".into()])?;
+        panic!("crash point was not reached");
+    }
+
+    #[test]
+    fn a_crash_never_separates_a_forgotten_fact_from_its_record() -> Result<()> {
+        for phase in [
+            "before_commit",
+            "committed",
+            "written",
+            "synced",
+            "acknowledged",
+        ] {
+            let dir = tempfile::tempdir()?;
+            drop(memory_with(
+                dir.path(),
+                ["a", "b"].map(String::from).into_iter(),
+            )?);
+            let status = std::process::Command::new(std::env::current_exe()?)
+                .args([
+                    "--exact",
+                    "core::engine::audit_delivery::tests::forget_crash_child",
+                    "--nocapture",
+                ])
+                .env("WARM_FORGET_CRASH_STORE", dir.path())
+                .env("WARM_AUDIT_CRASH_AT", phase)
+                .output()?;
+            assert_eq!(
+                status.status.code(),
+                Some(85),
+                "{phase}: {}",
+                String::from_utf8_lossy(&status.stderr)
+            );
+            for _ in 0..2 {
+                let core = open(dir.path())?;
+                let deleted = ["a", "b"]
+                    .iter()
+                    .filter(|id| !core.has_document(id))
+                    .count();
+                assert_eq!(deleted, if phase == "before_commit" { 0 } else { 2 });
+                assert_eq!(core.audit_since(0)?.len(), deleted, "{phase}");
+            }
+        }
         Ok(())
     }
 }

@@ -14,6 +14,9 @@ use super::durable_file::{
 };
 
 pub(crate) const MAX_PENDING: usize = 1024;
+/// Records one delivery appends under a single sync. They fit in 4 KiB, which keeps the span a
+/// power loss can tear about as small as for a single record.
+pub(crate) const DELIVERY_BATCH: usize = 32;
 pub(crate) const FILE_NAME: &str = "audit.effects.bin";
 pub(crate) const MAGIC: &[u8; 8] = b"WARMAU02";
 pub(crate) const RECORD_SIZE: usize = 16 + ENTRY_SIZE + 4;
@@ -178,30 +181,57 @@ impl AuditEffectStream {
         AuditIntent::decode(&bytes).map(Some)
     }
 
-    /// The drainer stops before another delivery if acknowledgement fails, so only the last record can be pending.
-    pub(crate) fn deliver(&self, intent: &AuditIntent) -> Result<()> {
-        let bytes = intent.encode()?;
+    /// Appends `intents`, skipping the leading ones an interrupted delivery already wrote. The
+    /// drainer retries a failed batch before any other, so those are the last records on file.
+    pub(crate) fn deliver(&self, intents: &[AuditIntent]) -> Result<()> {
+        ensure!(
+            (1..=DELIVERY_BATCH).contains(&intents.len()),
+            "audit delivery requires 1..={DELIVERY_BATCH} records"
+        );
         let length = self.repair_tail()?;
-        if let Some(last) = self.last(length)? {
-            if last.id()? == intent.id()? {
-                ensure!(
-                    last == *intent,
-                    "audit effect identity has conflicting payloads"
-                );
-                self.sync()?;
-                self.published_len.store(length, Ordering::Release);
-                return Ok(());
-            }
+        let written = self.already_written(intents, length)?;
+        let mut bytes = Vec::with_capacity((intents.len() - written) * RECORD_SIZE);
+        for intent in &intents[written..] {
+            bytes.extend_from_slice(&intent.encode()?);
         }
         let next = length
-            .checked_add(RECORD_SIZE as u64)
+            .checked_add(bytes.len() as u64)
             .context("audit effect file length overflow")?;
-        positioned_write(&self.file, &bytes, length).context("appending audit effect")?;
+        if !bytes.is_empty() {
+            positioned_write(&self.file, &bytes, length).context("appending audit effects")?;
+        }
         crash_point("written");
         self.sync()?;
         crash_point("synced");
         self.published_len.store(next, Ordering::Release);
         Ok(())
+    }
+
+    /// How many of `intents`, from the first, are the last records of the file.
+    fn already_written(&self, intents: &[AuditIntent], length: u64) -> Result<usize> {
+        let records = (length - MAGIC.len() as u64) / RECORD_SIZE as u64;
+        let count = records.min(intents.len() as u64) as usize;
+        let mut bytes = vec![0; count * RECORD_SIZE];
+        let start = length - bytes.len() as u64;
+        positioned_read(&self.file, &mut bytes, start)?;
+        let tail = bytes
+            .as_chunks::<RECORD_SIZE>()
+            .0
+            .iter()
+            .map(AuditIntent::decode)
+            .collect::<Result<Vec<_>>>()?;
+        let first = intents[0].id()?;
+        let Some(start) = tail
+            .iter()
+            .position(|record| record.0.effect_id == Some(first))
+        else {
+            return Ok(0);
+        };
+        ensure!(
+            tail[start..] == intents[..count - start],
+            "audit effect identity has conflicting payloads"
+        );
+        Ok(count - start)
     }
 
     pub(crate) fn entries_since(&self, timestamp_ms: u64) -> Result<Vec<AuditEntry>> {
@@ -244,7 +274,7 @@ mod tests {
         let intent = AuditIntent::prepare(AuditOp::Memorize, "document", None);
         for _ in 0..3 {
             let stream = AuditEffectStream::open(dir.path())?;
-            stream.deliver(&intent)?;
+            stream.deliver(std::slice::from_ref(&intent))?;
             assert_eq!(stream.entries_since(0)?, vec![intent.0.clone()]);
             assert_eq!(
                 stream.file.metadata()?.len(),
@@ -263,8 +293,8 @@ mod tests {
         second.0.effect_id = Some([0x55; 16]);
         assert_ne!(first.id()?, second.id()?);
         assert_eq!(first.0.to_bytes(), second.0.to_bytes());
-        stream.deliver(&first)?;
-        stream.deliver(&second)?;
+        stream.deliver(std::slice::from_ref(&first))?;
+        stream.deliver(std::slice::from_ref(&second))?;
         assert_eq!(stream.entries_since(0)?.len(), 2);
         Ok(())
     }
@@ -274,10 +304,10 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let stream = AuditEffectStream::open(dir.path())?;
         let original = AuditIntent::prepare(AuditOp::Memorize, "original", None);
-        stream.deliver(&original)?;
+        stream.deliver(std::slice::from_ref(&original))?;
         let mut conflict = original.clone();
         conflict.0.id_hash[0] ^= 1;
-        assert!(stream.deliver(&conflict).is_err());
+        assert!(stream.deliver(std::slice::from_ref(&conflict)).is_err());
         let mut bytes = original.encode()?;
         bytes[16] ^= 1;
         positioned_write(&stream.file, &bytes, MAGIC.len() as u64)?;
@@ -295,7 +325,7 @@ mod tests {
             let intent = AuditIntent::prepare(AuditOp::Compact, "", None);
             let bytes = intent.encode()?.repeat(2);
             positioned_write(&stream.file, &bytes[..length], MAGIC.len() as u64)?;
-            stream.deliver(&intent)?;
+            stream.deliver(std::slice::from_ref(&intent))?;
             assert_eq!(stream.entries_since(0)?, vec![intent.0]);
             assert_eq!(
                 stream.file.metadata()?.len(),
@@ -326,8 +356,8 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let stream = AuditEffectStream::open(dir.path())?;
         let intent = AuditIntent::prepare(AuditOp::Memorize, "first", None);
-        stream.deliver(&intent)?;
-        stream.deliver(&AuditIntent::prepare(AuditOp::Delete, "second", None))?;
+        stream.deliver(std::slice::from_ref(&intent))?;
+        stream.deliver(&[AuditIntent::prepare(AuditOp::Delete, "second", None)])?;
         let mut bytes = intent.encode()?;
         bytes[16] ^= 1;
         positioned_write(&stream.file, &bytes, MAGIC.len() as u64)?;
@@ -385,6 +415,42 @@ mod tests {
         assert!(signer
             .verify(&altered.0.signable_bytes(), &altered.0.signature)
             .is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_torn_batch_is_completed_without_repeating_a_record() -> Result<()> {
+        let batch: Vec<_> = (0..DELIVERY_BATCH)
+            .map(|n| AuditIntent::prepare(AuditOp::Delete, &n.to_string(), None))
+            .collect();
+        let whole = batch
+            .iter()
+            .map(|intent| intent.encode().map(|bytes| bytes.to_vec()))
+            .collect::<Result<Vec<_>>>()?
+            .concat();
+        for cut in (0..=DELIVERY_BATCH)
+            .flat_map(|n| [n * RECORD_SIZE, n * RECORD_SIZE + 1])
+            .filter(|cut| *cut <= whole.len())
+        {
+            for earlier in [0, 3] {
+                let dir = tempfile::tempdir()?;
+                let stream = AuditEffectStream::open(dir.path())?;
+                let mut expected = Vec::new();
+                for n in 0..earlier {
+                    let intent = AuditIntent::prepare(AuditOp::Memorize, &n.to_string(), None);
+                    stream.deliver(std::slice::from_ref(&intent))?;
+                    expected.push(intent.0);
+                }
+                let end = stream.file.metadata()?.len();
+                positioned_write(&stream.file, &whole[..cut], end)?;
+                drop(stream);
+                let stream = AuditEffectStream::open(dir.path())?;
+                stream.deliver(&batch)?;
+                stream.deliver(&batch)?;
+                expected.extend(batch.iter().map(|intent| intent.0.clone()));
+                assert_eq!(stream.entries_since(0)?, expected, "{cut} bytes");
+            }
+        }
         Ok(())
     }
 }

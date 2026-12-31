@@ -1013,7 +1013,8 @@ impl WarmCore {
         validate_id(id)?;
         // The store answers for a checkpoint it is served from without being rebuilt.
         let exists = self.documents.read().contains_key(id);
-        self.commit(&[Mutation::DeleteDocument { id: id.into() }])?;
+        let mutations = vec![Mutation::DeleteDocument { id: id.into() }];
+        self.commit_audited(mutations, crate::core::audit::AuditOp::Delete, id)?;
         Ok(exists)
     }
 

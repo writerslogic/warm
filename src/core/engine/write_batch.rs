@@ -178,6 +178,14 @@ impl WarmCore {
                 _ => unreachable!("every memorize operation was prepared"),
             }
         }
+        let deleted: Vec<String> = mutations
+            .iter()
+            .filter_map(|mutation| match mutation {
+                Mutation::DeleteDocument { id } => Some(id.clone()),
+                _ => None,
+            })
+            .collect();
+        self.audit_deletes(&mut mutations, deleted.iter().map(String::as_str))?;
         mutations.extend(bookmark.map(|bookmark| Mutation::Bookmark(Arc::from(bookmark))));
         let payload = self.transaction_payload(&mutations)?;
         // All journal magics are the same length.
@@ -186,6 +194,7 @@ impl WarmCore {
         }
         self.commit_serialized(&mutations, &payload)?;
         drop((mutations, payload));
+        self.finish_deletes(deleted.iter().map(String::as_str))?;
         self.fold_if_over_budget();
         Ok(results)
     }

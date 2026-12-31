@@ -9,6 +9,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 `warm-sdk` 0.4.0 and `warm-mcp` 0.1.12 carry the client and MCP changes listed under 0.9.0.
 
+### Fixed
+
+- With auditing on, every delete call now writes audit records: `forget`, `delete_document`, batch
+  and vector-record deletes, and forgotten episodes. Records commit in the same transaction as the
+  deletion, except for episodes. An audited batch takes at most 1024 deletes.
+- `forget` erases the text even when the audit log cannot be written, then returns the error.
+
 ### Removed
 
 - The `fast` extra of the Python `warm-sdk`. `pip install "warm-sdk[fast]"` still installs the
