@@ -750,6 +750,10 @@ mod tests {
         }
         let holds_secret = || -> Result<bool> {
             for entry in walk(dir.path())? {
+                // Windows refuses reads of the lock file while the store is open.
+                if entry.ends_with(crate::core::store_lock::LOCK_FILE) {
+                    continue;
+                }
                 let bytes = std::fs::read(entry)?;
                 if bytes.windows(secret.len()).any(|w| w == secret.as_bytes()) {
                     return Ok(true);
