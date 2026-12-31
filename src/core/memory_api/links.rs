@@ -1,8 +1,8 @@
 // Copyright 2024-2026 WritersLogic Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Link following in recall: a hit that mentions an entity brings in the facts whose subject is
-//! that entity, so a question answered by several connected facts can get all of them even when
+//! Link following in recall: a hit that lists an entity, or names one in its text, brings in the
+//! facts whose subject is that entity, so a question answered by several connected facts can get all of them even when
 //! only the first shares words with it.
 //!
 //! Links are read off the live index at query time and nothing is stored, so correcting or
@@ -26,6 +26,10 @@ pub(super) const POOL: u32 = 200;
 const HUB: usize = 64;
 /// Facts read from the store by one recall, beyond those the search returned.
 const MAX_LOADED: usize = 512;
+/// Longest subject, in words, looked for in a fact's text.
+const MENTION_WORDS: usize = 8;
+/// Leading bytes of a fact's text read for subjects.
+const MENTION_BYTES: usize = 4096;
 
 struct Node {
     /// The search score, 0 for a fact the search did not return.
@@ -35,13 +39,59 @@ struct Node {
     result: Recalled,
 }
 
+/// Spans of `text` that are the subject of a stored fact, matched exactly on whole words. The
+/// longest name wins, so "New York City" does not also mention "New York".
+fn mentions<'a>(index: &Index, text: &'a str) -> Vec<&'a str> {
+    let cut = (0..=text.len().min(MENTION_BYTES))
+        .rev()
+        .find(|end| text.is_char_boundary(*end));
+    let text = &text[..cut.unwrap_or_default()];
+    let words: Vec<(usize, usize)> = text
+        .split_whitespace()
+        .map(|word| {
+            let start = word.as_ptr() as usize - text.as_ptr() as usize;
+            (start, start + word.len())
+        })
+        .collect();
+    let mut found = Vec::new();
+    let mut at = 0;
+    while at < words.len() {
+        let longest = MENTION_WORDS.min(words.len() - at);
+        let hit = (1..=longest).rev().find_map(|len| {
+            let span = text[words[at].0..words[at + len - 1].1]
+                .trim_matches(|c: char| !c.is_alphanumeric());
+            let owner = span
+                .strip_suffix("'s")
+                .or_else(|| span.strip_suffix("\u{2019}s"));
+            [Some(span), owner]
+                .into_iter()
+                .flatten()
+                .find(|name| {
+                    name.chars().nth(2).is_some()
+                        && name.chars().any(char::is_alphabetic)
+                        && index.subject_id_refs(name).next().is_some()
+                })
+                .map(|name| (name, len))
+        });
+        at += hit.map_or(1, |(name, len)| {
+            found.push(name);
+            len
+        });
+    }
+    found
+}
+
 fn targets(index: &Index, fact: &Recalled) -> Vec<String> {
+    let mut names: Vec<&str> = fact.entities.iter().map(String::as_str).collect();
+    names.extend(mentions(index, fact.text.as_deref().unwrap_or_default()));
+    names.sort_unstable();
+    names.dedup();
     let mut ids = Vec::new();
-    for entity in &fact.entities {
-        if fact.subject.as_ref() == Some(entity) {
+    for name in names {
+        if fact.subject.as_deref() == Some(name) {
             continue;
         }
-        let members: Vec<&str> = index.subject_id_refs(entity).take(HUB + 1).collect();
+        let members: Vec<&str> = index.subject_id_refs(name).take(HUB + 1).collect();
         if members.len() <= HUB {
             ids.extend(
                 members
@@ -80,7 +130,16 @@ impl Memory {
             .collect();
         let mut frontier: Vec<String> = order.iter().take(SEEDS).cloned().collect();
         let mut loaded = 0;
-        for _ in 0..ROUNDS {
+        for round in 1..=ROUNDS {
+            // Scores only rise, so an unsearched fact reached on the last round with less than
+            // the current `k`th best cannot be returned and need not be read.
+            let floor = if round == ROUNDS {
+                let mut best: Vec<f64> = nodes.values().flatten().map(|node| node.best).collect();
+                best.sort_by(|a, b| b.total_cmp(a));
+                k.checked_sub(1).and_then(|last| best.get(last).copied())
+            } else {
+                None
+            };
             // Ordered, so ties and the load bound resolve the same way every time.
             let mut reached: BTreeMap<String, (f64, String)> = BTreeMap::new();
             for from in &frontier {
@@ -91,7 +150,7 @@ impl Memory {
                 let linked = targets(&self.index.read(), &node.result);
                 for id in linked {
                     if !nodes.contains_key(&id) {
-                        if loaded == MAX_LOADED {
+                        if loaded == MAX_LOADED || floor.is_some_and(|floor| passed < floor) {
                             continue;
                         }
                         loaded += 1;
@@ -281,6 +340,67 @@ mod tests {
                 expected
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn a_subject_named_in_the_text_is_followed_without_entities() -> Result<()> {
+        for (text, subject, follows) in [
+            ("The film Solaris was directed by Ann Lee.", "Ann Lee", true),
+            (
+                "Solaris (film): \u{201c}Ann Lee\u{201d}, and others.",
+                "Ann Lee",
+                true,
+            ),
+            ("The Solaris film is Ann Lee's best.", "Ann Lee", true),
+            (
+                "The Solaris film is Ann Lee\u{2019}s best.",
+                "Ann Lee",
+                true,
+            ),
+            ("The Solaris film, by Ann Lee Smith.", "Ann Lee", true),
+            ("The Solaris film, by Joann Leeds.", "Ann Lee", false),
+            ("The Solaris film, by ann lee.", "Ann Lee", false),
+            ("The Solaris film of 1972.", "1972", false),
+            (
+                "Solaris film \u{65e5}\u{672c}\u{8a9e}.",
+                "\u{65e5}\u{672c}\u{8a9e}",
+                true,
+            ),
+        ] {
+            let dir = tempfile::tempdir()?;
+            let facts = vec![
+                fact("film", text, "Solaris", &[]),
+                fact("next", "Unrelated words.", subject, &[]),
+            ];
+            let found = found(&memory(dir.path(), facts)?, &follow())?;
+            assert_eq!(found.len(), if follows { 2 } else { 1 }, "{text}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn the_longest_name_wins_and_long_text_is_cut_on_a_character() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let long = format!("Solaris film {} Ann Lee", "\u{65e5}".repeat(MENTION_BYTES));
+        let facts = vec![
+            fact(
+                "film",
+                "The Solaris film opened in New York City.",
+                "Solaris",
+                &[],
+            ),
+            fact("long", &long, "Solaris film", &[]),
+            fact("city", "Unrelated words.", "New York City", &[]),
+            fact("state", "Unrelated words.", "New York", &[]),
+            fact("ann", "Unrelated words.", "Ann Lee", &[]),
+        ];
+        let mut ids: Vec<_> = found(&memory(dir.path(), facts)?, &follow())?
+            .into_iter()
+            .map(|r| r.0)
+            .collect();
+        ids.sort();
+        assert_eq!(ids, ["city", "film", "long"]);
         Ok(())
     }
 }

@@ -543,7 +543,7 @@
             "description": "Exact top-level metadata matches, as in document search."
           },
           "followLinks": {
-            "description": "Also ranks the facts whose subject is an entity of a top result, up to two links away;\noff by default. A result this raised names the fact that led to it in `linkedFrom`. It\nneeds facts stored with `subject` and `entities`, and does nothing with\n`minSemanticScore`.",
+            "description": "Also ranks the facts whose subject a top result lists in `entities` or names in its text,\nup to two links away; off by default. A result this raised names the fact that led to it\nin `linkedFrom`. It needs facts stored with a `subject`, and does nothing with\n`minSemanticScore`.",
             "type": [
               "boolean",
               "null"
@@ -2384,7 +2384,7 @@
             "description": "Exact top-level metadata matches, as in document search."
           },
           "followLinks": {
-            "description": "Also ranks the facts whose subject is an entity of a top result, up to two links away;\noff by default. A result this raised names the fact that led to it in `linkedFrom`. It\nneeds facts stored with `subject` and `entities`, and does nothing with\n`minSemanticScore`.",
+            "description": "Also ranks the facts whose subject a top result lists in `entities` or names in its text,\nup to two links away; off by default. A result this raised names the fact that led to it\nin `linkedFrom`. It needs facts stored with a `subject`, and does nothing with\n`minSemanticScore`.",
             "type": [
               "boolean",
               "null"

@@ -146,8 +146,8 @@ export interface RecallOptions {
   /** Default `relevance`. */
   order?: RecallOrder
   /**
-   * Also rank the facts whose `subject` is one of a top result's `entities`, up to two links
-   * away. Off by default.
+   * Also rank the facts whose `subject` a top result lists in `entities` or names in its text,
+   * up to two links away. Off by default.
    */
   followLinks?: boolean
 }

@@ -107,19 +107,26 @@ It keeps its own representation: turns written over MCP are not memory-API facts
 ### Following links
 
 `recall` with `followLinks: true` also ranks facts that connect to the top results. When a result
-lists an entity in `entities`, the facts whose `subject` is that entity are considered too, and the
-facts those lead to. This helps with questions that need several facts, such as "who is married to
-the director of Solaris?", where the second fact shares no word with the question.
+lists a name in `entities`, or its text contains it, the facts whose `subject` is that name are
+considered too, and the facts those lead to. This helps with questions that need several facts, such
+as "who is married to the director of Solaris?", where the second fact shares no word with the
+question.
 
-- It needs facts stored with `subject` and `entities`, spelled the same way. WARM does not extract
-  them from text (in Rust you can supply an entity extractor); without them nothing changes.
+- It needs facts stored with a `subject`; without one nothing changes. Names in text match a stored
+  subject exactly, capitals included, as whole words of at least three characters, up to eight words
+  long, in the first 4 KB. List other spellings, and names in text written without spaces, in
+  `entities`.
+- It is a trade. In tests on Wikipedia passages it found every needed passage in the top 10 for 8 to
+  43 more multi-step questions in 100. With embeddings it also lost 0.7 single-fact questions in 100
+  (interval 0.2 to 1.2); with word search alone there was no measurable loss. Turn it on
+  for connected questions.
 - A result raised by a link names the fact that led to it in `linkedFrom`. The link is a guess about
   relevance. The fact is one you stored, returned as you stored it.
 - Linked facts pass the same filters, time and history rules as other results, and count toward `k`
   or `tokenBudget`. Replaced and forgotten facts neither come back nor lead anywhere.
 - An entity with more than 64 facts, such as the user in a personal store, is not followed.
 - Nothing extra is stored. The search considers `candidateLimit` (default 200) candidates, so it
-  costs more than a plain recall.
+  costs milliseconds more than a plain recall.
 - `minSemanticScore` turns it off, because a linked fact has no semantic score.
 
 ### Token budget

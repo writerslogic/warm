@@ -12,8 +12,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 ### Added
 
 - `followLinks` recall option (`follow_links` in Python and Rust): also ranks the facts whose subject
-  is an entity of a top result, up to two links away, and names the fact that led there in
-  `linkedFrom`. Off by default.
+  a top result lists in `entities` or names in its text, up to two links away, and names the fact that
+  led there in `linkedFrom`. Off by default.
 
 ### Fixed
 
