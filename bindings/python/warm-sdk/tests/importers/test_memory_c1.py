@@ -6,6 +6,7 @@ The mocks implement the documented wire behavior and are driven by the vendors' 
 (`mem0.MemoryClient`, `zep_cloud.Zep`, `letta_client.Letta`). They prove protocol handling and
 mapping, not that a live service behaves identically."""
 
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -279,7 +280,10 @@ def test_mem0_oss_real_store_roundtrip_text_encoded(tmp_path, run, server, store
     assert hit[0]["text"] == "bob remembers fact 3"
     meta = hit[0]["metadata"]
     assert meta["topic"] == "t1" and meta["n"] == 3 and meta["user_id"] == "bob" and meta["hash"]
-    assert meta["warm_created_at"].startswith("2026-")  # mem0 stamps the add time with an offset; normalized to UTC
+    # mem0 stamps the add time with an offset; normalized to UTC
+    created = datetime.fromisoformat(meta["warm_created_at"])
+    assert created.utcoffset() == timedelta(0)
+    assert abs(datetime.now(timezone.utc) - created) < timedelta(hours=1)
 
 
 def test_mem0_oss_real_qdrant_carries_the_stored_embeddings(tmp_path, run):
