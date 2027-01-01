@@ -401,13 +401,18 @@ fn a_torn_append_keeps_the_documents_and_the_bookmark_together() {
         let (before, after) = (root.path().join("before"), root.path().join("after"));
         save(&open(&before, &config), 1, EncodeMode::Lexical);
         migrate_store(&before, &after).unwrap();
-        save(&open(&after, &config), 2, EncodeMode::Lexical);
+        // The first checksum byte can match the previous end marker.
+        let (start, end) = {
+            let core = open(&after, &config);
+            let start = core.journal_position().offset as usize;
+            save(&core, 2, EncodeMode::Lexical);
+            (start, core.journal_position().offset as usize)
+        };
+        assert!(start < end, "the batch wrote a frame");
         let segment = |store: &Path| store.join("vectors_data.bin/seg_0.bin");
         let old = std::fs::read(segment(&before)).unwrap();
         let new = std::fs::read(segment(&after)).unwrap();
-        let start = (0..old.len()).find(|&i| old[i] != new[i]).unwrap();
-        let stored = u32::from_le_bytes(new[start + 8..start + 12].try_into().unwrap());
-        let frame = &new[start..start + 16 + stored as usize];
+        let frame = &new[start..end];
         let cuts = (0..=frame.len()).filter(|c| *c < 24 || c + 24 > frame.len() || c % 11 == 0);
         for cut in cuts {
             let store = root.path().join(format!("cut-{cut}"));

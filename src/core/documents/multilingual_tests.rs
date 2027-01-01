@@ -44,6 +44,24 @@ fn one(analyzer: Analyzer, word: &str, stem: bool) -> String {
     terms.into_iter().next().unwrap()
 }
 
+/// Stores keep the stems they were written with, so a stemmer release that changes one
+/// makes existing documents unfindable by that word. rust-stemmers 2.0 changes each of these.
+#[test]
+fn stems_match_those_in_existing_stores() {
+    for (analyzer, word, stem) in [
+        (Analyzer::Legacy, "adding", "ad"),
+        (Analyzer::English, "internal", "intern"),
+        (Analyzer::Danish, "soccer", "soc"),
+        (Analyzer::Dutch, "above", "abov"),
+        (Analyzer::Finnish, "kitchen", "kitchen"),
+        (Analyzer::German, "aes", "aes"),
+        (Analyzer::Norwegian, "filters", "filt"),
+        (Analyzer::Swedish, "dataset", "dataset"),
+    ] {
+        assert_eq!(one(analyzer, word, true), stem, "{analyzer} {word:?}");
+    }
+}
+
 #[test]
 fn english_analyzer_folds_case_and_normalization() {
     for stem in [false, true] {

@@ -314,19 +314,17 @@ fn a_crash_at_every_byte_of_the_batch_frame_keeps_all_or_none() {
             seed(&core);
         }
         copy_dir(&before, &after);
-        {
+        // The first checksum byte can match the previous end marker.
+        let (start, end) = {
             let core = open(&after, &config).unwrap();
+            let start = core.journal_position().offset as usize;
             let results = core.write_batch(batch()).unwrap();
             assert_eq!(results.len(), 7);
-        }
-        let old = std::fs::read(segment(&before)).unwrap();
+            (start, core.journal_position().offset as usize)
+        };
+        assert!(start < end, "the batch wrote a frame");
         let new = std::fs::read(segment(&after)).unwrap();
-        let start = (0..old.len().min(new.len()))
-            .find(|&i| old[i] != new[i])
-            .expect("the batch wrote a frame");
-        let compressed =
-            u32::from_le_bytes(new[start + 8..start + 12].try_into().unwrap()) as usize;
-        let frame = &new[start..start + 16 + compressed];
+        let frame = &new[start..end];
 
         let reference = |store: &Path| snapshot(&open_reader(store, &config).unwrap());
         let none = reference(&before);
