@@ -841,8 +841,6 @@ static FRONT: [[u32; 8]; 256] = {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::documents::postings::CheckpointPacker;
-    use crate::core::documents::xorshift64;
 
     #[test]
     fn a_class_holds_no_shorter_word_count_than_its_edge() {
@@ -878,6 +876,9 @@ mod tests {
     #[cfg(target_arch = "x86_64")]
     #[test]
     fn wide_and_plain_passes_agree() {
+        use crate::core::documents::postings::CheckpointPacker;
+        use crate::core::documents::xorshift64;
+
         if !std::arch::is_x86_feature_detected!("avx2") {
             return;
         }
