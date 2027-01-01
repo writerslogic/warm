@@ -334,15 +334,14 @@ fn a_commit_caught_mid_write_is_invisible_until_it_is_whole() {
     }
     copy_dir(&store, &shadow);
     let shadow_writer = writer(&shadow).unwrap();
+    // The first checksum byte can match the previous end marker.
+    let start = shadow_writer.journal_position().offset as usize;
     commit_pair(&shadow_writer, 2).unwrap();
+    let end = shadow_writer.journal_position().offset as usize;
+    assert!(start < end, "the second commit wrote a frame");
 
-    let old = std::fs::read(segment(&store)).unwrap();
     let new = std::fs::read(segment(&shadow)).unwrap();
-    let start = (0..old.len().min(new.len()))
-        .find(|&i| old[i] != new[i])
-        .expect("the second commit wrote a frame");
-    let compressed = u32::from_le_bytes(new[start + 8..start + 12].try_into().unwrap()) as usize;
-    let frame = &new[start..start + 16 + compressed];
+    let frame = &new[start..end];
 
     let write_prefix = |len: usize| {
         let mut file = std::fs::OpenOptions::new()
