@@ -13,10 +13,13 @@ memory        Agent-memory-shaped: every session of the 100 LongMemEval_S dev qu
               questions are never read, except by `memory-selection`.
 memory-selection  100 of those 400 held-out questions (seed 20261114), development data for choosing
               settings; the remaining 300 stay unread.
+memory-m      Held-out LongMemEval_M session retrieval. Opt in only for the maintainer's release run.
 """
 
+import hashlib
 import json
 import random
+import re
 import urllib.request
 import zipfile
 
@@ -24,8 +27,11 @@ from .common import CACHE, ROOT
 
 DATA = CACHE / "competitive" / "data"
 BEIR_URL = "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/{name}.zip"
-LME_URL = ("https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/"
-           "98d7416c24c778c2fee6e6f3006e7a073259d48f/longmemeval_s_cleaned.json")
+LME_BASE = ("https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/"
+            "98d7416c24c778c2fee6e6f3006e7a073259d48f/")
+LME_URL = LME_BASE + "longmemeval_s_cleaned.json"
+LME_M_URL = LME_BASE + "longmemeval_m_cleaned.json"
+LME_M_SHA256 = "9d79e5524794a2e6900a3aa9cb7d9152c5a3e8319c9a87c25494ba1eacee495f"
 # arguana and scidocs publish only test qrels; the hybrid contract reads them once, at its evaluation run.
 BEIR_SPLITS = {"scifact": "train", "nfcorpus": "dev", "fiqa": "dev", "arguana": "test", "scidocs": "test"}
 MAX_WORDS = 4000
@@ -186,10 +192,50 @@ def memory(selection=False):
     raw = _fetch(LME_URL, CACHE / "downloads" / "longmemeval_s_cleaned.json")
     split = json.loads((ROOT / "benchmarks/public/longmemeval_split.json").read_text())
     dev = set(random.Random(SELECTION_SEED).sample(sorted(split["heldout"]), 100)) if selection else set(split["dev"])
+    name = "longmemeval-s-selection-sessions" if selection else "longmemeval-s-dev-sessions"
+    rows = (e for e in _questions(raw) if e["question_id"] in dev)
+    return _sessions(rows, folder, name, LME_URL)
+
+
+def _questions(path, block_size=4 << 20):
+    """Yield question objects from the JSON array without holding every history in memory."""
+    decoder = json.JSONDecoder()
+    prefix = re.compile(r"\s*([\[,])\s*")
+    separator, pending = "[", ""
+    with path.open(encoding="utf-8") as source:
+        while block := source.read(block_size):
+            pending += block
+            pos = 0
+            while match := prefix.match(pending, pos):
+                if match[1] != separator:
+                    raise ValueError("expected a LongMemEval question array")
+                try:
+                    entry, pos = decoder.raw_decode(pending, match.end())
+                except json.JSONDecodeError:
+                    break  # Retain only the unfinished question for the next read.
+                separator = ","
+                yield entry
+            pending = pending[pos:]
+    if separator == "[" or pending.strip() != "]":
+        raise ValueError("expected a non-empty LongMemEval question array")
+
+
+def memory_m():
+    folder = DATA / "text-memory-lme-m"
+    if (folder / "input.json").exists():
+        return folder
+    raw = _fetch(LME_M_URL, CACHE / "downloads" / "longmemeval_m_cleaned.json")
+    with raw.open("rb") as source:
+        if hashlib.file_digest(source, "sha256").hexdigest() != LME_M_SHA256:
+            raise ValueError(f"LongMemEval-M sha256 mismatch: {raw}")
+    # Abstention questions have no evidence location, even when the row lists session ids.
+    rows = (e for e in _questions(raw) if not e["question_id"].endswith("_abs"))
+    return _sessions(rows, folder, "longmemeval-m-sessions", LME_M_URL)
+
+
+def _sessions(rows, folder, name, source):
     sessions, queries, qrels = {}, [], {}
-    for entry in json.loads(raw.read_text()):
-        if entry["question_id"] not in dev:
-            continue
+    for entry in rows:
         answers = {s: 1 for s in entry["answer_session_ids"]}
         if not answers:
             continue
@@ -201,10 +247,15 @@ def memory(selection=False):
         qrels[entry["question_id"]] = answers
     documents = [_document(sid, text, len(sid) % 17) for sid, text in sessions.items()]
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "input.json").write_text(json.dumps({"documents": documents, "queries": queries}) + "\n")
     (folder / "qrels.json").write_text(json.dumps(qrels) + "\n")
-    (folder / "meta.json").write_text(json.dumps({"dataset": "longmemeval-s-selection-sessions" if selection else "longmemeval-s-dev-sessions", "documents": len(documents),
-                                                  "queries": len(queries), "truncated_words": MAX_WORDS, "source": LME_URL}) + "\n")
+    (folder / "meta.json").write_text(json.dumps({"dataset": name, "documents": len(documents),
+                                                  "queries": len(queries), "truncated_words": MAX_WORDS, "source": source}) + "\n")
+    # Stream the large corpus and publish the cache marker only after all three files are complete.
+    tmp = folder / "input.json.part"
+    with tmp.open("w", encoding="utf-8") as out:
+        json.dump({"documents": documents, "queries": queries}, out)
+        out.write("\n")
+    tmp.replace(folder / "input.json")
     return folder
 
 
@@ -218,4 +269,6 @@ def load(dataset):
         return memory()
     if dataset == "memory-selection":
         return memory(selection=True)
+    if dataset == "memory-m":
+        return memory_m()
     raise ValueError(f"unknown text dataset {dataset}")

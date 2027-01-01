@@ -23,6 +23,30 @@ when a 95% (Bonferroni-adjusted) percentile bootstrap interval of the ratio excl
 
 Retain the raw result with its hardware class, then regenerate the table and submit both.
 
+### LongMemEval-M session retrieval
+
+Reserve `memory-m` for the maintainer's single release run. Select settings on LongMemEval-S.
+No default suite loads M. With the comparator environments installed and settings frozen,
+run the lexical systems together from the repository root. Use a fresh output directory.
+
+```sh
+uv run --no-project --python 3.13 --with numpy==2.5.4 python benchmarks/competitive/quality_runs.py \
+    score --out ../lme-m-rankings memory-m warm-lexical-api sqlite-fts5 lucene
+```
+
+The loader downloads `longmemeval_m_cleaned.json` from the
+[pinned LongMemEval dataset](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/tree/98d7416c24c778c2fee6e6f3006e7a073259d48f)
+([MIT](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/blob/98d7416c24c778c2fee6e6f3006e7a073259d48f/README.md))
+and checks its SHA-256. Keep the data and per-query rankings out of Git.
+
+As with `memory`, each distinct session ID contributes one document to a shared corpus.
+Both loaders keep the first 4,000 whitespace-separated words per session, including
+speaker labels such as `user:` and `assistant:`. A session can still count as relevant
+even when truncation removes the answer before indexing.
+Relevant sessions come from `answer_session_ids`. M skips questions without relevant sessions
+and [abstentions](https://github.com/xiaowu0162/LongMemEval/blob/9e0b455f4ef0e2ab8f2e582289761153549043fc/README.md#L206) (`_abs`).
+Report retrieval recall separately from per-history question answering.
+
 [Moving from Chroma or LanceDB](migrating.md) covers when not to switch, and how to copy your data.
 
 ### JavaScript: WARM and Vectra

@@ -8,7 +8,8 @@ on development data.
   quality_runs.py diff  --out DIR  DATASET WARM_SYSTEM OTHER_SYSTEM   per-query table where OTHER is better
 
 DATASET is a `warm-bench` text dataset: `beir:<name>` (reported split), `beir:<name>:<split>` (any other split),
-`memory`, `memory-selection`. SYSTEM is a registry key (warm-lexical-api, sqlite-fts5, lucene) optionally followed by
+`memory`, `memory-selection`. Reserve `memory-m` for the maintainer's held-out release run.
+SYSTEM is a registry key (warm-lexical-api, sqlite-fts5, lucene) optionally followed by
 `+FLAG=VALUE,...`, extra `competitive_text` serve flags for WARM variants (the variant is part of the result name).
 Every system runs the same word-set OR queries the reported comparison uses.
 """
