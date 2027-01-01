@@ -431,16 +431,21 @@ impl Memory {
             return self.search_documents(query, options, semantic);
         }
         let k = options.k.unwrap_or(self.config.default_k);
+        let pool = k
+            .max(options.candidate_limit.unwrap_or(super::links::POOL))
+            .min(1000);
         let wide = RecallOptions {
-            k: Some(
-                k.max(options.candidate_limit.unwrap_or(super::links::POOL))
-                    .min(1000),
-            ),
+            k: Some(pool),
             ..options.clone()
         };
         // `k` itself is validated by the search; 0 must not be widened into a valid request.
         let hits = self.search_documents(query, if k == 0 { options } else { &wide }, semantic)?;
-        let mut results = self.follow_links(hits, options, k as usize)?;
+        // A fact the search left out scored no more than the last one it returned.
+        let unsearched = match hits.last() {
+            Some(last) if hits.len() == pool as usize => last.score,
+            _ => 0.0,
+        };
+        let mut results = self.follow_links(hits, unsearched, options, k as usize)?;
         if options.explain {
             let terms = query_terms(self.core.analyzer(), query);
             for result in results.iter_mut().filter(|r| r.explanation.is_none()) {
