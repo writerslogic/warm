@@ -16,7 +16,7 @@ packaging==26.3
     # via
     #   deprecation
     #   lancedb
-pyarrow==23.0.1
+pyarrow==26.0.1
     # via lancedb
 pydantic==2.14.1
     # via
