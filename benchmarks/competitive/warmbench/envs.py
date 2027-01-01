@@ -64,7 +64,7 @@ BASE = ["numpy==2.5.4"]
 # diskannpy 0.7.0 is built against NumPy 1.x.
 BASE_FOR = {"diskann": ["numpy==1.25.0"], "glass": ["numpy==2.2.6"], "ngt-qg": ["numpy==2.2.6"]}
 # Needed by the benchmark adapter only; excluded from the footprint.
-RUNTIME_EXTRA = {"duckdb": ["pyarrow==21.0.0"]}
+RUNTIME_EXTRA = {"duckdb": ["pyarrow==26.0.1"]}
 
 
 def write_inputs():

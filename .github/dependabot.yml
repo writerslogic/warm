@@ -29,6 +29,10 @@ updates:
     groups:
       rust-minor-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      # 2.0 changes stems in several languages, and existing stores have the old ones on disk.
+      - dependency-name: "rust-stemmers"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "uv"
     directory: "/"
