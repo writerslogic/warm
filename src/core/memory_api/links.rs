@@ -19,6 +19,8 @@ use super::{Index, Memory, RecallOptions, Recalled};
 const SEEDS: usize = 10;
 /// Links followed in a row.
 const ROUNDS: usize = 2;
+/// Most hits that linked facts cannot push out of the results; never more than half of them.
+const KEPT: usize = 5;
 /// Share of a fact's score that reaches the facts it links to.
 const DECAY: f64 = 0.4;
 /// Candidates searched, so that a linked fact keeps the score its own words earn.
@@ -33,8 +35,9 @@ const MENTION_WORDS: usize = 8;
 const MENTION_BYTES: usize = 4096;
 
 struct Node {
-    /// The search score, 0 for a fact the search did not return.
+    /// The search score, or what the caller gives a fact the search did not return.
     base: f64,
+    kept: bool,
     best: f64,
     from: Option<String>,
     result: Recalled,
@@ -129,18 +132,21 @@ fn targets(index: &Index, fact: &Recalled) -> Vec<String> {
 
 impl Memory {
     /// Re-ranks `hits`, best first, with the facts they link to and keeps the best `k`. A linked
-    /// fact passes the same filters as a hit.
+    /// fact passes the same filters as a hit, and starts from `unsearched` if it is not one.
     pub(super) fn follow_links(
         &self,
         hits: Vec<Recalled>,
+        unsearched: f64,
         options: &RecallOptions,
         k: usize,
     ) -> Result<Vec<Recalled>> {
         let mut order: Vec<String> = hits.iter().map(|hit| hit.id.clone()).collect();
         let mut nodes: HashMap<String, Option<Node>> = hits
             .into_iter()
-            .map(|result| {
+            .enumerate()
+            .map(|(rank, result)| {
                 let node = Node {
+                    kept: rank < KEPT.min(k / 2),
                     base: result.score,
                     best: result.score,
                     from: None,
@@ -171,13 +177,16 @@ impl Memory {
                 let linked = targets(&self.index.read(), &node.result);
                 for id in linked {
                     if !nodes.contains_key(&id) {
-                        if loaded == MAX_LOADED || floor.is_some_and(|floor| passed < floor) {
+                        if loaded == MAX_LOADED
+                            || floor.is_some_and(|floor| unsearched + passed < floor)
+                        {
                             continue;
                         }
                         loaded += 1;
                         let node = self.unsearched(&id, options)?.map(|result| Node {
-                            base: 0.0,
-                            best: 0.0,
+                            kept: false,
+                            base: unsearched,
+                            best: unsearched,
                             from: None,
                             result,
                         });
@@ -218,7 +227,12 @@ impl Memory {
             .filter_map(|id| nodes.remove(id).flatten())
             .collect();
         ranked.sort_by(|a, b| b.best.total_cmp(&a.best));
-        ranked.truncate(k);
+        let mut open = k.saturating_sub(ranked.iter().filter(|node| node.kept).count());
+        ranked.retain(|node| {
+            let free = !node.kept && open > 0;
+            open -= usize::from(free);
+            node.kept || free
+        });
         Ok(ranked
             .into_iter()
             .map(|node| Recalled {
@@ -360,6 +374,30 @@ mod tests {
                 found(&memory(dir.path(), facts)?, &options)?.len(),
                 expected
             );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn linked_facts_cannot_push_out_the_best_hits() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut facts = vec![chain().remove(0)];
+        for n in 0..4 {
+            facts.push(fact(&format!("n{n}"), "Unrelated.", "Ann", &[]));
+        }
+        let long = "about many other things, people and places ".repeat(20);
+        facts.push(fact("second", &format!("A film {long}"), "Other", &[]));
+        facts.push(fact("third", &format!("A film {long}{long}"), "More", &[]));
+        let memory = memory(dir.path(), facts)?;
+        for (k, kept) in [(2, false), (4, true), (5, true)] {
+            let options = RecallOptions {
+                k: Some(k),
+                ..follow()
+            };
+            let results = found(&memory, &options)?;
+            assert_eq!(results.len(), k as usize);
+            assert_eq!(results.iter().any(|(id, _)| id == "second"), kept, "k {k}");
+            assert!(results.iter().any(|(_, from)| from.is_some()), "k {k}");
         }
         Ok(())
     }

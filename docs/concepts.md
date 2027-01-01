@@ -123,9 +123,10 @@ question.
   tests.
 - List names in text written without spaces in `entities`.
 - It is a trade. In tests on Wikipedia passages it found every needed passage in the top 10 for 8 to
-  43 more multi-step questions in 100. With embeddings it also lost 0.7 single-fact questions in 100
-  (interval 0.2 to 1.2); with word search alone there was no measurable loss. Turn it on
+  45 more multi-step questions in 100. With embeddings it also lost about 0.4 single-fact questions
+  in 100 (interval: 0.9 lost to none); with word search alone there was no measurable loss. Turn it on
   for connected questions.
+- The best search results always stay: the first 5, or the first half of `k` if that is fewer.
 - A result raised by a link names the fact that led to it in `linkedFrom`. The link is a guess about
   relevance. The fact is one you stored, returned as you stored it.
 - Linked facts pass the same filters, time and history rules as other results, and count toward `k`
