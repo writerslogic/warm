@@ -131,15 +131,19 @@ question.
   net 0.15 in 100 (interval: 0.07 to 0.23), with embeddings and a 4,000-token budget. Other kinds of text, such
   as conversations, and recall with `rrf` fusion or a local reranking model were not tested.
 - The best search results always stay: seven in ten of the results, rounded up, and as many of any
-  number of results a token budget takes.
+  number of results a token budget takes. The best of them stays first. A linked fact can come after a
+  result with a lower `score`, so scores do not always descend.
 - A result raised by a link names the fact that led to it in `linkedFrom`. The link is a guess about
   relevance. The fact is one you stored, returned as you stored it.
 - Linked facts pass the same filters, time and history rules as other results, and count toward `k`
   or `tokenBudget`. Replaced and forgotten facts neither come back nor lead anywhere.
 - An entity with more than 64 facts, such as the user in a personal store, is not followed.
 - Nothing extra is stored. The search considers `candidateLimit` (default 200) candidates, which
-  added 0.8 to 1.4 ms to the median recall in the same test.
+  added 0.8 to 1.4 ms to the median recall in the same test. With embeddings, the wider search itself
+  gave up to 1 in 100 questions a different first result, no better or worse on average.
 - `minSemanticScore` turns it off, because a linked fact has no semantic score.
+- `explain()` without a `tokenBudget` describes the search before links are followed, so it can say
+  `retrieved: false` for a linked fact that `recall` returns.
 - The MCP server takes `subject`, `aliases` and `entities` on `remember`, and `follow_links` on
   `recall` and `search`, where it is off unless asked for. The first such recall after a write reads
   every memory's names again: about 7 ms in a store of 10,000 and 70 ms in one of 100,000.

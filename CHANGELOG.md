@@ -12,8 +12,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 Upgrading from 0.9:
 
 - `recall` returns facts linked to the top results by default, so stores whose facts have a `subject`
-  can see up to three in ten results replaced by linked facts. `followLinks: false` restores the old
-  results.
+  can see up to three in ten results replaced by linked facts, and scores that do not always descend.
+  `followLinks: false` restores the old results.
 - Rust code that builds `RememberInput`, `RecallOptions`, `Recalled` or `FactRecord` with a struct
   literal needs the new fields `aliases`, `follow_links` and `linked_from`.
 

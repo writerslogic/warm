@@ -52,7 +52,8 @@ fn kept(k: usize) -> usize {
 }
 
 /// An order of facts, given best first by their place in the search results, whose first `k` hold
-/// the best [`kept`] hits whatever `k` is: how many a token budget takes is not known here.
+/// the best [`kept`] hits whatever `k` is: the top hit stays first, and a token budget, which
+/// takes a number not known here, keeps the best ones.
 fn protected_order(ranks: &[usize]) -> Vec<usize> {
     let mut hits: Vec<usize> = (0..ranks.len())
         .filter(|&at| ranks[at] != usize::MAX)
@@ -262,16 +263,11 @@ impl Memory {
             open -= usize::from(free);
             node.rank < protected || free
         });
-        if options.token_budget.is_some() {
-            let ranks: Vec<usize> = ranked.iter().map(|node| node.rank).collect();
-            let mut nodes: Vec<Option<Node>> = ranked.into_iter().map(Some).collect();
-            ranked = protected_order(&ranks)
-                .into_iter()
-                .filter_map(|at| nodes[at].take())
-                .collect();
-        }
-        Ok(ranked
+        let ranks: Vec<usize> = ranked.iter().map(|node| node.rank).collect();
+        let mut nodes: Vec<Option<Node>> = ranked.into_iter().map(Some).collect();
+        Ok(protected_order(&ranks)
             .into_iter()
+            .filter_map(|at| nodes[at].take())
             .map(|node| Recalled {
                 score: node.best,
                 linked_from: node.from,
@@ -450,7 +446,7 @@ mod tests {
     }
 
     #[test]
-    fn every_prefix_of_a_budgeted_order_holds_the_best_hits() {
+    fn every_prefix_of_the_order_holds_the_best_hits() {
         assert_eq!(
             [1, 2, 3, 4, 5, 10, 20].map(kept),
             [1, 1, 2, 3, 4, 7, 14],

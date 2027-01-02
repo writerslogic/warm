@@ -1389,6 +1389,27 @@ mod tests {
             "invalid_argument"
         );
 
+        // A linked memory that outscores the top hit still comes after it.
+        for memory in [
+            json!({"id": "ferry", "text": "The harbor ferry leaves at noon with Cy Dahl."}),
+            json!({"id": "cy", "text": "Steers a harbor ferry each day at noon.", "subject": "Cy Dahl"}),
+            json!({"id": "fog", "text": "Fog closed the harbor to every boat in the bay all week."}),
+        ] {
+            run("remember", memory).unwrap();
+        }
+        for extra in [json!({}), json!({"token_budget": 1000})] {
+            let mut arguments = json!({"query": "harbor ferry leaves noon", "follow_links": true});
+            arguments
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().cloned().unwrap());
+            let hits = run("recall", arguments).unwrap()["results"].clone();
+            assert_eq!(hits[0]["memory"]["id"], "ferry");
+            assert_eq!(hits[1]["memory"]["id"], "cy");
+            assert_eq!(hits[1]["linked_from"], "ferry");
+            assert!(hits[1]["score"].as_f64() > hits[0]["score"].as_f64());
+        }
+
         let stored = run("get", json!({"id": "wed"})).unwrap()["memory"].clone();
         assert_eq!(stored["subject"], "Ann Lee");
         assert_eq!(stored["aliases"], json!(["Dr. Lee"]));

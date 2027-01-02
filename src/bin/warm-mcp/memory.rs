@@ -238,7 +238,8 @@ impl PackArgs {
 #[derive(Debug, Clone, Serialize)]
 pub struct Hit {
     pub memory: Memory,
-    /// Relative rank score in 0..=1 (top-normalized lexical and semantic blend), not a probability.
+    /// Relative rank score (top-normalized lexical and semantic blend), not a probability. In 0..=1
+    /// unless links are followed, which can raise it above 1 and out of descending order.
     pub score: f64,
     pub lexical_score: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
