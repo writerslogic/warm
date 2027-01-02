@@ -7,7 +7,7 @@ use anyhow::Result;
 use serde_json::{Map, Value};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use super::stamp::{stable_hash, Placement, Stamp, KEY};
+use super::stamp::{stable_hash, Names, Placement, Stamp, KEY};
 use super::types::*;
 use super::{FactView, IdConflict, Memory, MemoryError};
 use crate::core::documents::{chunk_document, DocumentInput};
@@ -73,6 +73,42 @@ fn label(value: &str, what: &str) -> Result<String> {
 fn push_unique(list: &mut Vec<String>, value: String) {
     if !list.contains(&value) {
         list.push(value);
+    }
+}
+
+fn check_entities(entities: &[String]) -> Result<()> {
+    check!(
+        entities.len() <= MAX_LABELS,
+        "at most {MAX_LABELS} entities"
+    );
+    Ok(())
+}
+
+impl Names {
+    /// Trims the names, drops repeats and checks their sizes.
+    pub fn new(subject: Option<&str>, aliases: &[String], entities: &[String]) -> Result<Self> {
+        let unique = |names: &[String], what: &str| {
+            let mut list = Vec::new();
+            for name in names {
+                push_unique(&mut list, label(name, what)?);
+            }
+            anyhow::Ok(list)
+        };
+        let names = Self {
+            subject: subject.map(|s| label(s, "subject")).transpose()?,
+            aliases: unique(aliases, "alias")?,
+            entities: unique(entities, "entity")?,
+        };
+        check!(
+            names.aliases.is_empty() || names.subject.is_some(),
+            "aliases need a subject"
+        );
+        check!(
+            names.aliases.len() <= MAX_LABELS,
+            "at most {MAX_LABELS} aliases"
+        );
+        check_entities(&names.entities)?;
+        Ok(names)
     }
 }
 
@@ -397,24 +433,15 @@ impl Memory {
             !user_metadata.contains_key(KEY),
             "metadata key {KEY:?} is reserved"
         );
-        let subject = input
-            .subject
-            .as_deref()
-            .map(|s| label(s, "subject"))
-            .transpose()?;
-        let mut aliases = Vec::new();
-        for alias in input.aliases.iter().flatten() {
-            push_unique(&mut aliases, label(alias, "alias")?);
-        }
-        check!(
-            aliases.is_empty() || input.subject.is_some(),
-            "aliases need a subject"
-        );
-        check!(aliases.len() <= MAX_LABELS, "at most {MAX_LABELS} aliases");
-        let mut entities = Vec::new();
-        for entity in input.entities.iter().flatten() {
-            push_unique(&mut entities, label(entity, "entity")?);
-        }
+        let Names {
+            subject,
+            aliases,
+            mut entities,
+        } = Names::new(
+            input.subject.as_deref(),
+            input.aliases.as_deref().unwrap_or_default(),
+            input.entities.as_deref().unwrap_or_default(),
+        )?;
         if let Some(extractor) = &self.entities {
             for entity in extractor.entities(&input.text) {
                 if let Ok(entity) = label(&entity, "entity") {
@@ -422,10 +449,7 @@ impl Memory {
                 }
             }
         }
-        check!(
-            entities.len() <= MAX_LABELS,
-            "at most {MAX_LABELS} entities"
-        );
+        check_entities(&entities)?;
         let mut explicit = Vec::new();
         for id in input.supersedes.iter().flatten() {
             check!(valid_id(id), "supersedes holds an invalid fact id");

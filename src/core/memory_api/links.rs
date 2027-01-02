@@ -15,12 +15,13 @@ use anyhow::Result;
 use super::index::{fold_words, name_key};
 use super::{Index, Memory, RecallOptions, Recalled};
 
-/// Highest-scoring hits whose links are followed.
-const SEEDS: usize = 10;
+/// Highest-scoring facts whose links are followed, in each round.
+const FOLLOWED: usize = 10;
 /// Links followed in a row.
 const ROUNDS: usize = 2;
-/// Most hits that linked facts cannot push out of the results; never more than half of them.
-const KEPT: usize = 5;
+/// Smallest `k` whose recall follows links unasked. Below it a linked fact takes too large a share
+/// of the results from questions one fact answers.
+pub(super) const DEFAULT_MIN_K: u32 = 4;
 /// Share of a fact's score that reaches the facts it links to.
 const DECAY: f64 = 0.4;
 /// Candidates searched, so that a linked fact keeps the score its own words earn.
@@ -37,10 +38,44 @@ const MENTION_BYTES: usize = 4096;
 struct Node {
     /// The search score, or what the caller gives a fact the search did not return.
     base: f64,
-    kept: bool,
+    /// Place in the search results, past the end for a fact the search did not return.
+    rank: usize,
     best: f64,
     from: Option<String>,
     result: Recalled,
+}
+
+/// The best hits of `k` that linked facts cannot push out: seven in ten, with one place left open
+/// whenever there is more than one.
+fn kept(k: usize) -> usize {
+    (k * 7).div_ceil(10).min(k.saturating_sub(1)).max(1)
+}
+
+/// An order of facts, given best first by their place in the search results, whose first `k` hold
+/// the best [`kept`] hits whatever `k` is: how many a token budget takes is not known here.
+fn protected_order(ranks: &[usize]) -> Vec<usize> {
+    let mut hits: Vec<usize> = (0..ranks.len())
+        .filter(|&at| ranks[at] != usize::MAX)
+        .collect();
+    hits.sort_by_key(|&at| ranks[at]);
+    let mut taken = vec![false; ranks.len()];
+    let mut order = Vec::with_capacity(ranks.len());
+    let (mut hit, mut best) = (0, 0);
+    while order.len() < ranks.len() {
+        while hits.get(hit).is_some_and(|&at| taken[at]) {
+            hit += 1;
+        }
+        while taken[best] {
+            best += 1;
+        }
+        let at = match hits.get(hit) {
+            Some(&at) if hit < kept(order.len() + 1) => at,
+            _ => best,
+        };
+        taken[at] = true;
+        order.push(at);
+    }
+    order
 }
 
 /// Subjects that `text` names. The longest name wins, so "New York City" does not also mention
@@ -146,7 +181,7 @@ impl Memory {
             .enumerate()
             .map(|(rank, result)| {
                 let node = Node {
-                    kept: rank < KEPT.min(k / 2),
+                    rank,
                     base: result.score,
                     best: result.score,
                     from: None,
@@ -155,84 +190,86 @@ impl Memory {
                 (node.result.id.clone(), Some(node))
             })
             .collect();
-        let mut frontier: Vec<String> = order.iter().take(SEEDS).cloned().collect();
+        let mut frontier: Vec<String> = order.iter().take(FOLLOWED).cloned().collect();
         let mut loaded = 0;
         for round in 1..=ROUNDS {
-            // Scores only rise, so an unsearched fact reached on the last round with less than
-            // the current `k`th best cannot be returned and need not be read.
-            let floor = if round == ROUNDS {
-                let mut best: Vec<f64> = nodes.values().flatten().map(|node| node.best).collect();
-                best.sort_by(|a, b| b.total_cmp(a));
-                k.checked_sub(1).and_then(|last| best.get(last).copied())
-            } else {
-                None
-            };
             // Ordered, so ties and the load bound resolve the same way every time.
             let mut reached: BTreeMap<String, (f64, String)> = BTreeMap::new();
-            for from in &frontier {
-                let Some(Some(node)) = nodes.get(from) else {
+            for from in frontier.drain(..) {
+                let Some(Some(node)) = nodes.get(&from) else {
                     continue;
                 };
                 let passed = DECAY * node.best;
-                let linked = targets(&self.index.read(), &node.result);
-                for id in linked {
-                    if !nodes.contains_key(&id) {
-                        if loaded == MAX_LOADED
-                            || floor.is_some_and(|floor| unsearched + passed < floor)
-                        {
-                            continue;
-                        }
-                        loaded += 1;
-                        let node = self.unsearched(&id, options)?.map(|result| Node {
-                            kept: false,
-                            base: unsearched,
-                            best: unsearched,
-                            from: None,
-                            result,
-                        });
-                        if node.is_some() {
-                            order.push(id.clone());
-                        }
-                        nodes.insert(id.clone(), node);
-                    }
-                    let Some(Some(target)) = nodes.get(&id) else {
-                        continue;
+                for id in targets(&self.index.read(), &node.result) {
+                    let (base, best) = match nodes.get(&id) {
+                        Some(Some(target)) => (target.base, target.best),
+                        Some(None) => continue,
+                        // Worth returning in an open place even when its link passes on nothing.
+                        None => (unsearched, f64::NEG_INFINITY),
                     };
-                    let score = target.base + passed;
-                    let known = reached.get(&id).map_or(target.best, |(best, _)| *best);
-                    if score > known {
+                    let score = base + passed;
+                    if score > reached.get(&id).map_or(best, |(best, _)| *best) {
                         reached.insert(id, (score, from.clone()));
                     }
                 }
             }
-            for (id, (score, from)) in &reached {
-                if let Some(Some(node)) = nodes.get_mut(id) {
-                    node.best = *score;
-                    node.from = Some(from.clone());
+            // Scores only rise, so a fact below the current `k`th best cannot be returned.
+            let mut best: Vec<f64> = nodes.values().flatten().map(|node| node.best).collect();
+            best.sort_by(|a, b| b.total_cmp(a));
+            let floor = k.checked_sub(1).and_then(|last| best.get(last).copied());
+            let mut reached: Vec<(String, (f64, String))> = reached.into_iter().collect();
+            reached.sort_by(|(_, (a, _)), (_, (b, _))| b.total_cmp(a));
+            for (id, (score, from)) in reached {
+                let leads = round < ROUNDS && frontier.len() < FOLLOWED;
+                if !leads && floor.is_some_and(|floor| score < floor) {
+                    break;
+                }
+                if !nodes.contains_key(&id) {
+                    if loaded == MAX_LOADED {
+                        continue;
+                    }
+                    loaded += 1;
+                    let node = self.unsearched(&id, options)?.map(|result| Node {
+                        rank: usize::MAX,
+                        base: unsearched,
+                        best: unsearched,
+                        from: None,
+                        result,
+                    });
+                    if node.is_some() {
+                        order.push(id.clone());
+                    }
+                    nodes.insert(id.clone(), node);
+                }
+                if let Some(Some(node)) = nodes.get_mut(&id) {
+                    node.best = score;
+                    node.from = Some(from);
+                    if leads {
+                        frontier.push(id);
+                    }
                 }
             }
-            frontier = reached.into_keys().collect();
-            frontier.sort_by(|a, b| {
-                let best = |id| {
-                    nodes
-                        .get(id)
-                        .and_then(Option::as_ref)
-                        .map_or(0.0, |n| n.best)
-                };
-                best(b).total_cmp(&best(a))
-            });
         }
         let mut ranked: Vec<Node> = order
             .iter()
             .filter_map(|id| nodes.remove(id).flatten())
             .collect();
         ranked.sort_by(|a, b| b.best.total_cmp(&a.best));
-        let mut open = k.saturating_sub(ranked.iter().filter(|node| node.kept).count());
+        let protected = kept(k);
+        let mut open = k.saturating_sub(ranked.iter().filter(|n| n.rank < protected).count());
         ranked.retain(|node| {
-            let free = !node.kept && open > 0;
+            let free = node.rank >= protected && open > 0;
             open -= usize::from(free);
-            node.kept || free
+            node.rank < protected || free
         });
+        if options.token_budget.is_some() {
+            let ranks: Vec<usize> = ranked.iter().map(|node| node.rank).collect();
+            let mut nodes: Vec<Option<Node>> = ranked.into_iter().map(Some).collect();
+            ranked = protected_order(&ranks)
+                .into_iter()
+                .filter_map(|at| nodes[at].take())
+                .collect();
+        }
         Ok(ranked
             .into_iter()
             .map(|node| Recalled {
@@ -297,18 +334,28 @@ mod tests {
     }
 
     #[test]
-    fn two_links_are_followed_and_named_only_when_asked() -> Result<()> {
+    fn two_links_are_followed_and_named_by_default_from_four_results() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let memory = memory(dir.path(), chain())?;
-        assert_eq!(
-            found(&memory, &RecallOptions::default())?,
-            [("film".to_string(), None)]
-        );
         let linked = [
             ("film".to_string(), None),
             ("wed".to_string(), Some("film".to_string())),
             ("town".to_string(), Some("wed".to_string())),
         ];
+        let default = |k, token_budget, follow_links| {
+            let options = RecallOptions {
+                k,
+                token_budget,
+                follow_links,
+                ..Default::default()
+            };
+            found(&memory, &options)
+        };
+        for (k, budget) in [(None, None), (Some(4), None), (None, Some(1000))] {
+            assert_eq!(default(k, budget, None)?, linked, "{k:?} {budget:?}");
+            assert_eq!(default(k, budget, Some(false))?, linked[..1]);
+        }
+        assert_eq!(default(Some(3), None, None)?, linked[..1]);
         assert_eq!(found(&memory, &follow())?, linked);
         let budgeted = RecallOptions {
             token_budget: Some(1000),
@@ -400,6 +447,31 @@ mod tests {
             assert!(results.iter().any(|(_, from)| from.is_some()), "k {k}");
         }
         Ok(())
+    }
+
+    #[test]
+    fn every_prefix_of_a_budgeted_order_holds_the_best_hits() {
+        assert_eq!(
+            [1, 2, 3, 4, 5, 10, 20].map(kept),
+            [1, 1, 2, 3, 4, 7, 14],
+            "seven in ten, rounded up, with a place left open"
+        );
+        const LINKED: usize = usize::MAX;
+        assert_eq!(protected_order(&[LINKED, LINKED, 0, 1]), [2, 0, 3, 1]);
+        assert_eq!(protected_order(&[0, 1, 2]), [0, 1, 2]);
+        assert_eq!(protected_order(&[LINKED, LINKED]), [0, 1]);
+        // Twenty linked facts above forty hits, the hits themselves in reverse.
+        let ranks: Vec<usize> = std::iter::repeat_n(LINKED, 20)
+            .chain((0..40).rev())
+            .collect();
+        let order = protected_order(&ranks);
+        for k in 1..=40 {
+            let first: Vec<usize> = order[..k].iter().map(|&at| ranks[at]).collect();
+            assert!((0..kept(k)).all(|rank| first.contains(&rank)), "k {k}");
+        }
+        let mut all = order.clone();
+        all.sort_unstable();
+        assert_eq!(all, (0..60).collect::<Vec<_>>());
     }
 
     #[test]

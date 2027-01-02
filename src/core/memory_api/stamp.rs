@@ -11,13 +11,15 @@
 //! "supersededBy":[id],"entities":[s],"aliases":[s],"hash":hex,"turn":{"s":sessionId,"p":position,"r":role}}`.
 //! Readers ignore unknown fields, so later versions may add fields without breaking this one.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use super::types::{Millis, Turn, TurnRole};
 
 /// The reserved metadata key.
 pub(crate) const KEY: &str = "_mem";
+/// Set to `false` in the stamp of a document whose writer wants no history kept of it.
+pub(crate) const HISTORY: &str = "history";
 /// The layout version this build writes.
 pub(crate) const VERSION: u64 = 1;
 /// Prefix of a document `version` string that holds the compact stamp.
@@ -214,6 +216,50 @@ impl Stamp {
     }
 }
 
+/// What a document is about, for a caller that writes its own documents and has
+/// [`Memory`](super::Memory) follow the links between them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Names {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    /// Other names of the subject.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub entities: Vec<String>,
+}
+
+impl Names {
+    /// The metadata key that holds them, which no caller may set.
+    pub const KEY: &'static str = KEY;
+
+    pub fn read(version: &str, metadata: &Value) -> Self {
+        let stamp = Stamp::from_parts(version, metadata).unwrap_or_default();
+        Self {
+            subject: stamp.subject,
+            aliases: stamp.aliases,
+            entities: stamp.entities,
+        }
+    }
+
+    /// The value to store under [`Self::KEY`], or none when there is nothing to store.
+    pub fn stamp(&self, now: Millis) -> Option<Value> {
+        if *self == Self::default() {
+            return None;
+        }
+        let mut value = Stamp {
+            ingest: now,
+            subject: self.subject.clone(),
+            aliases: self.aliases.clone(),
+            entities: self.entities.clone(),
+            ..Default::default()
+        }
+        .to_value();
+        value[HISTORY] = json!(false);
+        Some(value)
+    }
+}
+
 /// The caller's metadata with the reserved key removed.
 pub(crate) fn user_metadata(mut metadata: Value) -> Value {
     if let Some(map) = metadata.as_object_mut() {
@@ -246,6 +292,18 @@ pub(crate) fn stable_hash(parts: &[&[u8]]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_are_read_back_without_making_a_store_keep_history() {
+        let names = Names::new(Some(" Ann Lee "), &["Annie".into()], &["Bo".into()]).unwrap();
+        let metadata = json!({ KEY: names.stamp(5).unwrap() });
+        assert_eq!(Names::read("any version", &metadata), names);
+        assert_eq!(names.subject.as_deref(), Some("Ann Lee"));
+        assert!(!super::super::is_fact("any version", &metadata));
+        let fact = json!({ KEY: Stamp::default().to_value() });
+        assert!(super::super::is_fact("", &fact));
+        assert_eq!(Names::default().stamp(5), None);
+    }
 
     #[test]
     fn stamp_round_trips_and_tolerates_unknown_fields() {

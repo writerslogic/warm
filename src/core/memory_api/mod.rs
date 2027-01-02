@@ -73,9 +73,13 @@ pub(crate) fn ingest_time(version: &str, metadata: &serde_json::Value) -> Option
     stamp::Stamp::from_parts(version, metadata).map(|stamp| stamp.ingest)
 }
 
-/// Whether a stored document is a fact: it carries a stamp.
+/// Whether a stored document is a fact whose history the store keeps: it carries a stamp that
+/// does not decline it.
 pub(crate) fn is_fact(version: &str, metadata: &serde_json::Value) -> bool {
-    version.starts_with(stamp::VERSION_PREFIX) || metadata.get(stamp::KEY).is_some()
+    version.starts_with(stamp::VERSION_PREFIX)
+        || metadata
+            .get(stamp::KEY)
+            .is_some_and(|stamp| stamp.get(stamp::HISTORY) != Some(&serde_json::Value::Bool(false)))
 }
 
 /// The id a turn gets when the caller names none: one per (session, position).
@@ -90,6 +94,8 @@ pub fn default_turn_id(session_id: &str, position: u32) -> String {
 pub use conversation::*;
 pub use json::OPERATIONS;
 pub use policy::*;
+#[doc(hidden)]
+pub use stamp::Names;
 pub use types::*;
 
 /// An error the caller can act on. Anything that is not one of these (journal I/O, a

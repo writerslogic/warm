@@ -106,12 +106,15 @@ It keeps its own representation: turns written over MCP are not memory-API facts
 
 ### Following links
 
-`recall` with `followLinks: true` also ranks facts that connect to the top results. When a result
+`recall` also ranks facts that connect to the top results. When a result
 lists a name in `entities`, or its text contains it, the facts whose `subject` is that name are
 considered too, and the facts those lead to. This helps with questions that need several facts, such
 as "who is married to the director of Solaris?", where the second fact shares no word with the
 question.
 
+- It is on by default when `k` is 4 or more or `tokenBudget` is set. `followLinks: false` turns it
+  off, and `true` turns it on for a smaller `k`, where a linked fact can take the place of the only
+  answer.
 - It needs facts stored with a `subject`; without one nothing changes. Names in text match a stored
   subject as whole words, up to eight words long, in the first 4 KB.
 - A name of two or more words matches whatever its case, accents or punctuation: "ann-lee" is Ann Lee.
@@ -122,19 +125,24 @@ question.
   WARM does not guess them: taking a last name for the only person who has it made results worse in
   tests.
 - List names in text written without spaces in `entities`.
-- It is a trade. In tests on Wikipedia passages it found every needed passage in the top 10 for 8 to
-  45 more multi-step questions in 100. With embeddings it also lost about 0.4 single-fact questions
-  in 100 (interval: 0.9 lost to none); with word search alone there was no measurable loss. Turn it on
-  for connected questions.
-- The best search results always stay: the first 5, or the first half of `k` if that is fewer.
+- It helps questions that need several facts much more than it costs the others. In a test on
+  Wikipedia passages it found every needed passage for 15 to 47 more multi-step questions in 100.
+  Of 15,000 single-fact questions it changed the outcome of fewer than 1 in 150, and at worst lost a
+  net 0.15 in 100 (interval: 0.07 to 0.23), with embeddings and a 4,000-token budget. Other kinds of text, such
+  as conversations, and recall with `rrf` fusion or a local reranking model were not tested.
+- The best search results always stay: seven in ten of the results, rounded up, and as many of any
+  number of results a token budget takes.
 - A result raised by a link names the fact that led to it in `linkedFrom`. The link is a guess about
   relevance. The fact is one you stored, returned as you stored it.
 - Linked facts pass the same filters, time and history rules as other results, and count toward `k`
   or `tokenBudget`. Replaced and forgotten facts neither come back nor lead anywhere.
 - An entity with more than 64 facts, such as the user in a personal store, is not followed.
-- Nothing extra is stored. The search considers `candidateLimit` (default 200) candidates, so it
-  costs milliseconds more than a plain recall.
+- Nothing extra is stored. The search considers `candidateLimit` (default 200) candidates, which
+  added 0.8 to 1.4 ms to the median recall in the same test.
 - `minSemanticScore` turns it off, because a linked fact has no semantic score.
+- The MCP server takes `subject`, `aliases` and `entities` on `remember`, and `follow_links` on
+  `recall` and `search`, where it is off unless asked for. The first such recall after a write reads
+  every memory's names again: about 7 ms in a store of 10,000 and 70 ms in one of 100,000.
 
 ### Token budget
 

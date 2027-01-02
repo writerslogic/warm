@@ -543,7 +543,7 @@
             "description": "Exact top-level metadata matches, as in document search."
           },
           "followLinks": {
-            "description": "Also ranks the facts whose subject a top result lists in `entities` or names in its text,\nup to two links away; off by default. A result this raised names the fact that led to it\nin `linkedFrom`. It needs facts stored with a `subject`, and does nothing with\n`minSemanticScore`.",
+            "description": "Also ranks the facts whose subject a top result lists in `entities` or names in its text,\nup to two links away. On by default when `k` is 4 or more or `tokenBudget` is set; `false`\nturns it off. A result this raised names the fact that led to it in `linkedFrom`. It needs\nfacts stored with a `subject`, and does nothing with `minSemanticScore`.",
             "type": [
               "boolean",
               "null"
@@ -2391,7 +2391,7 @@
             "description": "Exact top-level metadata matches, as in document search."
           },
           "followLinks": {
-            "description": "Also ranks the facts whose subject a top result lists in `entities` or names in its text,\nup to two links away; off by default. A result this raised names the fact that led to it\nin `linkedFrom`. It needs facts stored with a `subject`, and does nothing with\n`minSemanticScore`.",
+            "description": "Also ranks the facts whose subject a top result lists in `entities` or names in its text,\nup to two links away. On by default when `k` is 4 or more or `tokenBudget` is set; `false`\nturns it off. A result this raised names the fact that led to it in `linkedFrom`. It needs\nfacts stored with a `subject`, and does nothing with `minSemanticScore`.",
             "type": [
               "boolean",
               "null"
@@ -2581,7 +2581,7 @@
             ]
           },
           "linkedFrom": {
-            "description": "With `followLinks`: the fact whose link raised this one. The link is an inference about\nrelevance; the fact itself is stored as given.",
+            "description": "The fact whose link raised this one (`followLinks`). The link is an inference about\nrelevance; the fact itself is stored as given.",
             "type": [
               "string",
               "null"

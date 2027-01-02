@@ -251,6 +251,10 @@ impl Index {
         }
     }
 
+    pub(super) fn has_names(&self) -> bool {
+        !self.by_name.is_empty()
+    }
+
     /// The subjects a [`name_key`] stands for, sorted; one can repeat.
     pub(crate) fn named(&self, key: &str) -> impl Iterator<Item = &str> {
         self.by_name

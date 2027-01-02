@@ -81,8 +81,8 @@ test('portable client against the actual warm-server HTTP API', { timeout: 60000
     ])
     assert.deepEqual((await memory.get('wed')).aliases, ['A. Berg'])
     assert.deepEqual(ids(await memory.recall('harbor walk', { followLinks: true })), ['tour', 'wed'])
-    assert.deepEqual(ids(await memory.recall('Solaris film')), ['film'])
-    const linked = await memory.recall('Solaris film', { followLinks: true })
+    assert.deepEqual(ids(await memory.recall('Solaris film', { followLinks: false })), ['film'])
+    const linked = await memory.recall('Solaris film')
     assert.deepEqual(linked.map(item => [item.id, item.linkedFrom]), [['film', undefined], ['wed', 'film']])
   })
 

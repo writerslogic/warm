@@ -477,6 +477,7 @@ impl ServerHandler for WarmMcp {
                         .map_err(|_| wrong("`k` must be an integer"))?,
                 };
                 let req = SearchReq {
+                    follow_links: false,
                     query: topic.clone(),
                     k,
                     tags: vec![],

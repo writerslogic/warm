@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use writerslogic_warm::core::memory_api::{Dedupe, RecallOrder, RoleWeights, TurnRole};
+use writerslogic_warm::core::memory_api::{Dedupe, Names, RecallOrder, RoleWeights, TurnRole};
 
 /// Structured failure with a stable machine-readable code.
 #[derive(Debug, Clone, Serialize)]
@@ -96,6 +96,8 @@ pub struct Memory {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     pub tags: Vec<String>,
+    #[serde(flatten)]
+    pub names: Names,
     pub metadata: Map<String, Value>,
     /// Milliseconds since the Unix epoch.
     pub created_at: i64,
@@ -153,6 +155,7 @@ pub struct RememberReq {
     pub id: Option<String>,
     pub title: Option<String>,
     pub tags: Vec<String>,
+    pub names: Names,
     pub metadata: Map<String, Value>,
     pub if_version: Option<String>,
     pub create_only: bool,
@@ -181,6 +184,8 @@ pub struct SearchReq {
     /// Only turns spoken by one of these roles.
     pub roles: Option<Vec<TurnRole>>,
     pub role_weights: Option<RoleWeights>,
+    /// Also rank memories whose subject a top hit names.
+    pub follow_links: bool,
 }
 
 /// The budget options of `recall`.
@@ -241,6 +246,9 @@ pub struct Hit {
     /// Present in a budgeted recall.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub packed: Option<Value>,
+    /// The memory whose link raised this one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub linked_from: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -294,10 +302,11 @@ pub fn validate_tag(tag: &str) -> Res<()> {
 pub fn validate_metadata(meta: &Map<String, Value>, limits: &Limits) -> Res<()> {
     if let Some(key) = meta
         .keys()
-        .find(|k| k.starts_with(RESERVED) || k.is_empty())
+        .find(|k| k.starts_with(RESERVED) || *k == Names::KEY || k.is_empty())
     {
         return Err(Fail::invalid(format!(
-            "metadata key {key:?} is empty or uses the reserved prefix {RESERVED:?}"
+            "metadata key {key:?} is empty or reserved ({:?} and the prefix {RESERVED:?} are)",
+            Names::KEY
         )));
     }
     let size = serde_json::to_vec(meta).map_or(usize::MAX, |v| v.len());
@@ -351,6 +360,17 @@ impl RememberReq {
         }
         self.tags.iter().try_for_each(|t| validate_tag(t))?;
         validate_metadata(&self.metadata, limits)?;
+        if serde_json::to_vec(&self.names).map_or(usize::MAX, |v| v.len())
+            > limits.max_metadata_bytes
+        {
+            return Err(Fail::new(
+                "too_large",
+                format!(
+                    "subject, aliases and entities exceed {} bytes",
+                    limits.max_metadata_bytes
+                ),
+            ));
+        }
         if self.create_only && self.if_version.is_some() {
             return Err(Fail::invalid(
                 "create_only and if_version cannot be combined",
@@ -409,6 +429,7 @@ impl TurnItem {
             id,
             title: None,
             tags: Vec::new(),
+            names: Names::default(),
             metadata: self.metadata.clone(),
             if_version: None,
             create_only: false,
@@ -471,6 +492,11 @@ impl SearchReq {
             if roles.is_empty() || repeated {
                 return Err(Fail::invalid("roles must name 1..=4 distinct roles"));
             }
+        }
+        if self.follow_links && self.role_weights.is_some() {
+            return Err(Fail::invalid(
+                "follow_links and role_weights cannot be combined",
+            ));
         }
         if let Some(w) = &self.role_weights {
             if [w.user, w.assistant, w.system, w.tool]
@@ -557,6 +583,7 @@ mod tests {
             id: None,
             title: None,
             tags: vec![],
+            names: Names::default(),
             metadata: Map::new(),
             if_version: None,
             create_only: false,
@@ -649,6 +676,7 @@ mod tests {
             fusion: None,
             roles: None,
             role_weights: None,
+            follow_links: false,
         };
         let list = |limit: usize| ListReq {
             limit,

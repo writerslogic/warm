@@ -9,13 +9,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 
 `warm-sdk` 0.4.0 and `warm-mcp` 0.1.12 carry the client and MCP changes listed under 0.9.0.
 
+Upgrading from 0.9:
+
+- `recall` returns facts linked to the top results by default, so stores whose facts have a `subject`
+  can see up to three in ten results replaced by linked facts. `followLinks: false` restores the old
+  results.
+- Rust code that builds `RememberInput`, `RecallOptions`, `Recalled` or `FactRecord` with a struct
+  literal needs the new fields `aliases`, `follow_links` and `linked_from`.
+
 ### Added
 
 - `followLinks` recall option (`follow_links` in Python and Rust): also ranks the facts whose subject
   a top result lists in `entities` or names in its text, up to two links away, and names the fact that
-  led there in `linkedFrom`. Off by default.
+  led there in `linkedFrom`. On by default when `k` is 4 or more or `tokenBudget` is set, in stores
+  whose facts have a `subject`.
 - `aliases` on `remember`: other names for the fact's subject, which `followLinks` takes for it.
   `followLinks` also ignores case, accents and punctuation in names of two or more words.
+- MCP server: `subject`, `aliases` and `entities` on `remember`, and `follow_links` on `recall` and
+  `search`, off by default there. The metadata key `_mem` is now reserved.
+- `warm-eval --changes` measures recall and latency after loading, updates and deletes, compaction
+  and reopening.
 
 ### Fixed
 
