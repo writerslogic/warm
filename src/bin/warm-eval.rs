@@ -3,6 +3,8 @@
 
 //! Reproducible retrieval-quality and latency regression harness.
 
+#[path = "warm-eval/changes.rs"]
+mod changes;
 #[path = "warm-eval/relevance.rs"]
 mod relevance;
 
@@ -56,6 +58,14 @@ fn main() -> Result<()> {
     let queries = value(&args, "--queries", 100)?.min(vectors);
     let dimensions = value(&args, "--dimensions", 16_384)?;
     let minimum_recall = float_value(&args, "--assert-min-recall", 0.0)?;
+    if args.iter().any(|a| a == "--changes") {
+        return changes::run(
+            vectors,
+            dimensions,
+            value(&args, "--k", 10)?,
+            minimum_recall,
+        );
+    }
     if let Some(index) = args.iter().position(|a| a == "--dataset") {
         let path = args.get(index + 1).context("missing --dataset path")?;
         return relevance::run(

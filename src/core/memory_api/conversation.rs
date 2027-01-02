@@ -581,6 +581,7 @@ impl ConversationMemory {
             let hits = self.memory.recall(query, &RecallOptions {
                 k: Some(options.candidate_limit), candidate_limit: None, history: Some(HistoryMode::All),
                 filter: Some(json!({"kind": "conversation-chunk", "conversation_schema": SCHEMA, "role": role})),
+                follow_links: Some(false),
                 ..RecallOptions::default()
             })?;
             let mut seen = HashSet::new();

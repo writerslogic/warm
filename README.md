@@ -13,7 +13,7 @@ Local-first memory for agents and apps.
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/13977/badge)](https://www.bestpractices.dev/projects/13977)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](#license)
 
-[Install](#install) • [Quickstart](#quickstart) • [Packages](#warm-packages) • [Website](https://writerslogic.com/warm) • [Docs](https://writerslogic.com/warm/docs/) • [Contributing](#contributing)
+[Install](#install) • [Quickstart](#quickstart) • [Packages](#warm-packages) • [Website](https://writerslogic.com/warm) • [Docs](https://writerslogic.com/warm/docs/) • [Compatibility](docs/security.md#stability-and-compatibility) • [Contributing](#contributing)
 
 ---
 

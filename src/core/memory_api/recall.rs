@@ -414,6 +414,13 @@ impl Memory {
         Ok(())
     }
 
+    /// [`recall`](Self::recall) without the observations of the experience store.
+    #[doc(hidden)]
+    pub fn recall_facts(&self, query: &str, options: &RecallOptions) -> Result<Vec<Recalled>> {
+        self.check_recall_options(options)?;
+        self.with_revision(|| self.recall_documents(query, options, None))
+    }
+
     fn recall_once(&self, query: &str, options: &RecallOptions) -> Result<Vec<Recalled>> {
         let documents = self.recall_documents(query, options, None)?;
         self.merge_regions(query, options, documents)
@@ -427,10 +434,18 @@ impl Memory {
         semantic: Option<&mut HashMap<String, f64>>,
     ) -> Result<Vec<Recalled>> {
         // A linked fact has no semantic score, so it cannot pass a floor on one.
-        if options.follow_links != Some(true) || options.min_semantic_score.is_some() {
+        let k = options.k.unwrap_or(self.config.default_k);
+        let mut follow = options
+            .follow_links
+            .unwrap_or(k >= super::links::DEFAULT_MIN_K)
+            && options.min_semantic_score.is_none();
+        if follow {
+            self.ensure_fresh()?;
+            follow = self.index.read().has_names();
+        }
+        if !follow {
             return self.search_documents(query, options, semantic);
         }
-        let k = options.k.unwrap_or(self.config.default_k);
         let pool = k
             .max(options.candidate_limit.unwrap_or(super::links::POOL))
             .min(1000);

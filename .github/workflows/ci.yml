@@ -55,7 +55,7 @@ jobs:
         run: |
           uv run --no-project --python 3.12 python scripts/ci/check-versions.py
           uv run --no-project --python 3.12 python scripts/ci/check-sdk-versions.py
-          uv run --no-project --python 3.12 python -m unittest scripts/ci/test_versions.py scripts/ci/test_doc_figures.py
+          uv run --no-project --python 3.12 python -m unittest scripts/ci/test_versions.py scripts/ci/test_doc_figures.py scripts/ci/test_rust_api.py
       - name: Benchmark figures in README and docs exist in the committed results
         run: uv run --no-project --python 3.12 python scripts/ci/check-doc-figures.py
       - name: No personal paths in benchmark evidence or docs
@@ -97,6 +97,26 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Clippy with only this feature
         run: cargo clippy --locked --all-targets --features ${{ matrix.features }} -- -D warnings
+
+  rust-api:
+    name: Rust API compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: rust-api
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
+        with:
+          tool: cargo-semver-checks@0.52.0
+      - name: No break without a version bump or an upgrade note
+        run: python3 scripts/ci/check-rust-api.py
 
   docs-rs:
     name: docs (rustdoc, warnings denied)
@@ -360,6 +380,8 @@ jobs:
         run: cargo run --locked --release --bin warm-eval -- --vectors 1200 --queries 50 --dimensions 4096 --assert-min-recall 0.90
       - name: Enforce document relevance floor
         run: cargo run --locked --release --bin warm-eval -- --dataset tests/fixtures/relevance.json --dimensions 4096 --k 3 --assert-min-recall 0.90
+      - name: Enforce recall after updates, deletes, compaction and reopening
+        run: cargo run --locked --release --bin warm-eval -- --changes --vectors 1200 --dimensions 4096 --assert-min-recall 0.99
 
   python-sdk:
     name: python sdk (live server)
@@ -600,7 +622,7 @@ jobs:
   check:
     name: check
     if: always()
-    needs: [lint, features, docs-rs, test, offline, test-macos, test-windows, mimalloc, bench-build, deny, msrv, retrieval-quality, python-sdk, python-adapters, javascript-sdk, node, workflows]
+    needs: [lint, features, rust-api, docs-rs, test, offline, test-macos, test-windows, mimalloc, bench-build, deny, msrv, retrieval-quality, python-sdk, python-adapters, javascript-sdk, node, workflows]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs succeeded

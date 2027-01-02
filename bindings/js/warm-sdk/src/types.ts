@@ -208,7 +208,7 @@ export interface RecallOptions extends RequestOptions {
   order?: 'relevance' | 'chronological' | null
   /**
    * Also rank the facts whose `subject` a top result lists in `entities` or names in its text,
-   * up to two links away. Off by default.
+   * up to two links away. On by default when `k` is 4 or more or `tokenBudget` is set.
    */
   followLinks?: boolean | null
 }
@@ -294,7 +294,7 @@ export interface Recalled extends Omit<FactRecord, 'effectiveFrom'> {
   explanation?: Explanation | null
   /** Present in a budgeted recall. */
   packed?: PackedResult
-  /** With `followLinks`: the fact whose link raised this one. */
+  /** The fact whose link raised this one (`followLinks`). */
   linkedFrom?: string
 }
 export type ForgetScope =

@@ -34,8 +34,10 @@ updates:
       - dependency-name: "rust-stemmers"
         update-types: ["version-update:semver-major"]
 
+  # The docs toolchain, which needs the Python in docs/.python-version. The root package has
+  # one dependency, numpy, as an open range that needs no bumps.
   - package-ecosystem: "uv"
-    directory: "/"
+    directory: "/docs"
     schedule:
       interval: "weekly"
       day: "monday"

@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use writerslogic_warm::core::memory_api::{Dedupe, RecallOrder, RoleWeights, TurnRole};
+use writerslogic_warm::core::memory_api::{Dedupe, Names, RecallOrder, RoleWeights, TurnRole};
 
 use crate::memory::{
     preview, Fail, ForgetReq, Limits, ListReq, Memory, PackArgs, RememberReq, Res, SearchReq,
@@ -123,6 +123,9 @@ fn memory_schema() -> Value {
             "bytes": {"type": "integer", "description": "Length of the full text in UTF-8 bytes."},
             "title": {"type": "string", "description": "Optional display title."},
             "tags": {"type": "array", "items": {"type": "string"}, "description": "Labels attached to the memory."},
+            "subject": {"type": "string", "description": "What the memory is about."},
+            "aliases": {"type": "array", "items": {"type": "string"}, "description": "Other names of the subject."},
+            "entities": {"type": "array", "items": {"type": "string"}, "description": "Names the memory refers to."},
             "metadata": {"type": "object", "description": "Stored user metadata.", "additionalProperties": true},
             "created_at": {"type": "integer", "description": "Creation time in Unix milliseconds."},
             "updated_at": {"type": "integer", "description": "Last update time in Unix milliseconds."},
@@ -162,7 +165,8 @@ fn hit_schema() -> Value {
                 }), &["start_byte", "end_byte", "start_utf16", "end_utf16", "start_char", "end_char"]),
                 "neighbor_of": {"type": "string"},
                 "reason": {"type": "string", "description": "Why it was included, with `explain`."}
-            }), &["tokens"])
+            }), &["tokens"]),
+            "linked_from": {"type": "string", "description": "With `follow_links`: id of the memory whose link raised this one."}
         }),
         &["memory", "score", "lexical_score"],
     )
@@ -181,6 +185,8 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
     let role_weights = json!({"type": "object", "description": "Multiply turn scores by role, within the ranked candidates.",
         "properties": {"user": weight, "assistant": weight, "system": weight, "tool": weight},
         "additionalProperties": false});
+    let follow_links = json!({"type": "boolean", "default": false,
+        "description": "Also rank memories whose `subject` a top result names, up to two links away, for questions that need several connected memories. Cannot combine with `role_weights`."});
     let mut remembered = output_schema(
         json!({
             "id": {"type": "string", "description": "Id of the stored memory."},
@@ -203,13 +209,16 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
         json!({
             "name": "remember",
             "title": "Store memory",
-            "description": "Store a durable fact, decision or preference; use `recall` to find one instead. Omit `id` to create a memory; an existing `id` replaces its text, title, tags and metadata, clearing optional fields you omit. A conversation turn keeps its session, position and role. Use `if_version` with a known id to reject concurrent changes, or `create_only` to reject overwrites.",
+            "description": "Store a durable fact, decision or preference; use `recall` to find one instead. Omit `id` to create a memory; an existing `id` replaces its text, title, tags, names and metadata, clearing optional fields you omit. A conversation turn keeps its session, position and role. Use `if_version` with a known id to reject concurrent changes, or `create_only` to reject overwrites.",
             "inputSchema": schema(exposure, json!({
                 "text": {"type": "string", "maxLength": limits.max_text_bytes, "description": "UTF-8 memory content; must be nonblank unless `allow_empty` is true. The server also enforces a byte limit and a 4,096-word limit."},
                 "id": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Stable id; replaces an existing memory with this id."},
                 "title": {"type": "string", "maxLength": 256, "description": "Optional display title; does not change the id."},
                 "tags": tags,
-                "metadata": {"type": "object", "description": format!("Arbitrary JSON object; keys starting with {:?} are reserved.", crate::memory::RESERVED), "additionalProperties": true},
+                "subject": {"type": "string", "minLength": 1, "maxLength": 1024, "description": "The one person, place or thing this is about, by full name. `recall` with `follow_links` finds it from other memories that name it."},
+                "aliases": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 1024}, "maxItems": 256, "description": "Other names of `subject`, such as a nickname or initials."},
+                "entities": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 1024}, "maxItems": 256, "description": "Names this refers to that its text does not spell out."},
+                "metadata": {"type": "object", "description": format!("Arbitrary JSON object; `{}` and keys starting with {:?} are reserved.", Names::KEY, crate::memory::RESERVED), "additionalProperties": true},
                 "if_version": {"type": "string", "description": "Version from `remember` or `get`; write only if the stored version still matches. Cannot combine with `create_only`."},
                 "create_only": {"type": "boolean", "default": false, "description": "Reject the write if the chosen id already exists; cannot combine with `if_version`."},
                 "allow_empty": {"type": "boolean", "default": false, "description": "Permit blank text for file-like use; otherwise blank text is rejected."},
@@ -236,6 +245,7 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
                 "min_score": {"type": "number", "minimum": 0, "maximum": 1, "description": "Drop hits below this relative rank score (0 to 1); this is not a probability."},
                 "roles": roles,
                 "role_weights": role_weights,
+                "follow_links": follow_links,
                 "token_budget": {"type": "integer", "minimum": 1, "maximum": 200000, "description": "Fill up to this many estimated tokens of text instead of returning `k` results; `k` then only caps them."},
                 "passage_tokens": {"type": "integer", "minimum": 32, "maximum": 8192, "default": 1024, "description": "With `token_budget`: longer memories are returned as their best matching passage."},
                 "dedupe": {"anyOf": [{"type": "boolean"}, {"type": "string", "enum": ["similar"]}], "default": true, "description": "With `token_budget`: `true` leaves out texts equal after whitespace, case and a final period are normalized; `similar` also leaves out nearly the same words and can drop a memory that differs in one, such as a name or a weekday."},
@@ -277,7 +287,8 @@ pub fn definitions(exposure: &Exposure, limits: &Limits) -> Vec<Value> {
                 "semantic_weight": {"type": "number", "minimum": 0, "maximum": 100, "description": "Weight for model-based semantic ranking before fusion, from 0 to 100; requires a configured model."},
                 "fusion": {"type": "string", "enum": ["blend", "rrf"], "description": "How to combine lexical and semantic ranks: weighted score blend or reciprocal rank fusion."},
                 "roles": roles,
-                "role_weights": role_weights
+                "role_weights": role_weights,
+                "follow_links": follow_links
             }), &["query"]),
             "outputSchema": output_schema(json!({
                 "count": {"type": "integer", "description": "Number of returned hits."},
@@ -388,6 +399,11 @@ struct RememberArgs {
     observation: Option<Value>,
     id: Option<String>,
     title: Option<String>,
+    subject: Option<String>,
+    #[serde(default)]
+    aliases: Vec<String>,
+    #[serde(default)]
+    entities: Vec<String>,
     #[serde(default)]
     tags: Vec<String>,
     #[serde(default)]
@@ -415,6 +431,8 @@ struct RecallArgs {
     min_score: Option<f64>,
     roles: Option<Vec<TurnRole>>,
     role_weights: Option<RoleWeights>,
+    #[serde(default)]
+    follow_links: bool,
     token_budget: Option<u32>,
     passage_tokens: Option<u32>,
     dedupe: Option<Dedupe>,
@@ -440,6 +458,8 @@ struct SearchArgs {
     fusion: Option<String>,
     roles: Option<Vec<TurnRole>>,
     role_weights: Option<RoleWeights>,
+    #[serde(default)]
+    follow_links: bool,
     namespace: Option<String>,
 }
 
@@ -535,11 +555,13 @@ pub fn call(
         "remember" => {
             let a: RememberArgs = parse(arguments)?;
             let ns = exposure.resolve_namespace(a.namespace.as_deref())?;
+            let named = a.subject.is_some() || !a.aliases.is_empty() || !a.entities.is_empty();
             if let Some(turns) = a.turns {
                 if a.text.is_some()
                     || a.observation.is_some()
                     || a.id.is_some()
                     || a.title.is_some()
+                    || named
                     || !a.tags.is_empty()
                     || !a.metadata.is_empty()
                     || a.if_version.is_some()
@@ -567,9 +589,14 @@ pub fn call(
                 ));
             }
             if let Some(observation) = a.observation {
-                if a.text.is_some() || a.id.is_some() || a.title.is_some() || !a.tags.is_empty() {
+                if a.text.is_some()
+                    || a.id.is_some()
+                    || a.title.is_some()
+                    || named
+                    || !a.tags.is_empty()
+                {
                     return Err(Fail::invalid(
-                        "an observation cannot combine with text, id, title or tags",
+                        "an observation cannot combine with text, id, title, tags or names",
                     ));
                 }
                 let out = backend.observe(&ns, observation)?;
@@ -583,6 +610,8 @@ pub fn call(
                 id: a.id,
                 title: a.title,
                 tags: a.tags,
+                names: Names::new(a.subject.as_deref(), &a.aliases, &a.entities)
+                    .map_err(|e| Fail::invalid(e.to_string()))?,
                 metadata: a.metadata,
                 if_version: a.if_version,
                 create_only: a.create_only,
@@ -620,6 +649,7 @@ pub fn call(
                         fusion: None,
                         roles: a.roles,
                         role_weights: a.role_weights,
+                        follow_links: a.follow_links,
                     },
                     Some(pack),
                 )
@@ -638,6 +668,7 @@ pub fn call(
                         fusion: a.fusion,
                         roles: a.roles,
                         role_weights: a.role_weights,
+                        follow_links: a.follow_links,
                     },
                     None,
                 )
@@ -893,6 +924,7 @@ mod tests {
                 .remember(
                     "default",
                     RememberReq {
+                        names: Names::default(),
                         id: Some(format!("item/{i}")),
                         text: format!("{} é雪\n\"quoted\"\\end", "x".repeat(1200)),
                         title: Some("A title".into()),
@@ -948,6 +980,7 @@ mod tests {
                 .search(
                     "default",
                     SearchReq {
+                        follow_links: false,
                         query: "Place order button".into(),
                         k: 5,
                         tags: Vec::new(),
@@ -1289,6 +1322,121 @@ mod tests {
     }
 
     #[test]
+    fn linked_memories_are_recalled_within_the_same_filters_and_budget() {
+        let dir = tempfile::tempdir().unwrap();
+        let (backend, mut limits) = export_fixture(dir.path(), 0);
+        limits.max_metadata_bytes = 1024;
+        limits.max_top_k = 10;
+        let exposure = exposure(&[], false, false).unwrap();
+        let run = |name: &str, arguments: Value| {
+            call(
+                &backend,
+                &exposure,
+                &limits,
+                name,
+                arguments.as_object().cloned(),
+            )
+            .map(|out| out.structured)
+        };
+        let code = |name: &str, arguments: Value| run(name, arguments).unwrap_err().code;
+        for memory in [
+            json!({"id": "film", "text": "The film Solaris was directed by Dr. Lee.", "tags": ["open"]}),
+            json!({"id": "wed", "text": "She married Bo in spring.", "tags": ["open"],
+                "subject": "Ann Lee", "aliases": ["Dr. Lee"], "entities": ["Bo Ek"]}),
+            json!({"id": "town", "text": "Comes from Oslo.", "subject": "Bo Ek"}),
+        ] {
+            run("remember", memory).unwrap();
+        }
+        let found = |name: &str, extra: Value| {
+            let mut arguments = json!({"query": "Solaris film"});
+            arguments
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().cloned().unwrap());
+            run(name, arguments).unwrap()["results"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|hit| {
+                    let from = hit["linked_from"].as_str().unwrap_or("-");
+                    format!("{} {from}", hit["memory"]["id"].as_str().unwrap())
+                })
+                .collect::<Vec<_>>()
+        };
+        for name in ["recall", "search"] {
+            assert_eq!(found(name, json!({})), ["film -"]);
+            assert_eq!(
+                found(name, json!({"follow_links": true})),
+                ["film -", "wed film", "town wed"]
+            );
+            assert_eq!(
+                found(name, json!({"follow_links": true, "tags": ["open"]})),
+                ["film -", "wed film"]
+            );
+        }
+        assert_eq!(
+            found(
+                "recall",
+                json!({"follow_links": true, "token_budget": 1000})
+            ),
+            ["film -", "wed film", "town wed"]
+        );
+        assert_eq!(
+            code(
+                "recall",
+                json!({"query": "q", "follow_links": true, "role_weights": {"user": 2}})
+            ),
+            "invalid_argument"
+        );
+
+        // A linked memory that outscores the top hit still comes after it.
+        for memory in [
+            json!({"id": "ferry", "text": "The harbor ferry leaves at noon with Cy Dahl."}),
+            json!({"id": "cy", "text": "Steers a harbor ferry each day at noon.", "subject": "Cy Dahl"}),
+            json!({"id": "fog", "text": "Fog closed the harbor to every boat in the bay all week."}),
+        ] {
+            run("remember", memory).unwrap();
+        }
+        for extra in [json!({}), json!({"token_budget": 1000})] {
+            let mut arguments = json!({"query": "harbor ferry leaves noon", "follow_links": true});
+            arguments
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().cloned().unwrap());
+            let hits = run("recall", arguments).unwrap()["results"].clone();
+            assert_eq!(hits[0]["memory"]["id"], "ferry");
+            assert_eq!(hits[1]["memory"]["id"], "cy");
+            assert_eq!(hits[1]["linked_from"], "ferry");
+            assert!(hits[1]["score"].as_f64() > hits[0]["score"].as_f64());
+        }
+
+        let stored = run("get", json!({"id": "wed"})).unwrap()["memory"].clone();
+        assert_eq!(stored["subject"], "Ann Lee");
+        assert_eq!(stored["aliases"], json!(["Dr. Lee"]));
+        assert_eq!(stored["entities"], json!(["Bo Ek"]));
+        assert_eq!(stored["metadata"], json!({}));
+        // An update clears the names it omits, as it does other optional fields.
+        run("remember", json!({"id": "wed", "text": "She married Bo."})).unwrap();
+        assert_eq!(found("recall", json!({"follow_links": true})), ["film -"]);
+
+        for rejected in [
+            json!({"text": "x", "aliases": ["y"]}),
+            json!({"text": "x", "subject": " "}),
+            json!({"text": "x", "metadata": {"_mem": {}}}),
+            json!({"subject": "x", "session_id": "s", "turns": [{"role": "user", "text": "x"}]}),
+        ] {
+            assert_eq!(code("remember", rejected), "invalid_argument");
+        }
+        assert_eq!(
+            code(
+                "remember",
+                json!({"text": "x", "entities": ["y".repeat(1020), "z"]})
+            ),
+            "too_large"
+        );
+    }
+
+    #[test]
     fn conversation_turns_are_stored_once_filtered_weighted_and_forgotten() {
         let dir = tempfile::tempdir().unwrap();
         let (backend, mut limits) = export_fixture(dir.path(), 0);
@@ -1377,6 +1525,7 @@ mod tests {
             &backend,
             "default",
             SearchReq {
+                follow_links: false,
                 query: "harbor ferry".into(),
                 k: 201,
                 tags: Vec::new(),

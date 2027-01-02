@@ -269,9 +269,9 @@ pub struct RecallOptions {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub order: Option<RecallOrder>,
     /// Also ranks the facts whose subject a top result lists in `entities` or names in its text,
-    /// up to two links away; off by default. A result this raised names the fact that led to it
-    /// in `linkedFrom`. It needs facts stored with a `subject`, and does nothing with
-    /// `minSemanticScore`.
+    /// up to two links away. On by default when `k` is 4 or more or `tokenBudget` is set; `false`
+    /// turns it off. A result this raised names the fact that led to it in `linkedFrom`. It needs
+    /// facts stored with a `subject`, and does nothing with `minSemanticScore`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub follow_links: Option<bool>,
 }
@@ -493,7 +493,7 @@ pub struct Recalled {
     /// Present in a budgeted recall.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub packed: Option<PackedResult>,
-    /// With `followLinks`: the fact whose link raised this one. The link is an inference about
+    /// The fact whose link raised this one (`followLinks`). The link is an inference about
     /// relevance; the fact itself is stored as given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub linked_from: Option<String>,

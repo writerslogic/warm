@@ -82,6 +82,21 @@ describe("stdio", () => {
     }
   });
 
+  it("follows the names one memory gives to the memories about them", async () => {
+    const c = await stdioClient(["--data-dir", freshDir()], { WARM_ENCRYPTION: "off" });
+    try {
+      await ok(c, "remember", { id: "film", text: "The film Solaris was directed by Ann Lee." });
+      await ok(c, "remember", { id: "wed", text: "She married Bo in spring.", subject: "Ann Lee" });
+      const ids = (out) => out.results.map((hit) => [hit.memory.id, hit.linked_from]);
+      assert.deepEqual(ids(await ok(c, "recall", { query: "Solaris film" })), [["film", undefined]]);
+      const linked = await ok(c, "recall", { query: "Solaris film", follow_links: true });
+      assert.deepEqual(ids(linked), [["film", undefined], ["wed", "film"]]);
+      assert.equal(linked.results[1].memory.subject, "Ann Lee");
+    } finally {
+      await c.close();
+    }
+  });
+
   it("remembers, recalls, searches, gets, lists, exports and forgets", async () => {
     // A plaintext store, so the stats report no encryption at rest.
     const c = await stdioClient(args, { WARM_ENCRYPTION: "off" });

@@ -13,7 +13,8 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use writerslogic_warm::core::experience;
 use writerslogic_warm::core::memory_api::{
-    default_turn_id, FactStatus, PackedResult, PackingSummary, RecallOrder, RoleWeights, TurnRole,
+    self, default_turn_id, FactStatus, Names, PackedResult, PackingSummary, RecallOptions,
+    RecallOrder, RoleWeights, TurnRole,
 };
 use writerslogic_warm::core::pack::{
     PackItem, PackRequest, PackSource, DEFAULT_CANDIDATES, DEFAULT_PASSAGE_TOKENS,
@@ -72,12 +73,27 @@ pub enum StoreRoot {
 }
 
 struct Store {
-    core: WarmCore,
+    core: Arc<WarmCore>,
+    /// Follows links between memories. It indexes their names at the first use after a write.
+    linked: memory_api::Memory,
     /// Serializes read-modify-write sequences (compare-and-set, create-only, prefix deletes).
     gate: Mutex<()>,
     dir: PathBuf,
     /// Set while one call opens this store's replacement after a compaction.
     reopening: AtomicBool,
+}
+
+impl Store {
+    fn new(core: WarmCore, dir: PathBuf) -> Self {
+        let core = Arc::new(core);
+        Self {
+            linked: memory_api::Memory::new(core.clone()),
+            core,
+            gate: Mutex::new(()),
+            dir,
+            reopening: AtomicBool::new(false),
+        }
+    }
 }
 
 pub struct WarmBackend {
@@ -216,12 +232,7 @@ impl WarmBackend {
                 return Err(error);
             }
         };
-        let fresh = Arc::new(Store {
-            core,
-            gate: Mutex::new(()),
-            dir: store.dir.clone(),
-            reopening: AtomicBool::new(false),
-        });
+        let fresh = Arc::new(Store::new(core, store.dir.clone()));
         let key = match &self.options.root {
             StoreRoot::Single(_) => "",
             StoreRoot::Namespaced(_) => namespace,
@@ -312,14 +323,7 @@ impl WarmBackend {
                 StoreRoot::Single(dir) => dir.clone(),
                 StoreRoot::Namespaced(root) => root.join("stores").join(namespace),
             };
-            return reservation.finish(open(&dir).map(|core| {
-                Arc::new(Store {
-                    core,
-                    gate: Mutex::new(()),
-                    dir,
-                    reopening: AtomicBool::new(false),
-                })
-            }));
+            return reservation.finish(open(&dir).map(|core| Arc::new(Store::new(core, dir))));
         }
     }
 
@@ -472,9 +476,10 @@ fn memory_from(id: &str, text: Option<&str>, metadata: &Value, version: &str) ->
                     .collect()
             })
             .unwrap_or_default(),
+        names: Names::read(version, metadata),
         metadata: meta
             .iter()
-            .filter(|(k, _)| !k.starts_with(RESERVED))
+            .filter(|(k, _)| !k.starts_with(RESERVED) && *k != Names::KEY)
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect(),
         created_at: ms_of(meta, K_CREATED),
@@ -514,6 +519,9 @@ fn document(
     // metadata value for filtering, and a unique timestamp per memory would bloat it.
     meta.insert(K_CREATED.into(), json!(created as f64));
     meta.insert(K_UPDATED.into(), json!(now as f64));
+    if let Some(stamp) = req.names.stamp(now) {
+        meta.insert(Names::KEY.into(), stamp);
+    }
     if let Some(title) = &req.title {
         meta.insert(K_TITLE.into(), json!(title));
     }
@@ -563,11 +571,12 @@ fn pack_item(memory: &mut Memory, semantic_score: Option<f64>) -> PackItem {
         text: Some(std::mem::take(&mut memory.text)),
         role: memory.turn.as_ref().map(|turn| turn.role),
         status: FactStatus::Current,
-        subject: memory.title.clone(),
+        subject: memory.names.subject.clone().or(memory.title.clone()),
         entities: {
-            let mut tags = memory.tags.clone();
-            tags.sort_unstable();
-            tags
+            let mut labels = memory.tags.clone();
+            labels.extend_from_slice(&memory.names.entities);
+            labels.sort_unstable();
+            labels
         },
         source: None,
         metadata: Value::Object(memory.metadata.clone()),
@@ -637,6 +646,29 @@ fn packing_json(summary: &PackingSummary) -> Value {
             .collect();
     }
     out
+}
+
+fn search_failure(error: anyhow::Error) -> Fail {
+    match error.downcast_ref::<QueryLimitExceeded>() {
+        Some(limit) => Fail::new(QueryLimitExceeded::CODE, limit.to_string()),
+        None => Fail::invalid(format!("search failed: {error:#}")),
+    }
+}
+
+fn hit_from(result: DocumentResult) -> Hit {
+    Hit {
+        memory: memory_from(
+            &result.document_id,
+            result.text.as_deref(),
+            &result.metadata,
+            &result.version,
+        ),
+        score: result.score,
+        lexical_score: result.lexical_score,
+        semantic_score: result.semantic_score,
+        packed: None,
+        linked_from: None,
+    }
 }
 
 /// Multiplies each turn's score by its role's weight and re-sorts, ties keeping search order.
@@ -1020,6 +1052,7 @@ impl WarmBackend {
                         lexical_score: 0.0,
                         semantic_score: None,
                         packed: None,
+                        linked_from: None,
                     }),
                 };
                 let mut hit =
@@ -1046,51 +1079,17 @@ impl WarmBackend {
         if let (Some(roles), Some(map)) = (&req.roles, filter.as_object_mut()) {
             map.insert(K_ROLE.into(), json!({"$in": roles}));
         }
-        let candidates = (req.k as u32 * 5).clamp(100, 4096);
-        // Weights reorder the candidate pool; without one that is not 1 the search is unchanged.
-        let weights = req.role_weights.filter(|w| {
-            [w.user, w.assistant, w.system, w.tool]
-                .into_iter()
-                .flatten()
-                .any(|v| v != 1.0)
-        });
-        let options = SearchOptions {
-            k: Some(if weights.is_some() {
-                // The engine takes at most 1000; `req.k` is never above that.
-                candidates.min(1000)
-            } else {
-                req.k as u32
-            }),
-            candidate_limit: Some(candidates),
-            filter: filter
-                .as_object()
-                .filter(|m| !m.is_empty())
-                .map(|_| filter.clone()),
-            lexical_weight: req.lexical_weight,
-            semantic_weight: req.semantic_weight,
-            fusion: req.fusion.clone(),
-            ..SearchOptions::default()
+        let given = filter.as_object().is_some_and(|m| !m.is_empty());
+        let mut results = if req.follow_links {
+            Self::linked_hits(&store, &req, given.then(|| filter.clone()))?
+        } else {
+            Self::document_hits(&store, &req, given.then(|| filter.clone()))?
         };
-        let results = store
-            .core
-            .search_documents(&req.query, &options)
-            .map_err(|e| match e.downcast_ref::<QueryLimitExceeded>() {
-                Some(limit) => Fail::new(QueryLimitExceeded::CODE, limit.to_string()),
-                None => Fail::invalid(format!("search failed: {e:#}")),
-            })?;
-        let mut results = results;
-        if let Some(weights) = weights {
-            reweight(&mut results, weights);
-            results.truncate(req.k);
-        }
         // `min_score` applies to the document scores the caller can compare; once regions merge in
         // every score is a rank-fused value relative to the best one.
-        let mut results: Vec<DocumentResult> = results
-            .into_iter()
-            .filter(|r| req.min_score.is_none_or(|min| r.score >= min))
-            .collect();
+        results.retain(|hit| req.min_score.is_none_or(|min| hit.score >= min));
         // Regions of observations have no tags or metadata, so a filtered search skips them.
-        let regions = if filter.as_object().is_none_or(|m| m.is_empty()) {
+        let regions = if !given {
             store
                 .core
                 .with_experience(|s| {
@@ -1116,7 +1115,7 @@ impl WarmBackend {
         if !regions.is_empty() {
             // The two lists come from separate lexical indexes, so they merge by rank
             // (`experience::rank_fusion_score`); the score is relative to the best fused one.
-            let mut merged: Vec<(f64, DocumentResult)> = results
+            let mut merged: Vec<(f64, Hit)> = results
                 .into_iter()
                 .enumerate()
                 .map(|(i, r)| (experience::rank_fusion_score(i + 1), r))
@@ -1131,7 +1130,7 @@ impl WarmBackend {
                     rank = 0;
                 }
                 rank += 1;
-                merged.push((experience::rank_fusion_score(rank), h));
+                merged.push((experience::rank_fusion_score(rank), hit_from(h)));
             }
             merged.sort_by(|a, b| b.0.total_cmp(&a.0));
             merged.truncate(req.k);
@@ -1144,16 +1143,75 @@ impl WarmBackend {
                 })
                 .collect();
         }
-        Ok(results
-            .into_iter()
-            .map(|r| Hit {
-                memory: memory_from(&r.document_id, r.text.as_deref(), &r.metadata, &r.version),
-                score: r.score,
-                lexical_score: r.lexical_score,
-                semantic_score: r.semantic_score,
+        Ok(results)
+    }
+
+    fn document_hits(store: &Store, req: &SearchReq, filter: Option<Value>) -> Res<Vec<Hit>> {
+        let candidates = (req.k as u32 * 5).clamp(100, 4096);
+        // Weights reorder the candidate pool; without one that is not 1 the search is unchanged.
+        let weights = req.role_weights.filter(|w| {
+            [w.user, w.assistant, w.system, w.tool]
+                .into_iter()
+                .flatten()
+                .any(|v| v != 1.0)
+        });
+        let options = SearchOptions {
+            k: Some(if weights.is_some() {
+                // The engine takes at most 1000; `req.k` is never above that.
+                candidates.min(1000)
+            } else {
+                req.k as u32
+            }),
+            candidate_limit: Some(candidates),
+            filter,
+            lexical_weight: req.lexical_weight,
+            semantic_weight: req.semantic_weight,
+            fusion: req.fusion.clone(),
+            ..SearchOptions::default()
+        };
+        let mut results = store
+            .core
+            .search_documents(&req.query, &options)
+            .map_err(search_failure)?;
+        if let Some(weights) = weights {
+            reweight(&mut results, weights);
+            results.truncate(req.k);
+        }
+        Ok(results.into_iter().map(hit_from).collect())
+    }
+
+    fn linked_hits(store: &Store, req: &SearchReq, filter: Option<Value>) -> Res<Vec<Hit>> {
+        let options = RecallOptions {
+            k: Some(req.k as u32),
+            filter,
+            lexical_weight: req.lexical_weight,
+            semantic_weight: req.semantic_weight,
+            fusion: req.fusion.clone(),
+            follow_links: Some(true),
+            explain: true,
+            ..RecallOptions::default()
+        };
+        let facts = store
+            .linked
+            .recall_facts(&req.query, &options)
+            .map_err(search_failure)?;
+        let mut hits = Vec::with_capacity(facts.len());
+        for fact in facts {
+            // Gone if another call deleted it since.
+            let Some(record) = store.core.get_document(&fact.id).map_err(Fail::internal)? else {
+                continue;
+            };
+            let scores = fact.explanation.as_ref();
+            hits.push(Hit {
+                memory: record_memory(&record),
+                score: fact.score,
+                lexical_score: scores.and_then(|e| e.lexical_score).unwrap_or(0.0),
+                semantic_score: scores.and_then(|e| e.semantic_score),
                 packed: None,
-            })
-            .collect())
+                linked_from: fact.linked_from,
+            });
+        }
+        Ok(hits)
     }
 
     pub fn list(&self, namespace: &str, req: ListReq) -> Res<Page> {
@@ -1404,6 +1462,7 @@ mod tests {
         b.remember(
             "t",
             RememberReq {
+                names: Names::default(),
                 text: text.into(),
                 id: Some(id.into()),
                 title: None,
@@ -1419,6 +1478,7 @@ mod tests {
 
     fn search_req(query: &str, min_score: Option<f64>) -> SearchReq {
         SearchReq {
+            follow_links: false,
             query: query.into(),
             k: 10,
             tags: Vec::new(),
@@ -1452,6 +1512,7 @@ mod tests {
             .remember(
                 "t",
                 RememberReq {
+                    names: Names::default(),
                     text: "denied".into(),
                     id: Some("c".into()),
                     title: None,
@@ -1596,6 +1657,7 @@ mod tests {
         let b = backend(dir.path());
         let v1 = put(&b, "x", "one", &[]).version;
         let req = |text: &str, if_version: Option<&str>, create_only: bool| RememberReq {
+            names: Names::default(),
             text: text.into(),
             id: Some("x".into()),
             title: None,
@@ -1838,6 +1900,7 @@ mod tests {
             b.search(
                 "t",
                 SearchReq {
+                    follow_links: false,
                     query: "apples".into(),
                     k: 5,
                     tags: tags.iter().map(|t| (*t).to_string()).collect(),
