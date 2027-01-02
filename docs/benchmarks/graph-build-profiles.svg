@@ -1,0 +1,89 @@
+<!-- Copyright 2024-2026 WritersLogic Contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 372" role="img" aria-labelledby="title desc">
+<title id="title">Graph build time and throughput at fixed recall</title>
+<desc id="desc">Each column is one measured WARM profile. Shorter builds are on the left. Higher points serve more queries per second. Exact numbers follow the chart.</desc>
+<rect width="1000" height="372" fill="white"/>
+<g fill="#23364a" font-family="sans-serif" font-size="12" text-anchor="middle">
+<text x="343" y="27" font-size="14">Recall@10</text>
+<g transform="translate(413 22)"><circle r="5" fill="#06685e"/><text x="28" y="5">0.90</text></g>
+<g transform="translate(493 22)"><rect x="-5" y="-5" width="10" height="10" fill="#3258ad"/><text x="28" y="5">0.95</text></g>
+<g transform="translate(573 22)"><path d="M0 -6 L6 0 0 6 -6 0 Z" fill="#a23b09"/><text x="28" y="5">0.99</text></g>
+<g transform="translate(0 0)">
+<text x="255" y="58" font-size="16" font-weight="bold">SIFT-1M</text>
+<text x="33" y="58">QPS</text>
+<path d="M61 296 H470" stroke="#d8e1e8"/>
+<text x="53" y="300" text-anchor="end">0</text>
+<path d="M61 242 H470" stroke="#d8e1e8"/>
+<text x="53" y="246" text-anchor="end">7,000</text>
+<path d="M61 188 H470" stroke="#d8e1e8"/>
+<text x="53" y="192" text-anchor="end">14,000</text>
+<path d="M61 134 H470" stroke="#d8e1e8"/>
+<text x="53" y="138" text-anchor="end">21,000</text>
+<path d="M61 80 H470" stroke="#d8e1e8"/>
+<text x="53" y="84" text-anchor="end">28,000</text>
+<path d="M139 80 V296" stroke="#bfd0da" stroke-dasharray="3 4"/>
+<text x="139" y="317">fast</text>
+<text x="139" y="335">35.57</text>
+<g transform="translate(139 107.7)"><circle r="5" fill="#06685e"/></g>
+<g transform="translate(139 172.2)"><rect x="-5" y="-5" width="10" height="10" fill="#3258ad"/></g>
+<g transform="translate(139 241.0)"><path d="M0 -6 L6 0 0 6 -6 0 Z" fill="#a23b09"/></g>
+<path d="M232 80 V296" stroke="#bfd0da" stroke-dasharray="3 4"/>
+<text x="232" y="317">balanced</text>
+<text x="232" y="335">78.11</text>
+<g transform="translate(232 98.0)"><circle r="5" fill="#06685e"/></g>
+<g transform="translate(232 158.5)"><rect x="-5" y="-5" width="10" height="10" fill="#3258ad"/></g>
+<g transform="translate(232 231.7)"><path d="M0 -6 L6 0 0 6 -6 0 Z" fill="#a23b09"/></g>
+<path d="M282 80 V296" stroke="#bfd0da" stroke-dasharray="3 4"/>
+<text x="282" y="317">high</text>
+<text x="282" y="335">101.00</text>
+<g transform="translate(282 94.5)"><circle r="5" fill="#06685e"/></g>
+<g transform="translate(282 154.2)"><rect x="-5" y="-5" width="10" height="10" fill="#3258ad"/></g>
+<g transform="translate(282 228.9)"><path d="M0 -6 L6 0 0 6 -6 0 Z" fill="#a23b09"/></g>
+<path d="M444 80 V296" stroke="#bfd0da" stroke-dasharray="3 4"/>
+<text x="444" y="317">max-recall</text>
+<text x="444" y="335">174.97</text>
+<g transform="translate(444 89.6)"><circle r="5" fill="#06685e"/></g>
+<g transform="translate(444 150.2)"><rect x="-5" y="-5" width="10" height="10" fill="#3258ad"/></g>
+<g transform="translate(444 225.6)"><path d="M0 -6 L6 0 0 6 -6 0 Z" fill="#a23b09"/></g>
+<text x="255" y="358" font-size="13">Build time (seconds)</text>
+</g>
+<g transform="translate(500 0)">
+<text x="255" y="58" font-size="16" font-weight="bold">GloVe-100-angular</text>
+<text x="33" y="58">QPS</text>
+<path d="M61 296 H470" stroke="#d8e1e8"/>
+<text x="53" y="300" text-anchor="end">0</text>
+<path d="M61 242 H470" stroke="#d8e1e8"/>
+<text x="53" y="246" text-anchor="end">1,500</text>
+<path d="M61 188 H470" stroke="#d8e1e8"/>
+<text x="53" y="192" text-anchor="end">3,000</text>
+<path d="M61 134 H470" stroke="#d8e1e8"/>
+<text x="53" y="138" text-anchor="end">4,500</text>
+<path d="M61 80 H470" stroke="#d8e1e8"/>
+<text x="53" y="84" text-anchor="end">6,000</text>
+<path d="M126 80 V296" stroke="#bfd0da" stroke-dasharray="3 4"/>
+<text x="126" y="317">fast</text>
+<text x="126" y="335">67.42</text>
+<g transform="translate(126 158.2)"><circle r="5" fill="#06685e"/></g>
+<g transform="translate(126 238.5)"><rect x="-5" y="-5" width="10" height="10" fill="#3258ad"/></g>
+<path d="M221 80 V296" stroke="#bfd0da" stroke-dasharray="3 4"/>
+<text x="221" y="317">balanced</text>
+<text x="221" y="335">166.22</text>
+<g transform="translate(221 112.1)"><circle r="5" fill="#06685e"/></g>
+<g transform="translate(221 210.2)"><rect x="-5" y="-5" width="10" height="10" fill="#3258ad"/></g>
+<path d="M274 80 V296" stroke="#bfd0da" stroke-dasharray="3 4"/>
+<text x="274" y="317">high</text>
+<text x="274" y="335">221.11</text>
+<g transform="translate(274 101.9)"><circle r="5" fill="#06685e"/></g>
+<g transform="translate(274 204.1)"><rect x="-5" y="-5" width="10" height="10" fill="#3258ad"/></g>
+<g transform="translate(274 270.2)"><path d="M0 -6 L6 0 0 6 -6 0 Z" fill="#a23b09"/></g>
+<path d="M444 80 V296" stroke="#bfd0da" stroke-dasharray="3 4"/>
+<text x="444" y="317">max-recall</text>
+<text x="444" y="335">396.66</text>
+<g transform="translate(444 98.3)"><circle r="5" fill="#06685e"/></g>
+<g transform="translate(444 199.2)"><rect x="-5" y="-5" width="10" height="10" fill="#3258ad"/></g>
+<g transform="translate(444 267.7)"><path d="M0 -6 L6 0 0 6 -6 0 Z" fill="#a23b09"/></g>
+<text x="255" y="358" font-size="13">Build time (seconds)</text>
+</g>
+</g>
+</svg>

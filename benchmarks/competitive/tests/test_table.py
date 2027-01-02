@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -65,6 +66,14 @@ def test_every_cell_recomputes_from_its_results_file():
     for file, group in by_file.items():
         path = ROOT / file
         whole = json.loads(path.read_text())
+        if path == table.graph_profiles.SWEEP:
+            for cell in group:
+                row = whole
+                for part in cell["source"].split("#/", 1)[1].split("/"):
+                    row = row[part]
+                assert row == cell["value"], cell["source"]
+                assert cell["text"] in markdown
+            continue
         if whole.get("kind") == "js":  # JavaScript runs carry their own schema (build_seconds, ingest_s, close_s); jsvector recomputes them
             fresh = {(c["section"], c["metric"], c["system"]): json.loads(json.dumps(c)) for c in jsvector.cells_for(path, whole)}
             for cell in group:
@@ -127,7 +136,8 @@ def test_cited_files_are_committed_and_table_is_current():
 @pytest.mark.skipif(not HAVE_RESULTS, reason="no committed competitive results yet")
 def test_published_tables_regenerate_byte_for_byte(tmp_path):
     paths = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "--", "README.md", "docs/benchmarks",
-                                     "benchmarks/results/competitive", "benchmarks/competitive/README-block.md"], text=True).splitlines()
+                                     "benchmarks/results/competitive", str(table.graph_profiles.SWEEP.relative_to(ROOT)),
+                                     "benchmarks/competitive/README-block.md"], text=True).splitlines()
     expected = {path: (ROOT / path).read_bytes() for path in paths}
     for path, content in expected.items():
         target = tmp_path / path
@@ -171,6 +181,68 @@ def fake_ann(warm_qps, other_qps, spread=0.01, rounds=10):
     runs = [{"build_s": 2.0, "peak_rss_bytes": 2**22, "index_bytes": 2**20}] * 2
     return {"schema_version": 1, "kind": "ann", "suite": "t", "commit": "0" * 40, "date": "2026-01-01T00:00:00", "hardware": {"class": "test"},
             "dataset": {"name": "d", "n_train": 1, "n_test": 1}, "systems": {registry.WARM: system(warm_qps, []), "hnswlib": system(other_qps, runs)}}
+
+
+def test_headline_rejects_mixed_graph_profiles():
+    data = fake_ann(2000, 1000)
+    builds = data["systems"][registry.WARM]["builds"]
+    builds["other"] = {**builds["b"], "params": {"build_profile": "fast"}}
+    with pytest.raises(ValueError, match="build profile"):
+        table.metrics_for(Path("mixed.json"), data)
+    # Even a single non-default profile must not become the headline.
+    del builds["b"]
+    with pytest.raises(ValueError, match="build profile"):
+        table.metrics_for(Path("fast.json"), data)
+
+
+def test_graph_profile_sweep():
+    data = json.loads(table.graph_profiles.SWEEP.read_text())
+    cells = []
+    text = "\n".join(table.graph_profiles.lines(data, cells))
+    assert "### Standard" in text
+    assert "20 settings for WARM and 14 for hnswlib" in text
+    assert "9 settings for WARM and 14 for hnswlib" in text
+    assert "no head-to-head" in text
+    for profile in ("fast", "balanced", "high", "max-recall"):
+        section = text.split(f"### {profile}\n", 1)[1].split("### ", 1)[0]
+        for key, dataset in data["datasets"].items():
+            row = dataset["warm"][profile]
+            expected = [f"{row['build_s']['median']:.2f}"]
+            for target in ("0.9", "0.95", "0.99"):
+                point = row["qps"][target]
+                expected.append(f"{point['median']:,.0f}" if point else "unreached")
+            assert " | ".join(expected) in section, (key, profile)
+    assert len(cells) == 2 * 4 * 4
+    assert all(c["profile"] != "standard" and "verdict" not in c for c in cells)
+    assert sum(c["value"] is None for c in cells) == 2
+
+    # Count only marks in the two panels, excluding the legend.
+    svg = ET.fromstring(table.graph_profiles.chart(cells))
+    ns = {"s": "http://www.w3.org/2000/svg"}
+    panels = [g for g in svg.findall("s:g/s:g", ns) if g.findall("s:g", ns)]
+    assert [len(g.findall("s:g", ns)) for g in panels] == [12, 10]
+
+
+def test_graph_profile_budget_and_identity():
+    data = json.loads(table.graph_profiles.SWEEP.read_text())
+    sift = data["datasets"]["sift"]
+    sift["warm"]["fast"]["sweep"][0]["params"]["build_profile"] = "balanced"
+    with pytest.raises(ValueError, match="build profile"):
+        table.graph_profiles.lines(data, [])
+    del sift["warm"]["fast"]["sweep"][0]["params"]["build_profile"]
+    # Matching tags name the build and are not part of the search grid.
+    for name, row in sift["warm"].items():
+        for point in row["sweep"]:
+            point["params"]["build_profile"] = name
+    table.graph_profiles.lines(data, [])
+    comparator = next(iter(sift["hnswlib"].values()))
+    comparator["sweep"][0]["ef"] += 1
+    with pytest.raises(ValueError, match="budget"):
+        table.graph_profiles.lines(data, [])
+    comparator["sweep"][0]["ef"] -= 1
+    sift["warm"]["balanced"]["sweep"].pop()
+    with pytest.raises(ValueError, match="budget"):
+        table.graph_profiles.lines(data, [])
 
 
 def test_verdicts_follow_the_interval_and_orientation():
